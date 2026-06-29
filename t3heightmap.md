@@ -32,7 +32,7 @@ Total file size: `32 + 6 * sizeX * sizeY` bytes.
 
 ### Validation Rules
 
-The reader at `t3HeightMap__Read` (`0x1411A1240`) enforces:
+The reader `t3HeightMap__Read` enforces:
 
 1. `magic == 0x50414D48` ("HMAP" in ASCII, little-endian)
 2. `version == 101` (no range — exactly 101, both `<= 0x65` and `>= 0x65`)
@@ -57,10 +57,10 @@ Three float parameters from `t3Terrain.xml` control height dequantization:
 
 ### Formula
 
-`CTerrain3HeightMap__InitVertexGrid` (`0x14118CA70`) dequantizes each cell independently:
+`CTerrain3HeightMap__InitVertexGrid` dequantizes each cell independently:
 
 ```c
-// Per-cell dequantization (actual engine code, not the community formula)
+// Per-cell dequantization
 float base_z   = (float)cell.heightBase * quantizeScale - quantizeBias;
 float adj      = (float)cell.heightAdjustments * quantizeScale - quantizeBias;
 
@@ -70,9 +70,9 @@ float world_z  = base_z * cell_height_scale + origin_z + adj;
 
 Where `cell_height_scale` and `origin_z` are terrain geometry parameters from the CTerrain3HeightMap object (not from the file).
 
-### External Documentation Corrections
+### Format Corrections
 
-The community-documented format (e.g. from SC2 modding wikis) contains two errors verified against the binary:
+The community-documented format contains two errors verified against the binary:
 
 1. **Field order is reversed.** The community doc lists `heightAdjustments` at offset +0 and `heightBase` at +2. The actual order is `heightBase` first (+0), `heightAdjustments` second (+2). Confirmed by the decompiled reader writing `cell->heightBase` for the first uint16 read and `cell->heightAdjustments` for the second.
 
@@ -102,10 +102,9 @@ Buffer allocation rounds up: `count = (sizeX * sizeY + 16) & ~0xF`, then allocat
 
 ## Terrain Loading Pipeline
 
-`CTerrain3__LoadTerrainData` (`0x14119F340`) orchestrates terrain file reading:
+`CTerrain3__LoadTerrainData` orchestrates terrain file reading:
 
 ```c
-// CTerrain3__LoadTerrainData @ 0x14119F340
 void __fastcall CTerrain3__LoadTerrainData(
     __int64 archive_reader,
     char    load_cell_flags,    // if true, reads t3CellFlags with full dimensions
@@ -113,26 +112,25 @@ void __fastcall CTerrain3__LoadTerrainData(
 );
 ```
 
-| Order | Function | VA | Terrain Offset | File Type |
-|-------|----------|-----|---------------|-----------|
-| 1 | `t3HeightMap__Read` | `0x1411A1240` | +296 | t3HeightMap (HMAP) |
-| 2 | `t3VertCol__Read` | `0x1411A2B60` | +296 | t3VertCol (VTCL) |
-| 3 | `sub_14119F720` | `0x14119F720` | +4336 | t3CellFlags (MCLF) |
-| 4 | `sub_1411A04E0` | `0x1411A04E0` | +4504 | t3TextureMasks |
-| 5 | `sub_14119FB90` | `0x14119FB90` | +4544 | (additional terrain layer) |
-| 6 | `sub_1411A1660` / `sub_1411A1D90` | `0x1411A1660` | +4408 | t3CellFlags (BC4 nibble-encoded layer masks) |
-| 7 | `sub_1411A31E0` | `0x1411A31E0` | (terrain) | t3Water |
+| Order | Function | Terrain Offset | File Type |
+|-------|----------|---------------|-----------|
+| 1 | `t3HeightMap__Read` | +296 | t3HeightMap (HMAP) |
+| 2 | `t3VertCol__Read` | +296 | t3VertCol (VTCL) |
+| 3 | t3CellFlags reader | +4336 | t3CellFlags (MCLF) |
+| 4 | t3TextureMasks reader | +4504 | t3TextureMasks |
+| 5 | additional terrain layer | +4544 | (additional terrain layer) |
+| 6 | t3CellFlags (BC4 nibble-encoded layer masks) | +4408 | t3CellFlags (BC4) |
+| 7 | t3Water reader | (terrain) | t3Water |
 
-After file reading, `CTerrain3HeightMap__Read` (`0x141195670`) dequantizes height data into the vertex grid and `CTerrain3HeightMap__WeldGeoms` (`0x1411998F0`) stitches adjacent geometry patches.
+After file reading, `CTerrain3HeightMap__Read` dequantizes height data into the vertex grid and `CTerrain3HeightMap__WeldGeoms` stitches adjacent geometry patches.
 
 ## XML Parameter Source
 
-The `quantizeBias`, `quantizeScale`, and `standardHeight` parameters are parsed from the terrain's XML configuration by `sub_1412733C0` (`0x1412733C0`), the terrain XML deserializer. The XML element path is `terrain` > `heightMap`, with attribute names matching the parameter names exactly.
+The `quantizeBias`, `quantizeScale`, and `standardHeight` parameters are parsed from the terrain's XML configuration by the terrain XML deserializer. The XML element path is `terrain` > `heightMap`, with attribute names matching the parameter names exactly. See [t3terrain-xml.md](t3terrain-xml.md) for the full XML schema.
 
-## Function Catalog
+## Function Signatures
 
 ```c
-// t3HeightMap__Read @ 0x1411A1240
 __int64 __fastcall t3HeightMap__Read(
     t3HeightMap *self,          // pre-configured with sizeX, sizeY
     __int64      archive_reader // VFS file handle with seek/read vtable
@@ -143,7 +141,6 @@ __int64 __fastcall t3HeightMap__Read(
 ```
 
 ```c
-// CTerrain3HeightMap__InitVertexGrid @ 0x14118CA70
 char __fastcall CTerrain3HeightMap__InitVertexGrid(
     __int64      terrain_heightmap,  // CTerrain3HeightMap object
     unsigned int sizeX,
@@ -158,25 +155,13 @@ char __fastcall CTerrain3HeightMap__InitVertexGrid(
 ```
 
 ```c
-// CTerrain3HeightMap__Read @ 0x141195670
+// CTerrain3HeightMap__Read
 // Top-level heightmap processor. Calls InitVertexGrid, WeldGeoms,
 // then navigation mesh and collision sub-passes.
 ```
 
 ```c
-// CTerrain3HeightMap__WeldGeoms @ 0x1411998F0
+// CTerrain3HeightMap__WeldGeoms
 // Iterates terrain geometry patches (sizeX * sizeY), stitches
 // adjacent patches horizontally and vertically to eliminate seams.
-```
-
-```c
-// CTerrain3__LoadTerrainData @ 0x14119F340
-// Terrain loading pipeline. Reads all terrain sub-files in order:
-// t3HeightMap, t3VertCol, t3CellFlags, t3TextureMasks, water/cliff layers.
-```
-
-```c
-// CTerrain3__TerrainData__Init @ 0x14119BC20
-// Initializes terrain data struct. Sets up SSOStrings for file type names
-// (t3CellFlags, t3TextureMasks, t3HeightMap, t3VertCol), default parameters.
 ```

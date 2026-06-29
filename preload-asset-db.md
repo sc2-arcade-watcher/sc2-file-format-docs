@@ -2,8 +2,6 @@
 
 Text file stored as `PreloadAssetDB.txt` inside SC2Map/SC2Mod archives. Declares which game assets (actors, models, textures, sounds, effects) should be pre-fetched during map loading, organized by game data catalog section. Loaded alongside `Preload.xml` by the combined preload pipeline.
 
-Build: S2C 96921 (imagebase `0x140000000`).
-
 ## Text Format
 
 INI-style text format with section headers and key-value entries. No formal quoting or escaping — values are literal strings, multiple values are comma-separated.
@@ -107,30 +105,30 @@ asset=Assets\Textures\mothership_diffuse1.dds
 
 ## Load Pipeline
 
-`Preload__LoadAndStream` (`0x14114E790`) processes preload data from all loaded archives:
+`Preload__LoadAndStream` processes preload data from all loaded archives:
 
 ```
-Preload__LoadAndStream (0x14114E790)
+Preload__LoadAndStream
   │
   ├─ Pass 1: Preload.xml (per archive)
   │    ├─ ArchiveManager__FindReaderForFile("Preload.xml")
-  │    └─ XML parser (sub_14166CAA0) with callbacks:
-  │         ├─ sub_14114E4D0 — element handler
-  │         └─ sub_14114E550 — value handler
+  │    └─ XML parser with callbacks:
+  │         ├─ element handler
+  │         └─ value handler
   │
   ├─ Pass 2: PreloadAssetDB.txt (per archive)
   │    ├─ ArchiveManager__FindReaderForFile("PreloadAssetDB.txt")
-  │    └─ Text parser (sub_1424A3260) — INI-style reader
+  │    └─ Text parser — INI-style reader
   │
-  ├─ Merge & resolve (sub_14114E580)
+  ├─ Merge & resolve
   │    └─ Combines Preload.xml and PreloadAssetDB.txt entries
   │
-  ├─ Progress callback (a1[1]) — reports entry count
+  ├─ Progress callback — reports entry count
   │
   └─ NGDP streaming (per resolved asset)
-       ├─ Resolve asset type (sub_140946C10):
-       │    ├─ Type 5 → sub_140CA7F20 (mod asset resolution)
-       │    └─ Type 9 → sub_1411BF0D0 (streaming asset)
+       ├─ Resolve asset type:
+       │    ├─ Type 5 → mod asset resolution
+       │    └─ Type 9 → streaming asset
        ├─ Construct SSOString260 path from entry
        └─ NGDP__StreamingCoord__RequestFile — queue download
             └─ Poll with Sleep(150ms) until complete
@@ -140,17 +138,16 @@ Preload__LoadAndStream (0x14114E790)
 
 Both files serve the same purpose (declaring preload assets) but in different formats:
 
-| File | Format | Parser | Typical Use |
-|------|--------|--------|-------------|
-| `Preload.xml` | XML | Generic XML parser (`sub_14166CAA0`) | Editor-generated preload declarations |
-| `PreloadAssetDB.txt` | INI-text | Text parser (`sub_1424A3260`) | Build-generated asset dependency database |
+| File | Format | Typical Use |
+|------|--------|-------------|
+| `Preload.xml` | XML | Editor-generated preload declarations |
+| `PreloadAssetDB.txt` | INI-text | Build-generated asset dependency database |
 
 Both are read from every loaded archive in sequence. Results are merged before NGDP streaming begins.
 
-## Function Catalog
+## Load Pipeline Function Signatures
 
 ```c
-// Preload__LoadAndStream @ 0x14114E790
 void __fastcall Preload__LoadAndStream(
     void   *context,     // preload context (callbacks at [1],[3],[5])
     void   *progress,    // progress tracking struct
@@ -160,29 +157,6 @@ void __fastcall Preload__LoadAndStream(
 // all loaded archives, resolves asset types, issues NGDP download requests.
 ```
 
-```c
-// PreloadAssetDB__StaticInit @ 0x14001A240
-void PreloadAssetDB__StaticInit();
-// Registers "PreloadAssetDB.txt" in serialization catalog.
-```
-
-```c
-// PreloadXml__StaticInit @ 0x14001A1D0
-void PreloadXml__StaticInit();
-// Registers "Preload.xml" in serialization catalog.
-```
-
-## Globals
-
-| Address | Name | Type | Purpose |
-|---------|------|------|---------|
-| `0x14436BB20` | `g_PreloadAssetDB_TypeName` | `SSOString260` | Holds `"PreloadAssetDB.txt"` |
-| `0x14436BC30` | `g_PreloadAssetDB_TypeId` | `uint32` | Derived type ID |
-| `0x14436BD60` | `g_PreloadXml_TypeName` | `SSOString260` | Holds `"Preload.xml"` |
-| `0x14436BE70` | `g_PreloadXml_TypeId` | `uint32` | Derived type ID |
-
 ## Relationship to Other Systems
 
 - **DocumentInfo** ([document-info.md](document-info.md)): The `<Preload>` section in DocumentInfo XML declares high-level preload hints (`GameLink:Type;Name`, `AssetFile;Path`, `Bank;Name`). PreloadAssetDB.txt provides the detailed per-entry asset dependency graph that the engine uses for actual pre-fetching.
-- **NGDP Reader** ([../ngdp-reader.md](../ngdp-reader.md)): Resolved assets are streamed via `NGDP__StreamingCoord__RequestFile` — the streaming coordinator queues downloads through the NGDP CDN backend.
-- **VFS Reader** ([../vfs-readers.md](../vfs-readers.md)): `ArchiveManager__FindReaderForFile` locates the preload files within loaded archives.

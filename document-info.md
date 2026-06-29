@@ -1,8 +1,6 @@
 # DocumentInfo — Document Metadata File
 
-Structured data file stored as `DocumentInfo` inside SC2Map/SC2Mod archives. Contains document-level metadata: mod type, icon, dependencies, screenshots, preload lists, patch notes, and tutorial settings. Uses XML format with a `<DocInfo>` root element. Parsed by a generic structured-data reader (`sub_140A36D60` at `0x140A36D60`).
-
-Build: S2C 96921 (imagebase `0x140000000`).
+Structured data file stored as `DocumentInfo` inside SC2Map/SC2Mod archives. Contains document-level metadata: mod type, icon, dependencies, screenshots, preload lists, patch notes, and tutorial settings. Uses XML format with a `<DocInfo>` root element. Parsed by a generic structured-data reader (`sub_140A36D60`).
 
 ## XML Format
 
@@ -122,15 +120,11 @@ The `<Screenshot>` element contains three parallel arrays that must have matchin
 - `CaptionId/Value[]` — locale string IDs for captions (integer)
 - `Flags/Value[]` — per-screenshot flags (space = none)
 
-## Parser Implementation
-
-The parser (`sub_140A36D60` at `0x140A36D60`) is a generic XML element reader. It uses string dispatch with field-name lookups from `.rdata` tables (`0x143BBA990`, `0x143BBA9A0`, `0x143BBAC68`), builds SSOStrings via `SSOString__AppendRange`, and populates the in-memory DocumentInfo struct field by field.
-
 ## In-Memory Structure
 
 The DocumentInfo struct is approximately **1640 bytes** (0x668). It is stored within the parent MapDocument object at offset +0x2C0.
 
-Layout inferred from `DocumentInfo__Copy` (`0x140971F70`) and `DocumentInfo__Destroy` (`0x140971A10`):
+Layout inferred from `DocumentInfo__Copy` and `DocumentInfo__Destroy`:
 
 ```c
 struct DocumentInfo {                         // ~1640 bytes (0x668)
@@ -186,7 +180,7 @@ struct LocaleString {                         // 88 bytes (0x58)
 };
 ```
 
-Copied by `LocaleString__Copy` (`0x14029BDF0`): assigns the SSOString via `SSOString__Assign`, then byte-copies the 72-byte metadata tail.
+Copied by `LocaleString__Copy`: assigns the SSOString via `SSOString__Assign`, then byte-copies the 72-byte metadata tail.
 
 ### Default Values
 
@@ -216,10 +210,10 @@ When constructed by `DocumentInfo__LoadFromArchive`, fields are initialized to:
 
 ## Load Pipeline
 
-`DocumentInfo__LoadFromArchive` (`0x140973940`) loads **both** DocumentInfo and MapInfo from the same archive in sequence:
+`DocumentInfo__LoadFromArchive` loads **both** DocumentInfo and MapInfo from the same archive in sequence:
 
 ```
-DocumentInfo__LoadFromArchive (0x140973940)
+DocumentInfo__LoadFromArchive
   │
   ├─ Phase 1: DocumentInfo
   │    ├─ sub_140A36D60(parent+0x2C0, "DocumentInfo", parent, 0)
@@ -256,61 +250,15 @@ struct MapDocument {                          // large struct, partial
 };
 ```
 
-## Function Catalog
+## Key Functions
 
-```c
-// DocumentInfo__StaticInit @ 0x140019CE0
-void DocumentInfo__StaticInit();
-// Registers "DocumentInfo" type name in serialization catalog.
-// Initializes g_DocumentInfo_TypeName (SSOString260 at 0x14436BE80).
-// Registers atexit(DocumentInfo__StaticDtor).
-```
+- **`DocumentInfo__LoadFromArchive`**: Combined loader: reads DocumentInfo (structured format) + MapInfo (binary). DocumentInfo → parent+0x2C0, MapInfo → parent+0x9E0. Post-MapInfo: extracts tile dimensions, converts to world-space. Returns 0 on success.
+- **`DocumentInfo__Copy`**: Deep-copies all fields: 7 SSOStrings (via Assign), 2 LocaleStrings (via `LocaleString__Copy`), 3 GameEditorCommand headers (via CopyHeader), 1 SessionState entry, scalar fields, dynamic int32 array (with realloc).
+- **`DocumentInfo__Destroy`**: Frees all SSOString heap buffers (7 strings at offsets +0x008, +0x060, +0x0B8, +0x1F8, +0x300, +0x428, +0x548) with poison sentinels. Frees dynamic array at +0x660 (heap or pool allocator).
+- **`LocaleString__Copy`**: Copies 88-byte locale string: `SSOString__Assign` for the 16-byte header, then byte-copies 72 bytes of locale metadata (offsets 16–87).
 
-```c
-// DocumentInfo__LoadFromArchive @ 0x140973940
-unsigned int __fastcall DocumentInfo__LoadFromArchive(__int64 parent);
-// Combined loader: reads DocumentInfo (structured format) + MapInfo (binary).
-// DocumentInfo → parent+0x2C0, MapInfo → parent+0x9E0.
-// Post-MapInfo: extracts tile dimensions, converts to world-space.
-// Returns 0 on success.
-```
+## Relationship to Other Files
 
-```c
-// DocumentInfo__Copy @ 0x140971F70
-void __fastcall DocumentInfo__Copy(
-    __int64  dst,  // destination DocumentInfo struct
-    __int64  src   // source DocumentInfo struct
-);
-// Deep-copies all fields: 7 SSOStrings (via Assign), 2 LocaleStrings (via
-// LocaleString__Copy), 3 GameEditorCommand headers (via CopyHeader),
-// 1 SessionState entry, scalar fields, dynamic int32 array (with realloc).
-```
-
-```c
-// DocumentInfo__Destroy @ 0x140971A10
-void __fastcall DocumentInfo__Destroy(__int64 doc_info);
-// Frees all SSOString heap buffers (7 strings at offsets +0x008, +0x060,
-// +0x0B8, +0x1F8, +0x300, +0x428, +0x548) with poison sentinels.
-// Frees dynamic array at +0x660 (heap or pool allocator).
-```
-
-```c
-// LocaleString__Copy @ 0x14029BDF0
-void __fastcall LocaleString__Copy(void *dst, void *src);
-// Copies 88-byte locale string: SSOString__Assign for the 16-byte header,
-// then byte-copies 72 bytes of locale metadata (offsets 16–87).
-```
-
-## Globals
-
-| Address | Name | Type | Purpose |
-|---------|------|------|---------|
-| `0x14436BE80` | `g_DocumentInfo_TypeName` | `SSOString260` | Holds `"DocumentInfo"` for serialization catalog |
-| `0x14436BF90` | `g_DocumentInfo_TypeId` | `uint32` | Derived: `g_DocumentInfo_TypeName.size_x4 >> 2` |
-
-## Relationship to Other Systems
-
-- **DocumentHeader** ([document-header.md](document-header.md)): Both are files within SC2 archives. DocumentHeader is binary; DocumentInfo is structured/XML. DocumentHeader handles dependency chains; DocumentInfo holds document metadata.
-- **MapInfo** ([mapinfo.md](mapinfo.md)): Loaded in the same call (`DocumentInfo__LoadFromArchive`). DocumentInfo is read first, then MapInfo. Map dimensions from MapInfo are converted to world-space coordinates.
-- **SSOString** ([../sso-string.md](../sso-string.md)): Uses SSOString8 (16B), SSOString256 (264B), SSOString260 (272B), and a custom SSOString300 (312B, capacity 300).
-- **GameEditorCommand**: Three SSOString-based command headers at +0x1F8, +0x428, +0x548 are copied by `GameEditorCommand__CopyHeader` (`0x140918EE0`).
+- **[document-header.md](document-header.md)**: Both are files within SC2 archives. DocumentHeader is binary; DocumentInfo is structured/XML. DocumentHeader handles dependency chains; DocumentInfo holds document metadata.
+- **[mapinfo.md](mapinfo.md)**: Loaded in the same call (`DocumentInfo__LoadFromArchive`). DocumentInfo is read first, then MapInfo. Map dimensions from MapInfo are converted to world-space coordinates.
+- **GameEditorCommand**: Three SSOString-based command headers at +0x1F8, +0x428, +0x548 are copied by `GameEditorCommand__CopyHeader`.

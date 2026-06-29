@@ -2,8 +2,6 @@
 
 XML file stored as `Preload.xml` inside SC2Map/SC2Mod archives. Declares game data catalog entries and raw asset files that should be pre-fetched during map loading. Processed alongside `PreloadAssetDB.txt` by the combined preload pipeline (see [preload-asset-db.md](preload-asset-db.md)).
 
-Build: S2C 96921 (imagebase `0x140000000`).
-
 ## XML Format
 
 Simple flat XML with a `<Preload>` root element containing self-closing child elements. Two element forms: catalog references by `id` and raw asset files by `path`.
@@ -80,9 +78,8 @@ Both files declare assets for preloading but at different granularity levels:
 | Granularity | High-level: catalog entry or raw file | Low-level: per-entry dependency graph with Actor/Model/Sound/Texture refs |
 | Content | What to preload | What to preload + all transitive dependencies |
 | Origin | Editor-generated | Build-system-generated |
-| Parser | XML parser (`sub_14166CAA0`) | Text parser (`sub_1424A3260`) |
 
-The combined loader (`Preload__LoadAndStream` at `0x14114E790`) reads Preload.xml first (pass 1), then PreloadAssetDB.txt (pass 2) from every loaded archive. Results are merged before NGDP streaming begins.
+The combined loader (`Preload__LoadAndStream`) reads Preload.xml first (pass 1), then PreloadAssetDB.txt (pass 2) from every loaded archive. Results are merged before NGDP streaming begins.
 
 ## Relationship to DocumentInfo `<Preload>`
 
@@ -100,10 +97,3 @@ DocumentInfo preload entries are parsed during document metadata loading (earlie
 ## Load Pipeline
 
 See [preload-asset-db.md](preload-asset-db.md) for the full `Preload__LoadAndStream` pipeline documentation.
-
-## Globals
-
-| Address | Name | Type | Purpose |
-|---------|------|------|---------|
-| `0x14436BD60` | `g_PreloadXml_TypeName` | `SSOString260` | Holds `"Preload.xml"` for serialization catalog |
-| `0x14436BE70` | `g_PreloadXml_TypeId` | `uint32` | Derived type ID |
