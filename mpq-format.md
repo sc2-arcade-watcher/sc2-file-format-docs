@@ -138,12 +138,12 @@ struct SFile__ArchiveHandle {                // 1048 bytes (0x418)
     /* +0x134 */ uint32_t   open_flags;              // flags from SFileOpenArchive
     /* +0x138 */ uint32_t   sector_size;             // default 0x4000; = 512 << block_size_shift
     /* +0x13C */ uint32_t   _pad_13C;
-    /* +0x140 */ uint16_t   unk_140;
+    /* +0x140 */ uint16_t   _reserved_140;
     /* +0x142 */ uint16_t   table_mismatch;          // 1 if hash/block table size mismatch
-    /* +0x144 */ uint32_t   unk_144;
-    /* +0x148 */ uint8_t    unk_148;                 // set to 1 in Alloc
+    /* +0x144 */ uint32_t   _reserved_144;
+    /* +0x148 */ uint8_t    _reserved_148;           // set to 1 in Alloc
     /* +0x149 */ uint8_t    _pad_149[7];
-    /* +0x150 */ uint64_t   unk_150;
+    /* +0x150 */ uint64_t   _reserved_150;
 
     // --- Archive path (MAX_PATH buffer) ---
     /* +0x158 */ char       path_buf[260];           // NUL-terminated archive path
@@ -155,7 +155,7 @@ struct SFile__ArchiveHandle {                // 1048 bytes (0x418)
     /* +0x278 */ char       name_inline[16];         // 15 chars + NUL
 
     // --- BET/HET table pointers ---
-    /* +0x288 */ uint32_t   unk_288;
+    /* +0x288 */ uint32_t   _reserved_288;
     /* +0x28C */ uint32_t   _pad_28C;
     /* +0x290 */ uint64_t   patch_info;              // 232-byte BET/patch-info struct
     /* +0x298 */ uint64_t   het_table;               // 64-byte HET struct
@@ -179,7 +179,7 @@ struct SFile__ArchiveHandle {                // 1048 bytes (0x418)
     // --- State flags ---
     /* +0x2F0 */ uint8_t    tables_modified;         // 1 after table free
     /* +0x2F1 */ uint8_t    _pad_2F1[7];
-    /* +0x2F8 */ char       unk_array2[24];          // 3-QWORD container
+    /* +0x2F8 */ char       _reserved_array2[24];    // 3-QWORD container
     /* +0x310 */ uint8_t    tables_loaded;           // 0=not loaded, 1=loaded
     /* +0x311 */ uint8_t    _pad_311[3];
     /* +0x314 */ uint32_t   table_init_state;        // set to 5 after MPQ header parse
@@ -187,23 +187,23 @@ struct SFile__ArchiveHandle {                // 1048 bytes (0x418)
     /* +0x320 */ char       locale_list[24];         // 3-QWORD locale/open-mode list
 
     // --- Callbacks and ext ---
-    /* +0x338 */ uint64_t   unk_338;
+    /* +0x338 */ uint64_t   _reserved_338;
     /* +0x340 */ void     (*close_callback)(void*, uint64_t, uint64_t);
-    /* +0x348 */ uint32_t   unk_348;
+    /* +0x348 */ uint32_t   _reserved_348;
     /* +0x34C */ uint32_t   _pad_34C;
     /* +0x350 */ void      *ext_struct_ptr;          // 32-byte external struct
-    /* +0x358 */ char       unk_array3[24];          // 3-QWORD container
-    /* +0x370 */ uint64_t   unk_370;
-    /* +0x378 */ uint64_t   unk_378;
-    /* +0x380 */ void      *unk_380_ptr;
+    /* +0x358 */ char       _reserved_array3[24];    // 3-QWORD container
+    /* +0x370 */ uint64_t   _reserved_370;
+    /* +0x378 */ uint64_t   _reserved_378;
+    /* +0x380 */ void      *_reserved_380_ptr;
 
     // --- Patch state ---
-    /* +0x388 */ uint8_t    unk_388;
+    /* +0x388 */ uint8_t    _reserved_388;
     /* +0x389 */ uint8_t    _pad_389[7];
 
     // --- Critical section for file-list ---
     /* +0x390 */ RTL_CRITICAL_SECTION cs_files;      // 40 bytes
-    /* +0x3B8 */ uint64_t   unk_3B8;                 // set to -1 in Alloc
+    /* +0x3B8 */ uint64_t   _reserved_3B8;           // set to -1 in Alloc
 
     // --- Critical section for patch-chain ---
     /* +0x3C0 */ uint8_t    _pad_3C0[8];

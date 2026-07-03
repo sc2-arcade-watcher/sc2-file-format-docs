@@ -195,8 +195,18 @@ Higher priority wins. If no match is found, the original path is returned unchan
 
 ## Key Functions
 
+- **`DocumentHeader__StaticInit`**: Registers `"DocumentHeader"` type name in serialization catalog. Initializes the global type name string. Registers atexit destructor.
 - **`DocumentHeader__Read`**: Core parser. Deserializes binary DocumentHeader file into struct. Versioned format (v0–v8). Validates fourcc against expected product FourCC.
 - **`ModPath__ResolveFallback`**: Opens DocumentHeader from archive via VFS, calls `DocumentHeader__Read`, validates fourcc+version. Returns 0 on success, error code on failure.
+- **`ModPath__ResolveFallback__Alt`**: Alternative read path. Tries NGDP read first; on failure, falls back to raw stream read. Same validation as `ModPath__ResolveFallback`.
 - **`DocumentHeader__ResolveLocalePath`**: Searches locale_entries for best match using 4-level priority. Returns 1 if a locale-specific path was found, 0 if using original.
 - **`DocumentHeader__CopyLocaleEntries`** / **`DocumentHeader__MoveLocaleEntries`**: Copy or move locale entries (deep copy of strings / ownership transfer).
 - **`ModPath__OpenArchive`**: Opens an archive for DocumentHeader reading. Resolves NGDP cache path, initializes reader slots, calls `VFS__ArchiveManager__OpenReader`.
+- **`PathRoot__CacheProductFourcc`**: Reads `PathRoot+0x390` into the global `g_DocumentHeader_Fourcc` cache used during fourcc validation.
+
+## Relationship to Other Systems
+
+- **CDependencyManager**: The DocumentHeader's `dep_entries` drive recursive mod validation in `ModPath__MatchAndValidate`. The CDependencyManager's own `DependencyEntry` (352 bytes) is a different struct that represents runtime-loaded mods, not serialized archive dependencies.
+- **VFS Reader Framework**: DocumentHeader files are read via `VFS__CFileHandle__NGDP__Read` through the standard VFS layer.
+- **PathRoot**: The product FourCC at `PathRoot+0x390` identifies the document type and is cached by `PathRoot__CacheProductFourcc`.
+- **SSOString**: The structs use `SSOString256` (264B), `SSOString260` (272B), `SSOString16` (24B), and `SSOString8` (16B) containers.

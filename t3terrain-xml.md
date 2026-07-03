@@ -652,3 +652,4 @@ Cells where `f == 0 && cid == 0` are skipped (no `<cc>` element written).
 
 - [t3heightmap.md](t3heightmap.md) — documents the binary `t3HeightMap` file format; uses `quantizeBias`, `quantizeScale`, and `standardHeight` read here to dequantize height values
 - [t3texturemasks.md](t3texturemasks.md) — the `masks_name` field (at `+4112`) names the texture mask layer set
+- [mapinfo.md](mapinfo.md) — `TextureSets` and `Textures` map props panes relate to the texture/textureSet arrays here

@@ -41,7 +41,7 @@ Uses the same 15 FourCC codes as ComponentList. The 11 types observed in `.versi
 
 ## Format Version 0 — 36 bytes
 
-Oldest format. Only one known sample (GameData, build 13636, dated 2010-01-24).
+Oldest format. Only one known sample (GameData archive, dated 2010-01-24).
 
 | Offset | Size | Type | Field | Description |
 |--------|------|------|-------|-------------|
@@ -238,7 +238,7 @@ int __fastcall ComponentType__ToFourCC(int type_index);
 The `.version` file system and ComponentList share the same ComponentType FourCC codes and conversion functions. For each `<DataComponent>` entry in the ComponentList, there may be a corresponding `<name>.version` file. The version file path is constructed by:
 
 1. `ComponentType__GetNameString(type_index)` → component name (e.g. `"GameData"`)
-2. Append `.version` extension (extension index 29)
+2. `SSOString__AppendExtension(name, 0x1D)` → appends `.version` extension (extension index 29)
 
 ## Data Table
 

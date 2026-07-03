@@ -157,6 +157,18 @@ void __fastcall Preload__LoadAndStream(
 // all loaded archives, resolves asset types, issues NGDP download requests.
 ```
 
+```c
+void PreloadAssetDB__StaticInit();
+// Registers "PreloadAssetDB.txt" in serialization catalog.
+```
+
+```c
+void PreloadXml__StaticInit();
+// Registers "Preload.xml" in serialization catalog.
+```
+
 ## Relationship to Other Systems
 
 - **DocumentInfo** ([document-info.md](document-info.md)): The `<Preload>` section in DocumentInfo XML declares high-level preload hints (`GameLink:Type;Name`, `AssetFile;Path`, `Bank;Name`). PreloadAssetDB.txt provides the detailed per-entry asset dependency graph that the engine uses for actual pre-fetching.
+- **NGDP Reader**: Resolved assets are streamed via `NGDP__StreamingCoord__RequestFile` — the streaming coordinator queues downloads through the NGDP CDN backend.
+- **VFS Reader**: `ArchiveManager__FindReaderForFile` locates the preload files within loaded archives.

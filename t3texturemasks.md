@@ -221,7 +221,24 @@ char __fastcall t3TextureMasks__CopyFromTerrain(
 // Copies width, height, and GPU texture references from terrain container to standalone descriptor.
 ```
 
+```c
+__int64 t3TextureMasks__StaticInit();
+// CRT static initializer: registers "t3TextureMasks" in the terrain file type registry.
+```
+
+## Community Implementation Cross-Reference
+
+[`sc2-texture-scanner/scanner.py`](https://github.com/Talv/sc2-texture-scanner) provides an independent Python reader using the `construct` library. Cross-referencing confirms:
+
+- **Header**: identical 64-byte layout (magic, version, "unknown" field, sizeX, sizeY, 44-byte padding)
+- **Data layout**: reads 8 flat layers sequentially — matches this spec
+- **Nibble extraction**: `byte >> 4` (even cell) / `byte & 0x0F` (odd cell) — matches
+- **Tile iteration**: decomposes each 64×64 tile as `8 lines × 8 rows × 64 cols`, equivalent to a flat 64×64 grid with `offset = row * 32 + col / 2`
+
+**Known bug in community code**: `blocksY` is computed from `sizeX` instead of `sizeY` — only produces correct results on square maps.
+
 ## Related Documentation
 
 - [t3heightmap.md](t3heightmap.md) — companion terrain file
 - [t3terrain-xml.md](t3terrain-xml.md) — the `masks_name` field links the XML descriptor to this format
+- [terrain-loading-pipeline.md](terrain-loading-pipeline.md) — full 7-file load sequence, dispatcher, CPU/GPU paths

@@ -1,6 +1,6 @@
 # DocumentInfo — Document Metadata File
 
-Structured data file stored as `DocumentInfo` inside SC2Map/SC2Mod archives. Contains document-level metadata: mod type, icon, dependencies, screenshots, preload lists, patch notes, and tutorial settings. Uses XML format with a `<DocInfo>` root element. Parsed by a generic structured-data reader (`sub_140A36D60`).
+Structured data file stored as `DocumentInfo` inside SC2Map/SC2Mod archives. Contains document-level metadata: mod type, icon, dependencies, screenshots, preload lists, patch notes, and tutorial settings. Uses XML format with a `<DocInfo>` root element. Parsed by a generic structured-data XML reader.
 
 ## XML Format
 
@@ -120,6 +120,10 @@ The `<Screenshot>` element contains three parallel arrays that must have matchin
 - `CaptionId/Value[]` — locale string IDs for captions (integer)
 - `Flags/Value[]` — per-screenshot flags (space = none)
 
+## Parser Implementation
+
+The parser is a generic XML element reader. It uses string dispatch with field-name lookups from `.rdata` tables, builds SSOStrings via `SSOString__AppendRange`, and populates the in-memory DocumentInfo struct field by field.
+
 ## In-Memory Structure
 
 The DocumentInfo struct is approximately **1640 bytes** (0x668). It is stored within the parent MapDocument object at offset +0x2C0.
@@ -216,7 +220,7 @@ When constructed by `DocumentInfo__LoadFromArchive`, fields are initialized to:
 DocumentInfo__LoadFromArchive
   │
   ├─ Phase 1: DocumentInfo
-  │    ├─ sub_140A36D60(parent+0x2C0, "DocumentInfo", parent, 0)
+  │    ├─ XmlElementParser(parent+0x2C0, "DocumentInfo", parent, 0)
   │    │    └─ Generic structured parser (XML-like)
   │    ├─ Extract file extension from archive path
   │    │    └─ SSOString__FindDirSeparator / SSOString__FindExtSeparator
@@ -252,6 +256,7 @@ struct MapDocument {                          // large struct, partial
 
 ## Key Functions
 
+- **`DocumentInfo__StaticInit`**: Registers `"DocumentInfo"` type name in serialization catalog. Initializes the global type name string. Registers atexit destructor.
 - **`DocumentInfo__LoadFromArchive`**: Combined loader: reads DocumentInfo (structured format) + MapInfo (binary). DocumentInfo → parent+0x2C0, MapInfo → parent+0x9E0. Post-MapInfo: extracts tile dimensions, converts to world-space. Returns 0 on success.
 - **`DocumentInfo__Copy`**: Deep-copies all fields: 7 SSOStrings (via Assign), 2 LocaleStrings (via `LocaleString__Copy`), 3 GameEditorCommand headers (via CopyHeader), 1 SessionState entry, scalar fields, dynamic int32 array (with realloc).
 - **`DocumentInfo__Destroy`**: Frees all SSOString heap buffers (7 strings at offsets +0x008, +0x060, +0x0B8, +0x1F8, +0x300, +0x428, +0x548) with poison sentinels. Frees dynamic array at +0x660 (heap or pool allocator).
@@ -262,3 +267,4 @@ struct MapDocument {                          // large struct, partial
 - **[document-header.md](document-header.md)**: Both are files within SC2 archives. DocumentHeader is binary; DocumentInfo is structured/XML. DocumentHeader handles dependency chains; DocumentInfo holds document metadata.
 - **[mapinfo.md](mapinfo.md)**: Loaded in the same call (`DocumentInfo__LoadFromArchive`). DocumentInfo is read first, then MapInfo. Map dimensions from MapInfo are converted to world-space coordinates.
 - **GameEditorCommand**: Three SSOString-based command headers at +0x1F8, +0x428, +0x548 are copied by `GameEditorCommand__CopyHeader`.
+- **SSOString**: Uses `SSOString8` (16B), `SSOString256` (264B), `SSOString260` (272B), and a custom `SSOString300` (312B, capacity 300).

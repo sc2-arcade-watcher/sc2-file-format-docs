@@ -102,25 +102,7 @@ Buffer allocation rounds up: `count = (sizeX * sizeY + 16) & ~0xF`, then allocat
 
 ## Terrain Loading Pipeline
 
-`CTerrain3__LoadTerrainData` orchestrates terrain file reading:
-
-```c
-void __fastcall CTerrain3__LoadTerrainData(
-    __int64 archive_reader,
-    char    load_cell_flags,    // if true, reads t3CellFlags with full dimensions
-    __int64 terrain_data        // parent CTerrain3 struct
-);
-```
-
-| Order | Function | Terrain Offset | File Type |
-|-------|----------|---------------|-----------|
-| 1 | `t3HeightMap__Read` | +296 | t3HeightMap (HMAP) |
-| 2 | `t3VertCol__Read` | +296 | t3VertCol (VTCL) |
-| 3 | t3CellFlags reader | +4336 | t3CellFlags (MCLF) |
-| 4 | t3TextureMasks reader | +4504 | t3TextureMasks |
-| 5 | additional terrain layer | +4544 | (additional terrain layer) |
-| 6 | t3CellFlags (BC4 nibble-encoded layer masks) | +4408 | t3CellFlags (BC4) |
-| 7 | t3Water reader | (terrain) | t3Water |
+For the complete terrain loading sequence, see [terrain-loading-pipeline.md](terrain-loading-pipeline.md).
 
 After file reading, `CTerrain3HeightMap__Read` dequantizes height data into the vertex grid and `CTerrain3HeightMap__WeldGeoms` stitches adjacent geometry patches.
 

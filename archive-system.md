@@ -295,6 +295,10 @@ struct DependencyEntry {             // 352 bytes (0x160)
 };
 ```
 
+### Archive Lookup Cache
+
+`ArchiveManager__LookupByHash` uses an `ArchiveHashCache` (keyed by Jenkins hash of the archive path) to locate previously opened `ArchiveHandle` instances without re-scanning `ArchiveDatabase`. When the same mod path is opened a second time, the cache hit returns the existing handle immediately. The cache is linked via the `hash_next` field at `ArchiveHandle+0x388`.
+
 ### Core Always First
 
 `Game__StartupInit` opens the initial core archive (`Mods/Core.SC2Mod`) before `CDependencyManager` is invoked. All subsequently loaded mod archives receive a higher slot index in `ArchiveDatabase` and therefore higher priority, so they override core content by design.
@@ -491,6 +495,62 @@ Locale flags flow into `ArchiveManager__OpenByPath` where they determine which s
 - `bit 0 clear` = locale data available → load locale sub-archives
 - `bit 0 set` = no locale data → skip locale sub-archives
 
+### Locale Flags and Archive Loading
+
+When `LocaleMod__HasEntry` returns true for a given mod path, the engine sets flag bits on the `open_flags` parameter passed to `ArchiveManager__OpenByPath`. These bits control which sub-archive slots (locale-specific slots 5–6) are attempted:
+
+| Source | Flag Bit | Meaning |
+|--------|----------|---------|
+| `CDependencyManager::Load` | `0x10` set, bit 0 clear | Locale table entry found; load locale sub-archives (slots 5–6) |
+| `CDependencyManager::Load` | `0x10` + `0x20` | Locale entry found AND NGDP session active (locale data confirmed on CDN) |
+| `CDependencyManager::OpenModArchives` | bit 0 clear | Locale data available → attempt locale sub-archives |
+| `CDependencyManager::OpenModArchives` | bit 0 set | No locale entry → skip locale sub-archives entirely |
+
+Mods that lack a `LocaleModEntry` (i.e. `LocaleMod__HasEntry` returns false) have locale sub-archives skipped unconditionally, even if locale files happen to exist on disk. The `LocaleModEntry` table is the authoritative gating mechanism for locale archive loading.
+
+---
+
+## Launch and Mod-Selection CVars
+
+Four `CVariable` instances control game launch behavior and mod loading. Priority order for mod loading: **testmod → extramods → meleeMod**. The `run` CVariable is separate — it specifies what to launch rather than which mods to load.
+
+### `-run`
+
+Specifies a file path to launch directly into a game, replay, or saved game. Processed every frame by the game loop; parsed by extension:
+
+| Extension | Mode | Action |
+|-----------|------|--------|
+| `.SC2Map` | 1 | Launch map/game — also reads race and difficulty CVars |
+| `.SC2Replay` | 2 | Play replay |
+| `.SC2Save` | 3 | Load saved game |
+
+Default: empty string. Example: `-run "Maps/MyMap.SC2Map"`.
+
+### `-testmod`
+
+Highest-priority mod override. When non-empty, its paths are processed **first** in `CDependencyManager::Refresh` and `CDependencyManager::ResolveMods`, before `extramods` or `meleeMod`. Values are `;`-separated paths (e.g. `"Mods/MyTestMod.SC2Mod;Mods/AnotherMod.SC2Mod"`).
+
+Default: empty string. Can also be set programmatically during map loading.
+
+### `-meleeMod`
+
+Selects which expansion's multiplayer mod stack to activate. Matched against the `MultiModEntry` table (backward iteration, substring match):
+
+| `-meleeMod` value | Mods loaded |
+|-------------------|-------------|
+| `"Liberty"` | `LibertyMulti` |
+| `"Swarm"` | `LibertyMulti` + `SwarmMulti` |
+| `"Void"` | `LibertyMulti` + `SwarmMulti` + `VoidMulti` |
+| `"Balance"` | `LibertyMulti` + `SwarmMulti` + `VoidMulti` + `BalanceMulti` |
+
+Default: `"Void"` (the latest expansion). Can be overridden from the network during session setup (received in session message handler).
+
+### `-extramods`
+
+Additional mod archive paths to load (comma-separated). Consumed by `CDependencyManager::ResolveMods` as a secondary mod loading step, after `testmod` but before `meleeMod`.
+
+Default: empty string.
+
 ---
 
 ## Archive Priority System
@@ -584,7 +644,9 @@ struct VFS__ArchiveReader {          // 904 bytes (abstract base)
 |---------|-------|-----------|------|-------|
 | MPQ | `VFS__MPQDirReader` | 1 | 944 B | `is_mpq=1` — Storm/SFile packed archive |
 | DIR | `VFS__MPQDirReader` | 1 | 944 B | `is_mpq=0` — loose filesystem directory |
-| NGDP | `VFS__NGDPEntry` | 2 | 920 B | CASC/CDN content-addressed storage |
+| NGDP | `VFS__NGDPEntry` | 2 | 920 B | CASC/CDN content-addressed storage (see ngdp-casc.md) |
+
+**NGDP backend:** When an active NGDP/CASC session is present, `VFS__ArchiveManager__OpenReader` first checks whether the archive path exists in the CDN index. If found, a `VFS__NGDPEntry` reader is allocated instead of `VFS__MPQDirReader`. NGDP readers extend `VFS__ArchiveReader` by 16 bytes (920 bytes total) with a `sort_key`, `state_flags`, and a `file_entry_ptr` to the CDN session node.
 
 ### Reader Selection Logic
 

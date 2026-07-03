@@ -173,3 +173,158 @@ Per-element callback with three event types:
 ### Write Path (`ComponentList__XmlHandler__Write`)
 
 Iterates `ComponentEntryArray` entries, maps each `type_index` to FourCC, writes `<DataComponent>` elements.
+
+## Key Functions
+
+### Document Operations
+
+```c
+bool __fastcall ComponentList__Document__LoadFile(
+    void *doc,          // ComponentList document object
+    __int64 a2          // load context
+);
+// Loads ComponentList.SC2Components from archive. Builds file path from
+// global file name ("ComponentList"), opens via VFS, parses XML through
+// XmlHandler__ParseDocument, stores optimized flag at doc+2136.
+// Returns true on success.
+```
+
+```c
+void __fastcall ComponentList__Document__AddOrUpdateEntry(
+    void *doc,              // ComponentList document object
+    int type_index,         // ComponentType enum value (0-14)
+    int *locale_ptr,        // pointer to locale FourCC int
+    char **name_path_sv     // string-view {ptr, ptr+len} of component name
+);
+// Searches array at doc+2088 for matching (type, locale) pair.
+// If found: updates name_path and component_obj.
+// If not found: appends new 312-byte entry via AppendEntry.
+```
+
+```c
+int __fastcall ComponentList__Document__FindEntry(
+    void *doc,
+    int type_index,
+    int locale_fourcc
+);
+// Searches for (type, locale) match. For COMP_TEXT with locale==0,
+// falls back to default_locale at doc+0x52C. Returns entry index or -1.
+```
+
+```c
+void __fastcall ComponentList__Document__GetEntryNamePath(
+    void *doc,
+    unsigned int index,     // entry index (0-based)
+    void *out_ssostring     // receives SSOString name_path copy
+);
+// Returns the SSOString name_path from entry at data[index] + 8.
+```
+
+```c
+void* __fastcall ComponentList__Document__GetComponentObj(
+    void *doc,
+    int type_index,
+    int locale_fourcc
+);
+// Returns the component_obj pointer for a given (type, locale) pair.
+```
+
+```c
+void __fastcall ComponentList__Document__LoadComponent(
+    void *doc,
+    int type_index,
+    int locale_fourcc
+);
+// Loads a single component: creates component_obj via factory, calls vtable
+// load/verify slot, sets loaded_flag=1.
+```
+
+```c
+void __fastcall ComponentList__Document__UnloadComponent(
+    void *doc,
+    int type_index,
+    int locale_fourcc
+);
+// Unloads: calls component_obj dtor, NULLs pointer, resets loaded_flag=0.
+```
+
+```c
+void __fastcall ComponentList__Document__UnloadAllComponents(void *doc);
+// Iterates all entries and calls UnloadComponent for each.
+```
+
+```c
+void __fastcall ComponentList__Document__DestroyEntries(void *doc);
+// Destroys all entries: dtors component_obj, destroys SSOString name_path,
+// frees the dynamic array.
+```
+
+```c
+void __fastcall ComponentList__Document__AppendEntry(
+    void *entry_array,      // pointer to ComponentEntryArray at doc+0x828
+    void *src_entry         // source ComponentEntry to copy
+);
+// Appends a new 312-byte entry. Grows array if count >= capacity.
+```
+
+### XML Handler
+
+```c
+void __fastcall ComponentList__XmlHandler__ctor(
+    void *handler,          // 1048-byte allocation
+    void *doc,              // ComponentList document object
+    void *stream_in,        // XML input stream
+    __int64 a4
+);
+// Sets vtable, stores doc at +752, calls RegisterTags.
+```
+
+```c
+void __fastcall ComponentList__XmlHandler__RegisterTags(void *handler);
+// Registers 4 tag/attribute pairs in both lowercase and PascalCase:
+// {component/DataComponent, type/Type, locale/Locale, optimized/Optimized}
+// Sets handler+408 = 0.
+```
+
+```c
+void __fastcall ComponentList__XmlHandler__OnElement(
+    void *handler,
+    int event_type,         // 0=start, 1=end, 2=text
+    void *element_data
+);
+// Per-element callback. On start: reads Type FourCC -> handler+764,
+// reads Locale -> handler+768, detects optimized flag -> handler+760.
+// On end: maps FourCC to ComponentType index via 15-way switch,
+// calls AddOrUpdateEntry. On text: stores name in handler+776.
+```
+
+```c
+unsigned int __fastcall ComponentList__XmlHandler__Read(
+    void *handler,
+    void *stream
+);
+// Reads ComponentList XML. Matches <Components> root, iterates children.
+// Each child is mapped to ComponentType via FourCC switch.
+// Applies doc flags filter (excludes attr/aiai/trig when doc+16 & 2).
+```
+
+```c
+unsigned int __fastcall ComponentList__XmlHandler__Write(
+    void *handler,
+    void *stream,
+    int *component_array    // ComponentEntryArray: {count, padding, data_ptr}
+);
+// Writes ComponentList XML. Iterates component_array entries,
+// maps each type_index to FourCC, writes <DataComponent> elements.
+```
+
+### Type Utilities
+
+```c
+void __fastcall ComponentType__GetNameString(
+    int type_index,         // ComponentType enum value (0-14)
+    void *out_ssostring     // receives SSOString with component name
+);
+// Maps type index to default component name string (e.g. 0 -> "DocumentInfo").
+// Reads from per-type SSOString globals initialized at CRT startup.
+```

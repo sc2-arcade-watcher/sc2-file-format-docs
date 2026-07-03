@@ -60,6 +60,8 @@ Offset  Size  Field                Ver    Notes
                                           hidden when empty (ImageHoverMenu checkbox controls visibility);
                                           Editor: MapPropsPaneInfo "ImageHoverFile" control
 +0x498  4     minimap_res          ≥0x1D  uint32; minimap render resolution; values: 1=Normal, 2=High, 4=Ultra;
+                                          serializer accepts 1–4 ((val-1) > 3 → error); value 3 is
+                                          valid per the parser but has no Editor label; default=1;
                                           Editor: MapPropsPaneInfo "MinimapResMenu" dropdown
 +0x49C  4     difficulty_level     ≥0x0B  Bounded 0..2; serialized by EDSTR_GAMEATT_DIFFICULTY;
                                           0=None/Easy (melee default), 1=Normal, 2=Hard;
@@ -88,13 +90,17 @@ Offset  Size  Field                Ver    Notes
 +0x694  4     loading_text_anchor  ≥0x14  int32; -1=unset (default), 0-8 = anchor position
                                           (TopLeft..BottomRight); bounded -1..8 in serializer;
                                           Editor: MapPropsPaneLoading "TextAnchorMenu" dropdown
-+0x698  4     loading_text_offset_x ≥0x14 int32/float; loading screen text block X offset;
++0x698  4     loading_text_offset_x ≥0x14 int32; loading screen text block X offset; default=0;
+                                          validated: range [-1600, 1600];
                                           Editor: MapPropsPaneLoading "TextOffsetX"
-+0x69C  4     loading_text_offset_y ≥0x14 int32/float; loading screen text block Y offset;
++0x69C  4     loading_text_offset_y ≥0x14 int32; loading screen text block Y offset; default=0;
+                                          validated: range [-1200, 1200];
                                           Editor: MapPropsPaneLoading "TextOffsetY"
-+0x6A0  4     loading_text_size_x  ≥0x14  int32/float; loading screen text block width;
++0x6A0  4     loading_text_size_x  ≥0x14  int32; loading screen text block width; default=800;
+                                          validated: range [0, 1600];
                                           Editor: MapPropsPaneLoading "TextSizeX"
-+0x6A4  4     loading_text_size_y  ≥0x14  int32/float; loading screen text block height;
++0x6A4  4     loading_text_size_y  ≥0x14  int32; loading screen text block height; default=600;
+                                          validated: range [0, 1200];
                                           Editor: MapPropsPaneLoading "TextSizeY"
 +0x6A8  16    loading_bar_name     ≥0x17  SSOString (cap=8, 16B inline); loading bar preset name;
                                           populated from resource catalog (EDSTR_MAPPROPS_LOADING_BAR_DEFAULT);
@@ -333,7 +339,7 @@ enum MapInfo__ControlType : int32_t {
 //   3=Protoss, 4=Neutral) by community parsers.
 //   The serializer treats it as a bounded int32 without semantic interpretation.
 //   The Editor does NOT use this field for the "RaceMenu" dropdown — race is
-//   derived from ai_name (+0x068) via sub_14092A8D0.
+//   derived from ai_name (+0x068) via the AI-name lookup function.
 ```
 
 ```cpp
@@ -801,9 +807,20 @@ sim_step_size = max i ≤ sim_max_steps : step_check(i, speed_hz) ≤ 32
 
 ## On-Disk Stream Format
 
-The in-memory field map (above) shows where fields land in the struct. The **on-disk stream** has a different order — fields are serialized sequentially and strings are variable-length. All strings on disk are **null-terminated bytes with no length prefix** (MapInfo uses `SSOString__InitWithSize(buf, cap, 0)` which sets `cap_flags` lower bits to 0, selecting the null-terminated read path in `StreamReader__ReadString`).
+The in-memory field map (above) shows where fields land in the struct. The **on-disk stream** has a different order — fields are serialized sequentially and strings are variable-length. Most strings are null-terminated; four small SSOString fields (cap=8) use a length-prefixed format. See String Serialization Modes below.
 
 StringWithMeta fields are serialized identically to plain SSOStrings on disk — the `str_len`, `hash1`, `hash2` metadata fields are computed during deserialization, not stored.
+
+### String Serialization Modes
+
+`StreamReader__ReadString` dispatches on `cap_flags & 3` of the destination SSOString:
+
+| `cap_flags & 3` | Mode | On-Disk Format | Used By |
+|-----------------|------|----------------|---------|
+| `0` | Null-terminated | `[chars...]\x00` | SSOString80 (cap=80), SSOString256 (cap=256), SSOString260 (cap=260), StringWithMeta fields |
+| `1` or `3` | Length-prefixed | `[uint16 len][len bytes]`; len=0 → empty (2 bytes total); extended encoding for len > 65535 | SSOString8 (cap=8): `loading_bar_name`, `custom_layout_locale_key`, `loading_music_path`, `str_27` |
+
+Most MapInfo strings use null-terminated mode (`SSOString__InitWithSize(buf, cap, 0)` sets lower `cap_flags` bits to 0). The four small SSOStrings (cap=8) are initialized with `cap_flags = 33 = (8<<2)|1`, selecting length-prefixed mode. An empty length-prefixed string is `00 00` (2 bytes) versus `00` (1 byte) for null-terminated — this difference matters for correct stream offset calculation.
 
 ### Stream Layout — Core Fields (version 39)
 
@@ -831,14 +848,14 @@ Read by `MapInfo__ReadCoreFields`. Items marked `(cond)` are only present when t
 15   4B    base_height          v≥0x13       int32; fixed-point (float × 4096)
 16   4B    loading_screen_type  v≥0x0E       0=Melee, 1=Custom
 17   var   loading_image_path   v≥0x0E       null-terminated string (loading screen background image)
-18   var   loading_bar_name     v≥0x17       null-terminated string (loading bar preset name)
+18   var   loading_bar_name     v≥0x17       **length-prefixed** string (uint16 len + data; cap=8 SSOString)
 19   4B    loading_image_scale  v≥0x14       0=Normal, 1=AspectScaled, 2=Stretched
 20   4B    loading_text_anchor  v≥0x14       0-8 (9 anchor positions: TopLeft..BottomRight)
 21   16B   loading_text_pos_size v≥0x14      4× int32: offset_x, offset_y, size_x, size_y
      var   (3× throwaway strs)  v<0x11       3× SSOString80, read and discarded
 22   var   custom_layout_path   v≥0x23       null-terminated string (SC2Layout file path)
-23   var   custom_layout_locale_key v≥0x23   null-terminated string; locale key paired with custom_layout_path
-24   var   str_27               v≥0x27       null-terminated string (reserved — no UI binding)
+23   var   custom_layout_locale_key v≥0x23   **length-prefixed** string (uint16 len + data; cap=8 SSOString)
+24   var   str_27               v≥0x27       **length-prefixed** string (uint16 len + data; cap=8 SSOString; reserved)
 25   4B    game_options_flags   v≥0x12       uint32 (bitmask; bit1=wait_for_key; popcount input for integrity hash)
 26   4B    speed_mode           v≥0x15       -1..1 (derives sim_frame_mode for v<0x1E files)
 27   4B    sim_frame_mode       v≥0x1E       0..2 (frame-rate threshold = 8×val Hz)
@@ -848,7 +865,7 @@ Read by `MapInfo__ReadCoreFields`. Items marked `(cond)` are only present when t
 31   1B    speed_below_mode     v≥0x1F       uint8 (0x10 sentinel; scheduler recomputes its copy)
 32   4B    author_count         v≥0x1A       max 999
 33   var   author_entries[]     v≥0x1A       author_count × AuthorEntry (see below)
-34   var   loading_music_path   v≥0x26       null-terminated string (loading screen music path)
+34   var   loading_music_path   v≥0x26       **length-prefixed** string (uint16 len + data; cap=8 SSOString)
 35   ---   hash validation      v≥0x18       recompute hash, compare with #1
 ```
 
@@ -894,7 +911,9 @@ Read by `MapInfo__Read`.
 ──────────────────────────────────────────────────
  1   4B    magic            0x4D617049 ("MapI"); checked, not stored
  2   4B    version          0..39; stored at MapInfo+0x00
- 3   var   core_fields      MapInfo__ReadCoreFields (see above)
+ 3   var   core_fields      MapInfo__ReadCoreFields (see above);
+                              NOTE: version 0 skips ReadCoreFields entirely —
+                              jumps directly to player_count
  4   4B    player_count     int32; max 16
  5   var   players[]        player_count × PlayerEntry (see above)
  6   var   variant_block    v≥7: MapInfo__ReadVariantBlock (see below)
@@ -934,6 +953,52 @@ Read by `MapInfo__ReadLightingCamera`, only when version >= 0x21 (33).
                               v<34: camera_type not in stream; derived post-read:
                                 1 if (left>=right || bottom>=top), else 2
 ```
+
+## External Community Struct Verification
+
+An external community-sourced `MapInfo` struct (from sc2reader/s2protocol-era tools) was verified against the binary parser. The external struct most closely matches version **~0x15 (21)** with `locale_mode != 2`. Field-by-field mapping:
+
+| External Field | Actual Field | Correct? | Notes |
+|----------------|-------------|----------|-------|
+| `DWORD magic` | magic | ✓ | 0x4D617049 |
+| `u32 fileVersion` | version | ✓ | 0–39 |
+| `u32 width` | map_width | ✓ | 1..256 |
+| `u32 height` | map_height | ✓ | 1..256 |
+| `u32 unknown2` | locale_mode | ✓ | 0..2 |
+| `u32 unknown3` | difficulty_level | ✓ | 0..2 (v≥0x0B) |
+| `char theme[]` | fog_mask_style | **Misnamed** | SSOString "None"/"Dark"/"Black"; fog mask, not theme |
+| `char planet[]` | map_description | **Partially correct** | SSOString; community name "planet"/"tileset" matches typical content (default "Aiur" etc.) but Blizzard's NNet protocol calls this `m_description` — it is a free-form label string, NOT a CTerrain catalog key. The actual tileset is configured in t3Terrain.xml. "Aiur" is the hardcoded default from `MapInfo__InitCoreFields` matching the default Protoss tileset by naming convention, not catalog lookup |
+| `u32 boundary×4` | playable_bounds | ✓ | 4× int32 (left, bottom, right, top) |
+| `u32 unknown4` | base_height | **Misidentified** | int32 fixed-point (float × 4096), not raw uint32 |
+| `u32 unknown5` | loading_screen_type | ✓ | 0=Melee, 1=Custom (v≥0x0E) |
+| `char loaderImagePath[]` | loading_image_path | **Misnamed** | StringWithMeta, null-terminated; loading background image |
+| `u32 loaderImageFormat` | loading_image_scale | **Misnamed** | 0=Normal, 1=AspectScaled, 2=Stretched (v≥0x14) |
+| `u32 unknown6 (-1)` | loading_text_anchor | **Misidentified** | 0–8 anchor position, not player_slots |
+| `u32 unknown7` | loading_text_offset_x | **Misidentified** | int32 text X offset, not camera_limits[0] |
+| `u32 unknown8` | loading_text_offset_y | **Misidentified** | int32 text Y offset, not camera_limits[1] |
+| `u32 unknownWidth` | loading_text_size_x | **Misidentified** | int32 text block width, not camera_limits[2] |
+| `u32 unknownHeight` | loading_text_size_y | **Misidentified** | int32 text block height, not camera_limits[3] |
+| `u32 unknown9` | game_options_flags | ✓ | uint32 bitmask (v≥0x12) |
+| `u32 unknown10` | speed_mode | ✓ | -1..1 (v≥0x15) |
+| `u8 playerCount` | player_count | **Wrong size** | Actually 4B int32, not uint8 |
+
+### External Preview Fields — Correction
+
+Some community parsers describe two preview type+path pairs (`small_preview_type`/`small_preview_path` and `large_preview_type`/`large_preview_path`). The binary has **only one** `preview_image_type` (core+0x130, v≥0x16) with a conditional path. `minimap_image_path` (v≥0x1C) and `hover_image_path` (v≥0x25) are unconditional strings with **no preceding type DWORD** — confirmed from `MapInfo__SerializeCoreFields`.
+
+### External Variant Block Fields — Correction
+
+Some community parsers claim a `start_location_used` uint32 exists between the first DwordArray (start locations) and the first BitSet (alliance flags). The Editor serializer reads `start_loc_ids` then `alliance_flags` consecutively with no intervening field. The community field is absent from the binary.
+
+### External Player Struct — Errors
+
+The external player struct is fundamentally incorrect in several ways:
+
+1. **`race` is int32 (4 bytes), not a null-terminated string** — some parsers use `char playerRace[]` but the binary stores a numeric enum (0–4).
+2. **No stream padding** — the external struct's byte-by-byte layout incorrectly treats the 4-byte `race` DWORD as individual bytes. On disk: `[1B controller][4B race][4B team][...]`, not `[1B][1B][1B][1B][1B][1B][...]`.
+3. **`owner` enum values (0–6)** do not match the binary's `controller` byte (which uses 0x10 for Human). The enum appears to be from the Galaxy Editor trigger system, not the binary format.
+4. **Field order is wrong** — `playerColor` (= `color_index`) does not immediately follow `owner`; variable-length strings (ai_name) intervene.
+5. **`start_point` field location** — some parsers list `start_point: uint32 (0=random)` at an incorrect position. The actual start location field is at PlayerEntry+0x174 (`start_loc`, DWORD, v≥6). This field is a location point index, not a handicap percentage. No handicap field exists anywhere in the 432-byte PlayerEntry struct. The field was previously mislabeled `handicap` in some community tools.
 
 ## Read Pipeline
 
