@@ -2,7 +2,7 @@
 
 File format specifications for files stored inside StarCraft II archives (SC2Map, SC2Mod, SC2Campaign, SC2Replay), plus the archive system, VFS layer, network protocols, and engine subsystems.
 
-Derived from IDA reverse-engineering of the SC2 client, with IDA-specific content (virtual addresses, vtable tables, globals) stripped for portability.
+A partial research publication: findings from reverse engineering of the SC2 client, edited for portability (tooling-specific details such as addresses and internal symbol names are removed). Coverage is selective and grows with interest and available time; no support or release schedule is implied.
 
 > Source: [sc2-ida-mcp-setup @ `97eb11d`](https://github.com/Talv/sc2-ida-mcp-setup/commit/97eb11d5cc7870bb003ca004daad50e042fde54b)
 
@@ -13,7 +13,7 @@ Derived from IDA reverse-engineering of the SC2 client, with IDA-specific conten
 This information is shared discreetly and in good faith with the StarCraft II modding community.
 
 - **Intended use:** These specs exist to help developers build and improve third-party community tools — map editors, parsers, asset extractors, and other modding utilities. They are not intended to facilitate cheating, piracy, or circumvention of game protections.
-- **Credit:** If you find these specs useful in your project, a credit or acknowledgment is appreciated.
+- **Credit:** Redistributing or adapting this documentation follows the attribution terms of its [license](#license). If you write your own tool informed by these specs, an acknowledgment is appreciated.
 - **Future updates:** More information may be shared in the future depending on demand and my own interests.
 
 — Talv
@@ -108,3 +108,9 @@ This information is shared discreetly and in good faith with the StarCraft II mo
 |------|--------|
 | [scripts/mapinfo_parser.py](scripts/mapinfo_parser.py) | Pure-Python MapInfo binary parser: `StreamReader`, version-gated field parsing (v0–v39), integrity-hash verification, SSOString dispatch. Validated against 188 real map files (187/187 hashes match). |
 | [scripts/sc2_launcher_ipc.py](scripts/sc2_launcher_ipc.py) | Windows utility for the Battle.net launcher IPC shared-memory protocol: `SC2LauncherIPC` class, state machine, LaunchMode enum, CLI (`status`/`inject`/`write-uid`/`read-uid`/`check-notify`/`reset`). |
+
+---
+
+## License
+
+Unless otherwise noted, original documentation and reference data are licensed under [CC BY 4.0](LICENSE). Original source code, reusable code examples and type declarations, and machine-readable schemas are licensed under [MIT](LICENSE-MIT), including when embedded in the documentation. Third-party material retains its own rights and notices.
