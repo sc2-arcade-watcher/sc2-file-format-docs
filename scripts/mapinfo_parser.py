@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """MapInfo binary parser — validates on-disk layout against mapinfo.md.
 
 Parses raw MapInfo files extracted from SC2Map archives and verifies:
@@ -9,8 +10,8 @@ Parses raw MapInfo files extracted from SC2Map archives and verifies:
 
 Validated against 188 real MapInfo binaries: 188/188 parsed, 187/187 hashes match.
 
-Usage: python scripts/mapinfo_parser.py [file_or_dir]
-  Default: ./output/
+Usage: python mapinfo_parser.py FILE_OR_DIR
+  FILE_OR_DIR: a raw MapInfo file, or a directory of them (one level).
 """
 import struct
 import sys
@@ -335,8 +336,10 @@ def parse_mapinfo(data):
 
 
 def main():
-    target = sys.argv[1] if len(sys.argv) > 1 else './output'
-    target = Path(target)
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("target", type=Path, help="raw MapInfo file or directory of MapInfo files")
+    target = ap.parse_args().target
 
     if target.is_file():
         files = [target]

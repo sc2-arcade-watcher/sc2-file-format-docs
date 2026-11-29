@@ -1,21 +1,38 @@
+# SPDX-License-Identifier: MIT
 """
 sc2_launcher_ipc.py — SC2 Launcher IPC shared memory utility
 
 Implements the "StarCraft II IPC Mem" (64 KB) protocol used by the Battle.net
 launcher to communicate launch parameters and session UID to SC2 at startup.
 
-See the SC2 file format docs repository for protocol context.
+See launcher-ipc.md in this repository for the protocol specification.
+
+The `status` command decodes the header, payload header fields, the dispatch flags
+bitfield, the three run-request NGDP keys (root/build/cdn @ payload+0x3748/58/68),
+the capability block (cap_count + parallel cap_id/cap_hash arrays @ payload+0x3778),
+and the UID exchange area.
 
 Usage:
     python sc2_launcher_ipc.py status
     python sc2_launcher_ipc.py inject [--uid UID] [--launch-mode N] [--map PATH] [--mod PATH]...
+                                      [--no-wait | --hold SECONDS]
     python sc2_launcher_ipc.py write-uid --uid UID
     python sc2_launcher_ipc.py read-uid
     python sc2_launcher_ipc.py check-notify
     python sc2_launcher_ipc.py reset
+
+`inject` performs the launcher-side handshake so that SC2_x64.exe can start WITHOUT
+SC2Switcher_x64.exe: with no launcher handshake the game exits 47 with no diagnostics
+(reproduced bare, with -run, and with the editor mappings pre-held). With `inject` the
+caller controls --map / --mod / --launch-mode / --uid — none of which the switcher
+exposes. By default `inject` holds the mapping open (interactive Enter) so it is not
+destroyed on exit; use --no-wait or --hold N for automation (non-TTY stdin no longer
+crashes — it holds until Ctrl-C/SIGTERM). Once the game has attached, `inject` exiting
+does NOT tear the mapping down (the game holds its own handle).
 """
 
 import ctypes
+import ctypes.wintypes
 import argparse
 import struct
 import sys
@@ -59,6 +76,23 @@ class SC2LauncherIPC:
     OFF_PAYLOAD_MOD_PATH_COUNT       = 0x160  # payload+0x130
     OFF_PAYLOAD_MOD_PATHS            = 0x164  # payload+0x134 (char[260][10], entries 0-9)
     OFF_PAYLOAD_MOD_PATHS_EXT        = 0x1F20 # payload+0x1EF0 (char[260][10], entries 10-19)
+
+    # Run-request NGDP keys + capability block (shm-relative = payload_off + 0x30)
+    OFF_PAYLOAD_RUN_REQ_ROOT_KEY     = 0x3778 # payload+0x3748 (uint8[16]) RunRequestRootKey
+    OFF_PAYLOAD_RUN_REQ_BUILD_KEY    = 0x3788 # payload+0x3758 (uint8[16]) RunRequestBuildKey
+    OFF_PAYLOAD_RUN_REQ_CDN_KEY      = 0x3798 # payload+0x3768 (uint8[16]) RunRequestCdnKey
+    OFF_PAYLOAD_CAP_COUNT            = 0x37A8 # payload+0x3778 (uint32) capability entry count
+    OFF_PAYLOAD_CAP_ID_ARRAY         = 0x37AC # payload+0x377C (uint16 x cap_count) capability IDs
+    OFF_PAYLOAD_CAP_HASH_ARRAY       = 0x39AC # payload+0x397C (uint64 x cap_count) content hashes
+
+    # -----------------------------------------------------------------------
+    # LauncherIPC_DispatchFlags bit values (payload+0x28)
+    # -----------------------------------------------------------------------
+    FLAG_NET_STRINGS = 0x002  # network session strings present (join/host tokens)
+    FLAG_REPLAY_META = 0x008  # replay metadata present at payload+0x1EDC
+    FLAG_SSO_ARG     = 0x080  # SSO argument flag
+    FLAG_SSO_IPC     = 0x100  # SSO IPC flag (also gates capability flag)
+    FLAG_CAPABILITY  = 0x200  # capability flag
 
     # -----------------------------------------------------------------------
     # UID exchange area
@@ -149,8 +183,33 @@ class SC2LauncherIPC:
     def open(self) -> bool:
         """Open (or create) the shared memory segment and map a view into it."""
         k32 = self._k32
+
+        # Declare full prototypes. Without argtypes, ctypes marshals every
+        # argument as C int (32-bit), which overflows on 64-bit handles/addresses
+        # (INVALID_HANDLE = 0xFFFFFFFFFFFFFFFF). See:
+        # https://docs.python.org/3/library/ctypes.html#specifying-the-required-argument-types-function-prototypes
+        wintypes = ctypes.wintypes
         k32.CreateFileMappingA.restype = ctypes.c_void_p
+        k32.CreateFileMappingA.argtypes = [
+            ctypes.c_void_p,   # hFile
+            ctypes.c_void_p,   # lpFileMappingAttributes
+            wintypes.DWORD,    # flProtect
+            wintypes.DWORD,    # dwMaximumSizeHigh
+            wintypes.DWORD,    # dwMaximumSizeLow
+            wintypes.LPCSTR,   # lpName
+        ]
         k32.MapViewOfFile.restype = ctypes.c_void_p
+        k32.MapViewOfFile.argtypes = [
+            ctypes.c_void_p,   # hFileMappingObject
+            wintypes.DWORD,    # dwDesiredAccess
+            wintypes.DWORD,    # dwFileOffsetHigh
+            wintypes.DWORD,    # dwFileOffsetLow
+            ctypes.c_size_t,   # dwNumberOfBytesToMap
+        ]
+        k32.UnmapViewOfFile.argtypes = [ctypes.c_void_p]  # lpBaseAddress
+        k32.UnmapViewOfFile.restype = wintypes.BOOL
+        k32.CloseHandle.argtypes = [ctypes.c_void_p]      # hObject
+        k32.CloseHandle.restype = wintypes.BOOL
 
         hmap: int = k32.CreateFileMappingA(
             self.INVALID_HANDLE,                   # hFile — backed by pagefile
@@ -321,6 +380,38 @@ class SC2LauncherIPC:
         print(f"  field_24           [+0x{self.OFF_PAYLOAD_FIELD_24:02X}] = 0x{f24 & 0xFFFFFFFF:08X} ({f24})")
         print(f"  map_path           [+0x{self.OFF_PAYLOAD_MAP_PATH:02X}] = {mpath!r}")
         print(f"  mod_path_count     [+0x{self.OFF_PAYLOAD_MOD_PATH_COUNT:02X}] = 0x{mcount:08X} ({mcount})")
+
+        # Flags field with bit decode
+        flags = self.read_u32(self.OFF_PAYLOAD_FLAGS)
+        flag_parts = []
+        if flags & self.FLAG_NET_STRINGS: flag_parts.append("NET_STRINGS")
+        if flags & self.FLAG_REPLAY_META: flag_parts.append("REPLAY_META")
+        if flags & self.FLAG_SSO_ARG:     flag_parts.append("SSO_ARG")
+        if flags & self.FLAG_SSO_IPC:     flag_parts.append("SSO_IPC")
+        if flags & self.FLAG_CAPABILITY:  flag_parts.append("CAPABILITY")
+        flags_str = " | ".join(flag_parts) if flag_parts else "(none)"
+        print(f"  flags              [+0x{self.OFF_PAYLOAD_FLAGS:02X}] = 0x{flags:08X}  {flags_str}")
+
+        # Run-request NGDP keys (16-byte hex each)
+        rrk = self.read_bytes(self.OFF_PAYLOAD_RUN_REQ_ROOT_KEY, 16)
+        rbk = self.read_bytes(self.OFF_PAYLOAD_RUN_REQ_BUILD_KEY, 16)
+        rck = self.read_bytes(self.OFF_PAYLOAD_RUN_REQ_CDN_KEY, 16)
+        print(f"  run_req_root_key   [+0x{self.OFF_PAYLOAD_RUN_REQ_ROOT_KEY:04X}] = {rrk.hex()}")
+        print(f"  run_req_build_key  [+0x{self.OFF_PAYLOAD_RUN_REQ_BUILD_KEY:04X}] = {rbk.hex()}")
+        print(f"  run_req_cdn_key    [+0x{self.OFF_PAYLOAD_RUN_REQ_CDN_KEY:04X}] = {rck.hex()}")
+
+        # Capability block
+        cap_n = self.read_u32(self.OFF_PAYLOAD_CAP_COUNT)
+        print(f"  cap_count          [+0x{self.OFF_PAYLOAD_CAP_COUNT:04X}] = {cap_n}")
+        if 0 < cap_n <= 256:
+            for i in range(cap_n):
+                cap_id = struct.unpack_from('<H', ctypes.string_at(
+                    self._addr + self.OFF_PAYLOAD_CAP_ID_ARRAY + i * 2, 2))[0]
+                cap_hash = struct.unpack_from('<Q', ctypes.string_at(
+                    self._addr + self.OFF_PAYLOAD_CAP_HASH_ARRAY + i * 8, 8))[0]
+                print(f"    cap[{i:3d}]  id=0x{cap_id:04X}  hash=0x{cap_hash:016X}")
+        elif cap_n > 256:
+            print(f"    (cap_count {cap_n} exceeds structural max 256 -- likely uninitialized; skipping)")
 
         # Exchange area
         print("--- Exchange Area ---")
@@ -512,6 +603,21 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Skip writing UID to exchange area even if --uid is given",
     )
+    p_inject.add_argument(
+        "--no-wait",
+        action="store_true",
+        help="Return immediately after the ack (or ack-timeout) instead of holding "
+             "the mapping open for a keypress. Safe once the game has attached: it "
+             "opens its own handle, so releasing ours does not tear the mapping down.",
+    )
+    p_inject.add_argument(
+        "--hold",
+        type=int,
+        default=None,
+        metavar="SECONDS",
+        help="Hold the mapping open for SECONDS after the ack, then release (no TTY "
+             "needed). Overrides --no-wait. Omit both for the interactive prompt.",
+    )
 
     # write-uid
     p_wuid = sub.add_parser("write-uid", help="Write UID blob to exchange area")
@@ -530,12 +636,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main():
+    # Parse first so --help works on any platform; the commands need Windows shared memory.
+    parser = build_parser()
+    args = parser.parse_args()
     if sys.platform != "win32":
         print("[ERR] This script requires Windows.")
         sys.exit(1)
-
-    parser = build_parser()
-    args = parser.parse_args()
 
     try:
         if args.command == "status":
@@ -554,11 +660,34 @@ def main():
                 print(">>> Start SC2 now (or it should already be starting) <<<")
                 print(f"Watching for game handshake ({args.timeout}s timeout)...")
                 acked = ipc.wait_for_ack(args.timeout)
-                if acked:
-                    print("Handshake complete. Holding shm open — press Enter to release.")
+                status = "Handshake complete." if acked else "No ack."
+                # Hold policy (the mapping is destroyed when our last handle closes,
+                # so we must keep it open until the game has attached its own handle):
+                #   --hold N    : hold N seconds, then release (non-interactive)
+                #   --no-wait   : release now (safe once the game has attached — it
+                #                 keeps its own handle, so the mapping survives)
+                #   default     : interactive prompt; EOF (non-TTY) => hold until Ctrl-C
+                if args.hold is not None:
+                    print(f"{status} Holding shm open for {args.hold}s, then releasing...")
+                    time.sleep(args.hold)
+                    print("Hold elapsed — releasing shm.")
+                elif args.no_wait:
+                    print(f"{status} --no-wait: releasing shm now "
+                          "(game keeps its own handle if it has attached).")
                 else:
-                    print("No ack. shm still held — press Enter to release.")
-                input()
+                    try:
+                        input(f"{status} shm still held — press Enter to release.")
+                    except EOFError:
+                        # No interactive stdin (piped/headless): don't crash. Keep the
+                        # mapping alive until the caller signals (Ctrl-C / SIGTERM).
+                        print(f"{status} No TTY on stdin — holding shm open until "
+                              "interrupted (Ctrl-C / SIGTERM). Use --no-wait or "
+                              "--hold N for a bounded, non-interactive release.")
+                        try:
+                            while True:
+                                time.sleep(3600)
+                        except KeyboardInterrupt:
+                            print("\n[INFO] Interrupted — releasing shm.")
 
         elif args.command == "write-uid":
             with SC2LauncherIPC() as ipc:
