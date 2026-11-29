@@ -1,0 +1,60 @@
+# Frame type catalog
+
+Scope: observed on S2C 5.0.15.96921 (`SC2.5.0.c`). Counts are for that build.
+
+A frame **type** is the SC2Layout element name used in `<Frame type="Button">`. It sits on top of a
+frame class (`CButton`, see [ui-frame-class-catalog.md](ui-frame-class-catalog.md)) and adds
+**hookups**: the named child-frame slots the type declares.
+
+## 1. Counts
+
+The client registers **869 types**; with the special root type `Frame` (the base class `CFrame`,
+which is not registered like the others) the total is **870**, equal to the number of classes.
+
+| Group | Types | With hookups |
+|---|--:|--:|
+| root (`Frame`) | 1 | 0 |
+| game | 257 | 208 |
+| secondary (Glue / frontend) | 533 | 429 |
+| editor | 79 | 41 |
+| total | 870 | 678 |
+
+Published layout schemas list 874 types. The two agree closely: 8 schema types are not registered
+by the game client but exist in the editor build, and 51 schema classes (46 abstract bases and 5
+leaves) never register a layout type, because they are abstract.
+
+## 2. Type name and class
+
+- Registration is 1:1: all 869 type names are unique, one per class, with no aliases and no overlap
+  between groups.
+- The type name is the class name without the leading `C` in all but six cases. Three differ as follows:
+
+| Type name | Class |
+|---|---|
+| `Model` | `CModelFrame` |
+| `ObjectivePanelListBox` | `CObjectiveListBox` |
+| `ObjectivePanelListBoxItem` | `CObjectiveListBoxItem` |
+
+- `Portrait`, `PortraitTimeOfDay` and `ClubProfileNewsReportFrame` are the other three exceptions to the naming rule in the engine's own registration.
+- The secondary group is the Glue/frontend family: `GlueUI`, `GlueButton`, `GlueClock`,
+  `GlueOptionsButton`, `GlueCheckBox`, and the Battle.net, club, campaign, profile and achievement
+  screens.
+
+## 3. Hookups
+
+A hookup is a child-frame slot: a `path` (relative name), a child `class`, and a `required` flag.
+Hookups are the class's `DescInternal:*` properties. A layout fills them by declaring a child
+frame with the matching name; a slot marked required must be present, otherwise the frame is
+incomplete.
+
+- Hookup ownership is per type: each type lists its own slots; inherited ones come from parent
+  types.
+- `required` was taken from the engine, not from published schemas. It differs from the schema on 89
+  hookups. Example: for `AIGameButton` the schema marks `CooldownFinishedImage`, `ChargeLabel` and
+  `CooldownLabel` required, but the engine registers them as optional.
+- The child class of a hookup is known for 99.2% of the 2556 hookups from the engine; the remaining
+  0.8% (21), on three abstract classes (`CUnitStatusName`, `CFilePanel`, `CTileListItem`), use the
+  schema value.
+- 59 hookups on about 40 types have no known `required` flag, because their paths are generated at
+  run time from a prefix and an index (for example `StatusBar0`, `StatusBar1`, ...) or because the
+  flag is computed from run-time state. For these the schema flag is shown as unverified.
