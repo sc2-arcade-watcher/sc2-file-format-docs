@@ -1,0 +1,444 @@
+# s2gs: Battle.net game summary (score screen, build order, graphs)
+
+An `.s2gs` is the server-written summary of one finished game, fetched by SHA-256 from the depot. A GameHistory
+record's `Game.summary` field (record type 1049) is its 40-byte `Cache::Handle` ([depot-cache.md](depot-cache.md)). The
+container is `ZpmC` plus BSN versioned data ([bsn-versioned.md](bsn-versioned.md)). The root types, all in the
+Battlenet_Client protocol, are `Battlenet::S2Game::Summary::Data` (3508), `Result::DefinitionListContainer` (3297),
+`Result::PlayerListContainer` (3326), then `Result::InstanceListContainer` (3324) x N.
+
+Evidence: 352 unique summaries from the China (CN) depot and local GameHistory records (arcade, co-op, melee and
+vs-A.I. games, 2026-11). Every one decodes to the last byte. Observed on S2C 96921.
+
+Tools: [`scripts/s2gs_summary.py`](scripts/s2gs_summary.py) (this format), [`scripts/map_titles.py`](scripts/map_titles.py)
+(map title table), [`scripts/bnet_cache.py`](scripts/bnet_cache.py) (file resolver),
+[`scripts/bsn_versioned.py`](scripts/bsn_versioned.py) (codec).
+
+Labels: CONFIRMED = checked by value against the client's own score screen or against client code; INFERRED = fits
+the data but is not proven.
+
+## 1. Model
+
+| Part | Where | Meaning |
+|---|---|---|
+| Header | root 0: `m_mapLink`, `m_instanceHandle`, `m_endTime` (unix s), `m_simulationTime` (whole seconds of the game clock; real time at the game speed when the scale gate is set, see section 6), `m_seed`, `m_roundList` | equals the history's `Game.mapLink` / `location` / `ended` (100 / 100) |
+| Players | root 0 `m_playerList[16]`: `m_playerObject.m_playerObjectType` = `Player {m_toonHandle, m_toonProfileAddress}` / `Computer` / `Empty`; `m_role.Participant.m_resultCode` (`PlayerResultCode`); `m_actualRace`; `m_game.gameSC2.m_commander` (co-op commander FourCC, e.g. `Abat`, `Vora`) | slot index = the value index in every stat |
+| Strings | root 0 `m_workingSet.m_locales[locale].m_stringFileTable[i]` = Cache::Handles (usage `s2ml`) | a ref `{m_fileIndex, m_id}` = `<e id="m_id">` in file `i`. CONFIRMED by value (meaningful names for every ref in the corpus). A zero handle = no file for that locale; other locales may have it |
+| Map title | root 0 `m_workingSet.m_name` (string ref) | resolves for arcade maps; for Blizzard melee maps the referenced file slot is zero in every locale (no title in the summary) |
+| Definitions | root 1 `m_definitionList[]`: `m_handle {m_nameSpace, m_id}`, `m_form`, `m_containers [{m_handle, m_orderHint}]`, `m_visual {m_text, m_tip, m_art}` | the score-screen catalog: 402 to 1,169 definitions (co-op about 1,142) |
+| Values | roots 3+ `m_instanceList[]`: `m_handle`, `m_values[slot] = [{m_value, m_maxValue, m_time}]` | final value = last sample |
+
+**Forms and the score screen.** `m_containers` builds a tree: `*_TEMPLATE` definitions are the score-screen tabs,
+`HEADING` groups rows, `VALUE` / `EVENT` are the rows.
+
+| Template (namespace 999) | Name | Children |
+|---|---|---|
+| `67108868` SCORE_TEMPLATE | SCORE SUMMARY | Resources, Units, Structures, Technology, Overview |
+| `67108869` SCORE_TEMPLATE | UNITS | Units Trained, Killed Unit Count, Structures Built, Structures Razed Count |
+| `67108867` PERFORMANCE_TEMPLATE | PERFORMANCE | Average Unspent Resources, Time Supply Capped, Workers Created, APM |
+| `67108865` / `67108874` EXPERIENCE_TEMPLATE | EXPERIENCE / (unnamed) | Resources Spent, Enemies Destroyed / rows 43 **Main Objective XP** and 44 **Optional Objective XP** (co-op; section 3) |
+| `67108871` GRAPH_TEMPLATE | GRAPHS | Army Value, Resource Collection Rate, Upgrade Spending, Workers Active |
+| `67108870` BUILD_ORDER_TEMPLATE | BUILD ORDER | one `EVENT` per unit / structure / upgrade type (295-632) |
+| `67108873` SCORE_TEMPLATE | ALLIED COMMANDERS | rows 24-42; every row's `m_text` resolves to the tab title, but each row carries `m_uniqueTag`: `CLVL` Commander Level, `CSEL` Commander Selection, `DIFF` Difficulty, `NMEP` Enemy Personality, `MLVL` `MasteryLevel`, `MAS1`-`MAS6` `MasteryPoints1`-`6`, `mChl` Mutator Is Weekly Challenge, `TRY1`-`TRY4` Mutator Try Again, `acER` / `acEC` (`ACEnemyRace` / `ACEnemyComposition`), `ADIF` Advanced Difficulty |
+| `67108872` SCORE_TEMPLATE | (unnamed) | one child, row 23. Present in all 352 summaries |
+| `67108876` SCORE_TEMPLATE | (unnamed) | co-op commander stats; the template is present in melee and arcade summaries too. Rows 45-49 hold FourCC values: the stats this game's screen shows (45 = mission `sm...`, 46-47 = commander A, 48-49 = commander B; the same for both players). Rows 53-110 = one row per score value, each with its `m_uniqueTag` (e.g. 73 `scBS`, 74 `scBC`, 89 `scDS`, 110 `mgWP`), values for every player. Rows 50-52 untagged: row 51 equals row 15 (Units Trained) in every summary where it is non-zero (345 / 345; INFERRED duplicate); rows 50 and 52 are open |
+
+**Tags and labels.** Built-in definitions may carry `m_uniqueTag` = the `UniqueTag` of a `CScoreValue*` entry in the
+game data (`ScoreValueData.xml`; all SC2 tags are in `liberty.sc2mod`), named by the game strings
+`ScoreValue/Name/<id>`. 76 of the 78 tags seen in 252 CN summaries have a name. This is the only label source for the
+co-op rows.
+
+**Map-defined definitions.** Namespaces other than 999 come from the map / mod. Example: an arcade map's
+namespace `187293` adds `EVENT`s under BUILD ORDER for its own units; their names resolve through the same string
+files.
+
+**Time units.**
+- Graph samples (`VALUE`, about 32 per stat) use the same seconds as `m_simulationTime` (section 6). The last sample
+  is at or before it (7,036 / 7,036 player series), equal in 2,664; the rest end within one sampling step, or earlier
+  when the player left. The latest sample over all series equals `m_simulationTime` in 330 / 352 summaries.
+- Build-order samples (`EVENT`) use **1/4096 of the `m_simulationTime` second** (real seconds when the section 6 speed
+  gate is set, game seconds otherwise). CONFIRMED: the client shows `m_time >> 12`, and `m_value` is the supply count
+  at that moment. CONFIRMED by value: a ranked PvP shows Pylon 0:17 @ 14, Gateway 0:36 @ 16, Cybernetics Core 1:25 @
+  21, Warp Gate 2:02, and a vs-A.I. opener matches too.
+- **Build-order `m_maxValue` packs two u16** (the client reads them as the optional pair of the sample):
+  - **low = supply cap**, e.g. 15 shows as "13 / 15";
+  - **high = a game-wide sequence number**, shared by all players and increasing in time; it orders one player's list
+    but is not 0, 1, 2, ... per player (a ranked 1V1: slot 0 has 4, 10, 18, ..., slot 1 has 0, 3, 5, ...). It has
+    gaps even across all players (contiguous in 14 of 97 multi-builder games with no capped list), so it also counts
+    events that are not stored. Contiguous per player only in single-builder games (7 of 560 lists).
+  - The client shows the time truncated: `m_time >> 12`, so 53215 shows as 0:12.
+  - Reproduced against the client's own score screen for one vs-A.I. game (0:42 long): build order, Performance,
+    Score Summary, Units and the Resource Collection Rate graph all match.
+- **At most 64 entries per player, the first 64** (154 of 560 lists have exactly 64, none more; a 1,551 s co-op game
+  has its last entries at 556 s and 631 s). The cap is applied upstream of the sample writer, which only chunks.
+- **Writer (CONFIRMED in client code).** For one event type it walks 16 per-player record lists and writes, per
+  record `r`: `m_value = r[6] >> 12` (supply used), `m_time` = the game time scaled by the speed factor (section 6),
+  pair low u16 = `min(r[7] >> 12, player max supply)` (supply made, so 200 at most), pair high u16 = `r[9]` (the
+  game-wide sequence number above). At most 32 samples per row per call; the end-of-game results are sent in chunks
+  of 10 instances.
+- **Event keys:** `{999, 0x01000000 | unit catalog index}` and `{999, 0x02000000 | upgrade catalog index}`. Every
+  EVENT definition in the corpus has one of these two prefixes (148,537 unit + 101,427 upgrade definitions over 352
+  summaries).
+- Workers appear only in the A.I.'s list of a vs-A.I. game; co-op lists include Drones.
+- Build-order samples by game type: none in the 100 CN arcade summaries; 140 of 143 co-op (the three without are 5-10
+  s games); present in the melee / vs-A.I. games.
+- **Value keys with no definition:**
+  - `999/83886080` (`0x05000000`): per player, catalog records of a player list as name ids (`m_value = 0x31000000 |
+    id`, pair = product FourCC). The instance is in all 352 summaries, always with **no samples**; what fills the
+    list is not known.
+  - All the others are build-order event keys (prefix `0x01` / `0x02`) with no definition: 126 keys, 1,014 samples,
+    every one with the supply / sequence pair, mostly in arcade summaries (`999/16782493`, `999/16782501` in about
+    49). They are units / upgrades the map gives no score definition, so the screen has no label for them;
+    `s2gs_summary.py --view build` leaves them out.
+- **External readers agree.** The `sc2reader` Python library (`GameSummary.load_player_stats`) and the
+  sc2-arcade-watcher Rust depot crate both skip `83886080` without explaining it ("always bad"). Both read
+  build-order keys >= 1,000,000 with supply cap = `m_maxValue & 0xFF`, order = `>> 16`, time = `(m_time >> 8) / 16`.
+  sc2reader's comment ("up to the first 64 successful actions in the game") matches the 64-entry cap seen here.
+  Neither names the key prefixes or rows 43 / 44 / 50 / 52.
+
+## 2. Tool: `scripts/s2gs_summary.py`
+
+```text
+python scripts/s2gs_summary.py SRC [...] [--view summary|score|build|all] [--stats N] [--json]
+                               [--cache DIR ...] [--no-default-caches] [--fetch] [--store DIR] [--region CN]
+                               [--locale enUS,zhCN] [--maps FILE] [--gamedata DIR]
+                               [--timeline OUT.csv] [--plot OUT.png]
+python scripts/s2gs_summary.py --history REC.bin [...] [--all-records] [--view ...] [--json] [--fetch]
+```
+
+Environment: `$SC2_GAME_DATA` (game data for score labels, same as `--gamedata`), `$SC2_CACHE_DIRS` (extra cache
+directories, `os.pathsep`-separated), `$SC2_BNET_STORE` (fetch store, default `./bnet_store`), `$SC2_MAP_TITLES` (map
+title table, default `./map_titles.json`). `--history` needs a profile-record decoder that is not part of this repository.
+
+Bad input exits with a one-line error and rc 1 (a SRC that is neither a file, a handle nor a SHA; a file that is not a
+summary; an unreadable record); an unknown `--view` and `--timeline` / `--plot` with `--history` are usage errors.
+
+- **SRC:** a `.s2gs` path, a summary Cache::Handle (80 hex chars), or a bare SHA-256 (with `--region`, default CN).
+- **Views:**
+  - `summary`: header, players and the N (`--stats`) largest named values; unnamed rows (e.g. the co-op FourCC rows)
+    appear only in `score`.
+  - `score`: every score-screen tab with its non-zero rows per player.
+  - `build`: per player, as the client shows it: `m:ss` (`m_time >> 12`), supply / cap (from `m_maxValue`), item, in
+    build-order position, every entry. Map-defined items are marked `(custom)`.
+  - `all`: all three.
+- **`--json`:** one object per file with every view plus the graph series.
+- **`--timeline`:** the graph series as CSV (`file,stat,slot,time,value`).
+- **`--plot`:** a PNG with one panel per graph stat (matplotlib; with several files the name gets an `_<i>` suffix).
+  Set `MPLCONFIGDIR` to a writable directory when running in a sandbox.
+- **Resolving files:** the resolver (`Store` in `bnet_cache.py`) searches the `--cache` directories, the installed
+  client's cache when present, and a local download store (client cache layout; `--store`). `bnet_cache.py find`
+  searches the same places. Only with `--fetch` does it download missing summaries and string files, SHA-256
+  verified, from the region's SC2 depot (hosts in [depot-cache.md](depot-cache.md) section 2.1). A host that fails to
+  connect is skipped for the rest of the run. Single files: `python scripts/bnet_cache.py find|fetch HANDLE|SHA.USAGE`.
+- **History (`--history REC.bin...`):** lists the games of decoded GameHistory records (type 1049), newest first, one
+  line each: date, type (`gameFilterId`: 0 1V1, 1 2V2, 2 3V3, 3 4V4, 5 VS_AI, 6 CUSTOM, 12 ARCHON, 15 COOP, 250
+  UNKNOWN), result, `pts` / `bonus` / `mmr` (when the record has them: ranked games, and vs-A.I. as `pts+0 bonus+0
+  mmr N`), map title, and players (race / commander / result from the summary). It joins `Game.summary` to the
+  `.s2gs` and falls back to the record alone, marked `(summary not local)`, unless `--fetch`. `--view score|build`
+  prints those views under each game; `--json` gives one object per game. Records with no games are skipped, and so
+  is a record whose games repeat an earlier record's (the same toon captured in several requests) unless
+  `--all-records`. Decoded summaries are cached across runs, keyed by the file's SHA-256 and by the decoder
+  (`--no-decode-cache` bypasses it). The pure-Python decoder takes about 0.3 s per summary; output is identical with
+  and without the cache.
+- **Score-value labels (`--gamedata DIR`):** a tagged row whose text is missing or repeats its tab title is labelled
+  from the game data. A value row holding a FourCC (co-op rows 45-49) prints `<tag> <name>`. The root is
+  `--gamedata`, else `$SC2_GAME_DATA`; it must contain `mods/liberty.sc2mod`. Heroes data is excluded because its
+  tags could collide. Without a root, rows keep their raw text.
+- **Map titles (`--maps`):** when the summary has no title (Blizzard melee maps), the PRIMARY `m_mapLink` entry
+  `{m_id, m_version}` is looked up in the [`scripts/map_titles.py`](scripts/map_titles.py) table. Order:
+  1. the exact version in the table (`mapSource` `table`);
+  2. the summary's own slot below the title slot, string id 1 (`summary slot N`; section 3). INFERRED rule, but it
+     equals the exact table title in 71 / 71 melee summaries that the table covers (72 melee summaries in all);
+  3. the nearest table version (`table vN`; the header line says `title from vN`).
+  On 252 CN history summaries with a 4,616-version table: 180 titles from the summary's title ref, 71 exact from the
+  table, 1 from another version, 0 unknown. A missing or invalid `--maps` file prints a warning.
+  Build the table with `python scripts/map_titles.py build <capture files> --fetch` and / or `--cache-dir <Battle.net
+  cache dir>` (reads `.s2mh` files directly). A table built from a large cache mirror gave 4,616 map versions across
+  CN / EU / KR / SG / US, 3,768 with a title, 2,386 also in zhCN. With it, 252 / 252 history summaries are titled.
+- **Examples:**
+
+```text
+python scripts/s2gs_summary.py games/*.s2gs --stats 10
+python scripts/s2gs_summary.py <summary handle> --fetch --view all --plot game.png
+python scripts/s2gs_summary.py --history records/*_1049_*.bin --fetch
+```
+
+## 3. Open questions and findings
+
+- **Co-op row labels:** done via `m_uniqueTag` (section 1); rows 43 / 44 named (below). Still unnamed (untagged): rows
+  50 and 52 of `67108876` (row 51 = Units Trained duplicate). The `67108876` FourCCs are `CScoreValueCustom`
+  `UniqueTag`s in `ScoreValueData.xml` (`liberty.sc2mod`), named by `ScoreValue/Name/<id>`. In one Abathur + Vorazun
+  game the tags were `smJP` "Infested Killed", `scBC` / `scBS` (Abathur) and `scVC` / `scVS` (Vorazun).
+- **Map titles for Blizzard maps:** resolve the map id from `m_mapLink` / the history through the map header (s2mh).
+  An `s2mh` gives `m_bnet.m_handle {m_id, m_version}` and a title ref into its `s2ml`. `map_titles.py` builds the
+  table and `s2gs_summary.py` reads it (section 2). Maps never seen stay untitled.
+- **Which handles a summary carries** (252 CN summaries):
+  - Present: `s2ml` string files (`m_workingSet.m_locales[].m_stringFileTable[]`, 30,130 handles + 5,190 zero slots)
+    and `s2mv` visual files (`m_workingSet.m_visualFiles[]`, 2,658).
+  - Absent: **no `s2mh`** (nor `s2ma` / `s2mi`) handle anywhere. The map is named only by the PRIMARY `m_mapLink`
+    `{m_id, m_version}`, so the header must come from elsewhere.
+  - The map header's own `s2ml` **is** in the summary: for every summary whose exact map version is in the title
+    table (218 / 218), at least one summary `s2ml` SHA equals one of the header's. Header `s2ml` files are unique per
+    map id (0 shared), so this confirms the id to header mapping by hash, not just by id.
+  - Where it sits: co-op (143) at slot 10 in every locale, the same slot as `m_workingSet.m_name.m_fileIndex`. Melee
+    ladder (56): the title ref points at slot 7, which is zero in all 13 locales, while the header's enUS `s2ml` is
+    at enUS slot 6; its `<e id="1">` equals the header title in every case checked (differences were only `&apos;`
+    escaping or a version missing from the table). INFERRED: for melee maps the title is recoverable from the summary
+    alone (slot 6, id 1), but the slot 7 / 6 offset is not explained. 72 / 72 melee summaries have the title ref at
+    slot 7 with a zero handle in all 13 locales, and slot 6 `<e id="1">` equals the table title in every one the table
+    covers (71). The server writes the summary; the client has no writer of `m_workingSet`.
+- **`m_tip` / `m_art`** (icon atlas cells via `m_workingSet.m_visualFiles`) are not rendered by the tool.
+- **Rows 43 / 44 = Main Objective XP / Optional Objective XP (INFERRED pairing, strong).**
+  - The co-op score panel layout binds exactly two values: `ScoreValueLink` `MissionXP` and `BonusObjectiveXP`. Both
+    are untagged `CScoreValueCustom` entries in `ScoreValueData.xml`, named "Main Objective XP" / "Optional Objective
+    XP" in the game strings.
+  - Values over 143 co-op summaries, per human player: row 43 is 20000 on every win (274) and 0 on every loss / bail
+    (12); row 44 is 2000 (258), 0 (10 wins + all losses) or partial (1000, 1333, 1340, shared by both players). That
+    is a main-objective / optional-objective reward.
+  - `s2gs_summary.py` labels them.
+- **Rows 50 / 52 (`67108876`):** no other value row, sum or difference of two value rows equals them in every summary
+  (352 summaries). Row 50: co-op, 139; row 52: 228 summaries; both vary freely. Their catalog names cannot be derived
+  offline: the row id is the runtime score-catalog index (see "Event keys"), and that order is neither load order,
+  `ScoreValueData.xml` file order nor alphabetical (checked against the 78 tagged rows).
+- **The 64-entry build-order cap** and the source of the sequence counter `r[9]` (section 1) are upstream of the
+  sample writer, in the per-player record lists; not traced.
+
+## 4. Client reader (96921)
+
+How SC2 decodes a summary and how the score screen reads it.
+
+**Decode.** The client decodes the roots in order with one versioned decoder: (1) 3508 `Summary::Data`; (2) 3297
+definitions; (3) 3326 players; (4) 3324 instances x N. It keeps the players, the definitions and a hash table of
+instances keyed by the two ids of the instance handle, flattens the instances into one list, and sends a copy to the
+game side. It then builds the visual-file table and a string-store request from `m_workingSet`. The live
+end-of-game path fills the same result map from the end-of-game message. Decode failures report one of four error
+codes (3413, 3414, 3415, 3417).
+
+**String refs.** A ref `{m_fileIndex, m_id}` is looked up as `{slot byte, u16 id}`. The string store requests each
+locale's `s2ml` handles in order: it skips zero handles but still counts them, so the slot is the raw index into
+`m_stringFileTable`. Strings are inserted per slot; an earlier-priority locale that already loaded a slot wins. There
+is **no re-indexing**, so the client cannot resolve the melee title ref (slot 7, zero handle) either. The post-game UI
+must take Blizzard map titles from elsewhere, most likely from its own map catalog or map info (hypothesis, consistent
+with this).
+
+**Score-screen readers.** The score screen holds the players, instances and definitions as three vectors. Instances
+are 32-byte elements matched on their second key (the catalog record key). Rows are indexed per player. Each row is a
+vector of 16-byte `Battlenet::Result::Value` samples:
+
+| Sample | Type | Meaning |
+|---|---|---|
+| `+0` | u32 | value (`m_value`) |
+| `+4` | u8 | presence of the optional pair |
+| `+5` / `+7` | u16 / u16 | optional pair |
+| `+12` | i32 | `m_time` |
+
+- A stat's value is the last sample of its instance; the leaderboard sorts `{player, last value}`.
+- Build-order tiles: one per sample; value = `m_value`, time = `m_time >> 12`, plus the optional pair.
+- Graphs: x = `m_time` raw (float), y = value; axis labels step 30.
+
+**Time unit (CONFIRMED in client code).**
+- Build-order EVENT samples show `m_time >> 12`, i.e. 4096 ticks per second of the `m_simulationTime` unit (section
+  6), truncated to whole seconds.
+- Graph samples are plotted unscaled: whole seconds in the unit of `m_simulationTime` (real seconds when the section
+  6 speed gate is set, game seconds otherwise).
+- The engine's game-time resolver uses the same 1/4096 factor.
+
+## 5. Lobby to game link (`m_instanceHandle`)
+
+Root 0 `m_instanceHandle` is `S2Master::InstanceHandle` (type 883 in the Battlenet_Client protocol), with fields
+`{m_instanceId u32, m_serverLabel u32, m_serverEpoch s32}` in schema order. It names the **game-server instance**, not
+the lobby advert. The advert handle `S2Master::AdvertHandle {m_serverLabel, m_serverEpoch, m_advertId}` comes from a
+different server tier, and no part of it is copied into the summary. The other roots also hold no lobby id:
+- `m_replayCacheHandle` and the results / stats handles are `Cache::Handle` content hashes.
+- `m_seed` is a 4-byte blob.
+- `m_roundList` holds `{m_winningTeamCode, m_playerHeroes}` per round.
+- The working set and statistics are map / stat data.
+
+The profile `GameHistoryRecord` holds the same instance handle and no advert handle (member order: label, epoch,
+instanceId).
+
+Where both handles meet (schema: types that reach both `AdvertHandle` and `InstanceHandle`):
+- The matchmaking register response holds the advert handle, `m_gameLocation.m_instanceId` and the instance handle.
+- `S2GameDefines::EOGSurveyChoice::SurveySummary` (and `EOGSurveyQuestionResponse`) holds both, but the client
+  sends it.
+- `S2Master::AdvertInviteNotify` (`m_inviterToon`, `m_inviterProfile`, `m_instanceHandle`, `m_advertData`,
+  `m_mapLink`) and `AdvertInviteRescindNotify` carry the instance handle to an **invited** player.
+
+For custom games, the advert join / post responses hold `m_gameLocation {m_addressPort, m_instanceId,
+m_maxClientReconnectTime}`. The game connection's `S2Game::ConnectResponse` `handles` and `ServerInformationNotify`
+hold the full instance handle. INFERRED (schema-only): an **uninvited** observer learns none of these, since
+`LobbyPreviewResponseData` is `{m_error, m_preview {m_slots, m_hostSlotIndex}}`. An invited player gets the instance
+handle from `AdvertInviteNotify`, so the lobby to instance map is readable before joining when invited.
+
+CONFIRMED on CN (one live vs-A.I. game, 2026-11): the instance handle in the match register response, in
+`ConnectResponse.handles` and in the summary's `m_instanceHandle` were identical. The custom lobbies
+seen in that session were not played to a summary, so "the instance id from the join / post reply equals the
+summary's" is INFERRED for custom games.
+
+## 6. Game length and end time (`m_simulationTime`, `m_endTime`; 96921)
+
+The client computes `m_simulationTime` and sends it in `S2Game::EOGResults` (method 14). The server stamps
+`m_endTime`: EOGResults has no end-time field.
+
+**Producer chain (CONFIRMED in client code).**
+- At game end the client snapshots the game clock into the results block. The source is the game clock (in **1/4096
+  game seconds**, Q12), unless a map called `SetScoreTimer`; then the source is that Galaxy timer.
+- The end-of-game request (engine request type 6) carries `m_simulationTime = scale(t) >> 12`, where `scale`
+  depends on the gate below.
+- When **`CGameUI.DisplayScaledTime`** is set, `scale(t) = (t << 12) / speedFactorQ12(speed)`. Otherwise `t` is
+  unchanged.
+- Speed factors (Q12): Slower 2457 (0.6), Slow 3276 (0.8), Normal 4096, Fast 4915 (1.2), **Faster 5734 (1.4)**.
+- Build-order (Q12) and graph (`>> 12`) sample times go through the same scaler.
+
+**Meaning.**
+- `m_simulationTime` = elapsed game clock, truncated to whole seconds.
+  - The clock counts simulation time from the game's first loop, so it excludes loading. It is not wall-clock.
+  - It does not advance while the game is paused (INFERRED: it is the sim clock).
+- With the gate set, it is **real seconds at the game's speed** (game seconds / 1.4 at Faster). With the gate clear,
+  it is **game seconds** (16 loops per game second).
+- **The gate is the game-data field `CGameUI.DisplayScaledTime`.**
+  - It is a catalog field (data offset `0x498` in the `CGameUI` record; `DisplayTimeInSeconds` is at `0x49C`), filled
+    from XML by the generic catalog loader.
+  - Game data: `<DisplayScaledTime value="1"/>` appears only in `GameUIData.xml` of `voidmulti.sc2mod` and the
+    `balancemulti*` mods. A map or mod can override it in its own `GameUIData`.
+- **Which games set it (INFERRED from dependencies, 352 summaries).** VoidMulti is mod id 55 on CN (185978 EU,
+  100679 KR, 264916 US); BalanceMulti 195676 EU, 110825 KR.
+  - Melee / ladder: 90 of 106 depend on VoidMulti. That matches the ranked PvP and vs-A.I. evidence below.
+  - Arcade: 14 of 103. The other arcade maps run in game seconds unless their own data sets the flag, which fits the
+    unsteady arcade offsets below.
+  - Co-op: 0 of 143 depend on VoidMulti or BalanceMulti, so co-op `m_simulationTime` is **game seconds** (unless
+    `AlliedCommanders` or a commander mod sets the flag; `alliedcommanders.sc2mod` does not).
+  - Evidence that ladder / melee games set it: the ranked PvP's build order (Pylon 0:17 @ 14, Cybernetics Core 1:25)
+    has real-time-clock values.
+  - The vs-A.I. timing (42 against 55.2 s of in-game wall time) does **not** decide it: either reading leaves 13 s or
+    25 s unexplained (below). Its VoidMulti dependency (55) does.
+- A map's `SetScoreTimer` replaces the source entirely (in that timer's units).
+- Graph samples use the same clock and scaler, so the last one lies at or just before `m_simulationTime` (section 1).
+
+**`m_endTime` (live, CN, the vs-A.I. game of sections 1 and 5).**
+- The last EOGResults left the client at wall 1794093288.29 s. `PersistentStatsSaved` arrived at 289.92 and `GameOver`
+  at 290.00.
+- `m_endTime` = 1794093289, the server's time at the game's end. It is not when the history record was written.
+- History `Game.3` equals `m_endTime`.
+- The same game: the in-game phase began at 233.09, `m_simulationTime` was 42 at Faster.
+  - With the gate set, 42 real seconds, leaving about 13 s unsimulated: the menu or surrender pause, or the start
+    delay.
+  - With the gate clear, 30 real seconds, which would need about 25 s unsimulated.
+  - The turn stream cannot tell: turns flow through loading.
+
+**Arcade check (six US arcade customs).**
+- Each game's last open-list preview equals its summary players.
+- Neither unit gives a steady offset between the computed start and the moment the lobby left the open list:
+
+| Reading | Offsets (s) |
+|---|---|
+| real seconds: `m_endTime - m_simulationTime - leftList` | +15, +3, -10, +59, -52, -255 |
+| game seconds: `m_endTime - m_simulationTime / 1.4 - leftList` | +120, +256, +373, +242, +9, +12 |
+
+- Five of the six are map 208271 or similar arcade maps.
+- INFERRED: a map-owned `SetScoreTimer` or a changed game speed explains this better than one gate value. The gate is
+  per map (VoidMulti dependency or the map's own `CGameUI.DisplayScaledTime`), so the unit can differ between arcade
+  maps. Classifying these six games needs their summaries' `m_mapLink`.
+- **For arcade maps, `m_simulationTime` is not a usable start-time source.**
+
+**No start time or load duration** in the summary or in EOGResults. Start is about `m_endTime - m_simulationTime`
+(gate set) or `- m_simulationTime / speed factor` (gate clear), minus any pauses.
+
+## 7. What the summary records about the hosted map and lobby
+
+Schema (96921): `S2Game::Summary::Data` (typeId 9725).
+- `m_mapLink`: `S2Map::Link`.
+- `m_definitionList`: `Attribute::Definition[]`.
+- `m_workingSet`: `Attribute::WorkingSet`. The same type is `S2Map::BnetHeader.m_workingSet` (the map version's header),
+  `S2GameDefines::LoadingPhaseInfo.m_finalWorkingSet` and `S2Game::EncodedGameDataHeader.m_workingSet`.
+
+Evidence: one live CN session and its vs-A.I. summary; 101 CN depot summaries (100 arcade, 1 co-op); one US public
+1v1 summary (Direct Strike 208271 v2.96, variant 4).
+
+### 7.1 Map link (`m_mapLink`)
+
+- **Order.** DEPENDENCY entries first, then PRIMARY last (103 / 103). OPTIONAL extension mods sit among the
+  dependencies (CN game: dep 1, 1025, 3093, 1062, **OPTIONAL 55**, dep 1537, PRIMARY 4658).
+  - Blizzard core mods are included (ids 1, 2, 10, 20, ... with `m_version` = major << 16 | minor, e.g. 65570 = 1.34).
+  - INFERRED: the list is the full resolved dependency tree of the hosted version in post-order.
+- **Built by the host client at lobby creation (live, CONFIRMED).**
+  - The CN host's `S2Master::AdvertPostRequest` sends `m_mapLink` with all DEPENDENCY entries and versions, plus
+    `m_shortLink` = the same link without them. The short link drops type 2 entries and walks the rest in reverse.
+    Example: `{PRIMARY 8953 v65555}`.
+  - The post response and a joiner's `AdvertJoinResponse` `gameData.m_mapLink` echo the host's full link unchanged.
+- **Joins, start and summary.**
+  - A joining client receives the host's resolved link; it does not resolve its own.
+  - The game connection's `ConnectResponse.mapLink` equals the summary's link exactly (live, normalised).
+  - Not observed: whether anything re-resolves versions between lobby creation and launch.
+- **History.** `GameHistoryRecord.m_mapLink` (`Game.2`) equals the summary's link (100 / 100).
+  - The profile "recently played" list is different: it drops DEPENDENCY entries and stores the rest as OPTIONAL.
+
+### 7.2 Variant
+
+- Only `m_mapLink.m_variantIndex` (the lobby's variant index). The summary has no variant category, mode or name;
+  those are in the map version's header (`BnetHeader` VariantInfo).
+- The active per-slot team attribute (one of 2001-2024, chosen through attribute 2000 Teams) is the only indirect
+  trace of the variant's team layout.
+- Presence `S2GameInfo` (0x60001) is set by the server, not the client.
+  - INFERRED: a host showing a variant index different from the list row and the other members could be a lobby
+    created on one variant and changed with `S2Game::VariantChangeRequest` (m20), with the host's presence not
+    refreshed. Not traced.
+
+### 7.3 Attributes (`m_definitionList` + `m_workingSet.m_instances`)
+
+**Equals the lobby's final attribute state (live, CONFIRMED).** The CN game's `ConnectResponse.workingSet` and the
+summary have:
+- the same 86 instances in the same order with the same values;
+- the same name, description, `m_bigMap`, `m_visualFiles` and `m_specialScope`.
+
+Two differences:
+- per-slot values are `m_baked` in the summary (Race slot 0 Random is baked);
+- `m_locales` is the client's single locale in the connection but all 13 locales in the summary.
+
+Definitions:
+- each definition has `m_table` (codes with display string refs), `m_parents`, `m_arbitration` (`FCFS` for Team /
+  Color), `m_visibility`, `m_access`, `m_flags`, `m_defaults` and `m_sortOrder`;
+- names resolve through the summary's own `s2ml` files.
+
+| Id (ns 999) | Name (enUS) | Scope | Values seen |
+|---|---|---|---|
+| 500 | Controller | slot | `Humn` User, `Clsd` Closed (table also has `Open`, ...) |
+| 1000 | Rules | game | `Dflt` |
+| 1001 | Premade Game | game | `yes` / `no` |
+| 2000 | Teams | game | `t2` 2 Teams, ... (selects which team attribute applies) |
+| 2001-2024 | Team | slot | `T1`...`T8`, one attribute per team layout |
+| 3000 | Game Speed | game | `Fasr` ... (= `m_mapLink.m_speed`) |
+| 3001 / 3002 / 3003 | Race / Color / Handicap | slot | `RAND` `Zerg` ..., `tc01`..., `100` |
+| 3004 / 3100-3207 | Difficulty / AI Build | slot | A.I. settings |
+| 3006 | Lobby Delay | game | the start countdown |
+| 3007 | Participant Role | slot | `Part` Participant |
+| 3008 | Observer Type | slot | `Obs` Spectator, ... |
+| 3009 | Game Mode | game | `Priv` / `Pub` / `Amm` |
+| 3011 / 3012 | Player Logo Index / Tandem Leader Slot | slot | |
+| 3013-3016, 3019, 3020, 5000-5300 | co-op commander, level, mastery, prestige, Brutal+ | slot | |
+| 3015 | Game Duration | game | `0` Infinite |
+| 4000 | Game Privacy | game | `Norm` Normal (the replay / stats privacy setting) |
+| 4005 | Ready | slot | |
+
+- **Not in the summary:**
+  - matchmaking queue id, ranked flag, lobby title and host name;
+  - party grouping beyond team attributes;
+  - a melee / arcade flag (history `Game.8` `gameFilterId` has the type).
+- `m_specialScope` (US `SLOT1`, CN vs-A.I. `NONE` 22) is the working set's special-scope slot (meaning INFERRED).
+- **Map-owned namespaces.**
+  - A custom namespace (US 246347, CN 187237 / 187293 / 187071 ...) is never the map id or a dependency id.
+  - It is constant per map across all its versions (5 maps, up to 12 versions each).
+  - It is unique to that map.
+  - **Definitions are identical for every game of the same map version** (16 versions with 2 or more games, 91
+    games). So the definitions are content of the version's header.
+  - INFERRED: the namespace is assigned to the map document at publish.
+
+### 7.4 Handles
+
+- `m_replayCacheHandle` and `m_resultsCacheHandle`: null in all 103 summaries.
+- `m_workingSet.m_visualFiles`: `s2mv` handles; `m_locales`: `s2ml` handles. Both are the version header's files
+  (equal to the connection's).
+- **No `s2ma` / `s2mh` handle** in the summary. The archive and header handles are carried by the game-start message
+  (`StartRequest.m_mapCacheHandles`, `m_headerCacheHandles` in the replay battle lobby,
+  [battlelobby-schema.md](battlelobby-schema.md)), not by the summary.
+- The `m_visualFiles` list (and the definitions) is a content-derived key that INFERRED-equals the header's working
+  set, if an exact version key is needed.
