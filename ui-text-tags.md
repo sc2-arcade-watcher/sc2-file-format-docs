@@ -86,6 +86,26 @@ name       := NameStartChar { NameChar }          (XML NameStartChar/NameChar se
   `<ignore>` is likewise harmless.
 - Nested spans work: `<c ...>R<c ...>G</c>R2</c>` gives `RGR2` as text.
 
+The scanner is a 12-state machine, one character per step:
+
+| # | State | Transitions |
+|:--:|---|---|
+| 0 | `TMPS_Text` | `<` -> 3 (if parsing enabled), `&` -> 1, `\n` / `\r` -> emit newline |
+| 1 | `TMPS_Entity` | scan to `;`, match the entity table; `&#NNN;` numeric form; no match -> literal |
+| 2 | `TMPS_SkipToGt` | malformed-tag recovery: swallow to `>` |
+| 3 | `TMPS_AfterLt` | `/` -> 7, `>` -> emit, NameStartChar -> 5 |
+| 4 | `TMPS_InTag` | `/` -> 6, `>` -> lookup and dispatch, NameStartChar -> 8, whitespace stays |
+| 5 | `TMPS_TagName` | NameChar continues; `>` -> dispatch(Open); `/` -> 6; whitespace -> 4 |
+| 6 | `TMPS_SelfClose` | expect `>` -> dispatch(SelfClose) |
+| 7 | `TMPS_CloseTagName` | `</name` then `>` -> dispatch(Close) |
+| 8 | `TMPS_AttrName` | `=` -> 10, whitespace -> 9 |
+| 9 | `TMPS_ExpectEquals` | `=` -> 10 |
+| 10 | `TMPS_ExpectQuote` | `"` -> 11 (only `"`) |
+| 11 | `TMPS_AttrValue` | closing `"` ends the value; a `'` inside sets the nested-reference flag |
+
+The attribute buffer holds 16 `TextTagAttr` entries (section 12); exceeding it fails the tag. The name character
+classes are the standard XML `NameStartChar` / `NameChar` sets (`[az][AZ]_:` and `[az][AZ][09].-_:`) plus XML whitespace.
+
 ### 3.1 XML entities
 
 Five named entities decode: `&amp;` `&` , `&apos;` `'`, `&gt;` `>`, `&lt;` `<`, `&quot;` `"`. Numeric references use the
@@ -108,6 +128,22 @@ verbatim). Both are controlled by a 64-bit mask:
 
 Per-tag bit order in each field (bit 0 first): `c`, `n`, `w`, `u`, `a`, `ul`+`li` (one shared bit), `h`, `img`, `s`,
 `ignore`, `d`, `info`, `sp`, `k`, `up`, `param`, `lang`. Strip-all is `0x1FFFF`; ignore-all is `0x1FFFF00000`.
+
+```c
+enum ETextMarkupFilter : uint64_t
+{
+  /* strip: drop the tag entirely (no dispatch, no output) -- bits 0..16 */
+  TMF_Strip_c = 0x1, TMF_Strip_n = 0x2, TMF_Strip_w = 0x4, TMF_Strip_u = 0x8,
+  TMF_Strip_a = 0x10, TMF_Strip_ul_li = 0x20, TMF_Strip_h = 0x40, TMF_Strip_img = 0x80,
+  TMF_Strip_s = 0x100, TMF_Strip_ignore = 0x200, TMF_Strip_d = 0x400, TMF_Strip_info = 0x800,
+  TMF_Strip_sp = 0x1000, TMF_Strip_k = 0x2000, TMF_Strip_up = 0x4000,
+  TMF_Strip_param = 0x8000, TMF_Strip_lang = 0x10000,
+  TMF_STRIP_ALL_MASK = 0x1FFFF,
+  /* ignore: emit the tag's RAW SOURCE TEXT verbatim -- bits 20..36 */
+  TMF_Ignore_c = 0x100000, /* ... same order as strip ... */ TMF_Ignore_lang = 0x1000000000,
+  TMF_IGNORE_ALL_MASK = 0x1FFFF00000,
+};
+```
 
 Precedence for a tag: ignored -> raw text; else stripped -> nothing; else it is processed normally. Tag parsing is
 switched off entirely only when **every** ignore bit is set.
@@ -226,6 +262,22 @@ flag, which lets a style drop a flag inherited through `template=` (for example 
 | `Outline` | `0x0020` | `HintStyleLCDVertical` | `0x8000` |
 | `Bold` | `0x0040` | `HintingOff` | `0x0100` |
 | `Italic` | `0x0080` | `HintingNative` | `0x0200` |
+
+```c
+enum EStyleFlags : uint16_t
+{
+  StyleFlag_Shadow              = 0x0001,   StyleFlag_Glow                 = 0x0002,
+  StyleFlag_InlineJustification = 0x0004,   StyleFlag_Uppercase            = 0x0008,
+  StyleFlag_TightGradient       = 0x0010,   StyleFlag_Outline              = 0x0020,
+  StyleFlag_Bold                = 0x0040,   StyleFlag_Italic               = 0x0080,
+  StyleFlag_HintingOff          = 0x0100,   StyleFlag_HintingNative        = 0x0200,
+  StyleFlag_HintingAuto         = 0x0400,
+  /* 0x0800 is deliberately UNUSED: the values are not a dense sequence,   */
+  /* so do not derive a bit from its index in the name table.              */
+  StyleFlag_HintStyleNormal     = 0x1000,   StyleFlag_HintStyleLight       = 0x2000,
+  StyleFlag_HintStyleLCD        = 0x4000,   StyleFlag_HintStyleLCDVertical = 0x8000,
+};
+```
 
 `0x0800` is deliberately unused; the values are not a dense sequence, so do not derive a bit from a flag's position in
 a name list.
@@ -537,3 +589,44 @@ Two results contradict reasonable expectations:
 - **`$AttackDamage$` / `$Damage$`** return `0` (section 9.7); the cause is unresolved.
 - Exact colour formatting of tagged strings that the client itself builds (one colour or full gradient pair) was not
   confirmed.
+
+---
+
+## 12. Type reference
+
+Layouts of the records the scanner passes around (build 96921):
+
+```c
+struct StrView            { const char *begin; const char *end; };          /* 16 B */
+struct TextTagAttr        { StrView name; StrView value; };                 /* 32 B */
+struct XmlEntityPair      { StrView name; StrView ch; };                    /* 32 B; 5 entries: amp, apos, gt, lt, quot */
+struct SSOString24        { unsigned int len_x4; unsigned int flags; char inline_or_ptr[16]; };
+struct TextMarkupConstant { SSOString24 name; SSOString24 value; char _pad_30[16]; };  /* 64 B */
+enum ETextTag;                 /* 18 values, in the section 2 order */
+enum ETextMarkupParserState;   /* 12 states (section 3) */
+enum ETextTagEvent;            /* Open = 0, Close = 1, SelfClose = 2 */
+enum ETextMarkupFilter : uint64_t;   /* strip 0..16, ignore 20..36 */
+enum EDataRefOp : uint32_t;          /* Add = 0, Sub = 1, Mul = 2, Div = 3 -- IDs, NOT precedence */
+enum EStyleFlags : uint16_t;         /* 15 flags; 0x800 unused */
+```
+
+String layout (the consumer's text accumulator): `len = *(u32 *)p >> 2`, `flags = *(u32 *)(p + 4)`,
+`data = (flags & 2) ? *(char **)(p + 8) : p + 8`.
+
+Consumer state read by the scanner:
+
+```c
+struct TextMarkupSink {             // partial
+    /* +0x00 */ (object header, 8 bytes)
+    /* +0x08 */ u64 filterMask;           // ETextMarkupFilter, seeded from the caller's mask
+    /* +56   */ u32 validatorStack;       // 1-bit shift register, 32 levels: open does x = bit | (2*x), close does x >>= 1; bit 0 suppresses the span
+    /* +60   */ u32 remainingLength;      // input length left, counted down per character
+    /* +64   */ u32 constantCount;        // entries in the #Constant table
+    /* +80   */ TextMarkupConstant constants[];   // 64 B stride; keys include the leading '#'
+};
+```
+
+Each tag event maps to one consumer callback: `<ignore>` open (sets the filter mask) and close; open and close for
+`<s>`, `<c>`, `<w>`, `<u>`, `<a>`, `<ul>`, `<param>` and `<lang>`; open, close and self-closing forms for `<up>` and `<h>`;
+begin, attributes and close for `<li>`; single events for `<n/>`, `<img/>`, `<d/>`, `<info/>`, `<sp/>`, `<k/>` and
+`<param/>`; plus one hook for nested data references and dynamic values.

@@ -115,3 +115,68 @@ ancestor that is a file node. If none is found it reports `DescNotFoundWithinFil
 - Attaching new frames to an existing frame of another file uses
   `<Frame type="Frame" name="GameUI/UIContainer/..." file="GameUI">` with the included layout
   registered through the layout index file (`DescIndex.SC2Layout`, `<Include path="..."/>`).
+
+## 6. Node layout
+
+Observed on 96921. A description node is about 120 bytes (0x78):
+
+```c
+struct DescNode {                   // 0x78 bytes
+    /* +0x00 */ (object header, 8 bytes)
+    /* +0x08 */ uintptr_t   sibling_prev;     // tagged pointer: previous sibling in the parent's child list
+    /* +0x10 */ uintptr_t   sibling_next;     // tagged pointer: next sibling in the parent's child list
+    /* +0x18 */ DescNode   *parent;           // parent node (walked by $parent, $layer)
+    /* +0x20 */ uintptr_t   children_head_a;  // tagged pointer: child list A (sparse)
+    /* +0x28 */ uintptr_t   children_head_b;  // tagged pointer: child list B, the list holding the children (file nodes under the root)
+    /* +0x30 */ void       *type_info;        // pre-resolved frame type; its first field is the interned type-name handle
+    /* +0x38 */ DescNode   *base_desc;        // template inheritance chain (template= attribute)
+    /* +0x40 */ uint32_t    prop_count;       // property entries set by this node itself
+    /* +0x50 */ DescProp  **props;            // array of pointers to property entries
+    /* +0x58 */ void       *name_signal;      // pointer to the name handle (the name string is at +0x18 of that object)
+    /* +0x70 */ uint32_t    node_state;       // state flags (bit meanings not described here)
+};
+```
+
+**Tagged pointers.** The low 2 bits of a list link encode its state: `0` = plain pointer, `1` = end of chain,
+`2` = redirect. A plain link points 8 bytes into the target, so `node = link - 8`. Decoding the children list at
+`+0x28`: `0` means no children; `(v & 3) == 0` means the first node is `v - 8`; `v & 1` ends the list; otherwise
+`v = *((v & ~3) + 8)` and the test repeats. The next-sibling link is at `+0x10`.
+
+**Name access.** A node's name is not stored inline. `+0x58` points to a handle object and the name string sits at
+`+0x18` of it; a null handle means the empty name. The string uses the small-string layout shared with other engine
+strings: `sso[0] >> 2` is the length, `sso[1] & 2` marks a heap buffer, data starts at `sso + 2`.
+
+**Property entries.** `props` lists entries, each a typed value object:
+
+```c
+struct DescPropEntry {              // partial
+    /* +0x00 */ (object header, 8 bytes)
+    /* +0x08 */ void       *name_signal;  // name handle; string at +0x18 of the handle
+    /* +0x10 */ uint16_t    flags;        // bit0 set, bit4 bound / reference (the binding text is kept in a side table)
+    /* +0x18 */ value;                    // string types: interned handle; numeric types: stored inline
+};
+```
+
+Operations shared by the value types: type id (must equal the property class's descriptor id), parse from XML
+attributes, serialize, set from text (strips a shortcut prefix, then notifies the owner of the change), append text, and
+apply to a frame (the typed setter with pre- and post-change notification).
+
+A property is applied to a live frame by looking up the frame's descriptor for it (type id check, read-only flag), handling
+bindings, then calling its apply-to-frame operation. Animation controllers use the same path at runtime.
+
+The registry that indexes file nodes for the `$Name` lookup (section 4) stores 40-byte entries chained through an
+intrusive list:
+
+```c
+struct FileDescRegistryEntry {      // 40 bytes
+    /* +0x00 */ (object header, 8 bytes)
+    /* +0x08 */ uint32_t key_hash;     // Jenkins hash of the key node
+    /* +0x0C */ uint32_t _pad;
+    /* +0x10 */ void    *key_node;     // the key node (reference counted)
+    /* +0x18 */ void    *list_next;    // intrusive chain; bit 0 = sentinel
+    /* +0x20 */ void    *file_desc;    // the file node (the value)
+};
+```
+
+The registry's bucket count is a power of two (mask = count - 1); lookup is by (hash, node). The layer class that
+terminates `$layer` is 584 bytes.

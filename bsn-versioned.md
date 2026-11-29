@@ -121,7 +121,15 @@ The file-usage index maps to FourCCs as: 0 = s2mh, 2 = s2ml, 9 = s2gs, 0x14 = s2
 
 ## 3. Containers and quirks
 
-**`ZpmC` container** (s2gs, some pfty): a 16-byte header then a zlib stream; layout in [depot-cache.md](depot-cache.md#4-zpmc-container).
+**`ZpmC` container** (s2gs, some pfty): a 16-byte header then a zlib stream (see also [depot-cache.md](depot-cache.md#4-zpmc-container)):
+
+```c
+struct ZpmC_Header {        // 16 bytes, then a zlib (1.2.11) stream
+    /* +0x00 */ char magic[4];          // 'ZpmC' (u32 LE 0x436D705A)
+    /* +0x04 */ u32  version;           // must be 0
+    /* +0x08 */ u64  uncompressedSize;  // LE; equals the inflated length in all 50 corpus files
+};
+```
 
 **Trailing byte on 2012-era s2mi.** 219 s2mi files carry one byte after the root value: usually `00`, sometimes
 arbitrary (`69`, `74`, `21`, `72`, ... leftover buffer contents rather than data).

@@ -70,6 +70,38 @@ The heap flag (`cap_flags & 2`) is the discriminator — read it before accessin
 | UI frame name (DescNode, offset 0x58) | `SSOString8` | Frame names of 7 characters or fewer stay inline |
 | Mod dependency entry path (offset 0x000 of a 352-byte entry), e.g. `Mods/Liberty.SC2Mod` | `SSOString260` | Followed by a 32-bit byte length at +0x110 |
 
+The embedding objects, abbreviated to the SSOString fields:
+
+```c
+struct CVariable {                       // 72 bytes
+    /* +0x08 */ SSOString8 ssoName;      // variable name (SSO capacity 8, heap for long names)
+    // ...
+};
+
+struct CVariableT_string {               // 144 bytes
+    // ... CVariable base (72 bytes) ...
+    /* +0x60 */ SSOString8 defaultValue; // SSO string (16 bytes)
+    /* +0x70 */ SSOString8 currentValue; // SSO string (16 bytes)
+    // ...
+};
+
+struct DescNode {
+    // ...
+    /* +0x58 */ SSOString8 name;         // frame name — 16 bytes
+    // next field at +0x68
+};
+
+struct DependencyEntry {                 // 352 bytes (0x160)
+    /* +0x000 */ SSOString260 path;      // mod archive path (e.g. "Mods/Liberty.SC2Mod")
+    /* +0x110 */ unsigned int path_byte_len;
+    // ...
+};
+```
+
+### BNL Browser (separate implementation)
+
+The Battle.net Libraries browser code uses a **different SSO implementation**, `BNL_SSOString`: it uses 64-bit flags (`0x800000000000000F` for inline+cap), places the pointer before the length, and has a 40-byte total size. It is not the same type as the engine's SSOString and should not be conflated.
+
 ## Reading an SSOString
 
 ```c
@@ -87,6 +119,16 @@ uint32_t get_length(SSOString *s) {
 ## Cleanup Pattern
 
 A string on the stack is released before the function returns: if `(cap_flags & 3) == 3` (heap-allocated and owned) the heap buffer is freed. Heap blocks carry a 4-byte magic trailer that is validated on free.
+
+After freeing, the engine poisons the string:
+
+```c
+cap_flags = 10;                         // poison: capacity=2, heap bit set
+size_x4  = 4;                          // poison: length=1
+*(uint64_t*)data = 2989;               // poison: unmapped address
+```
+
+Reading a freed SSOString therefore sees the heap bit set and dereferences `2989`, an unmapped address, so a use-after-free faults immediately.
 
 ## Operations
 

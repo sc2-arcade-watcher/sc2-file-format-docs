@@ -14,6 +14,18 @@ Each native's signature is a return-type code plus an ordered list of parameter-
 type. Unused trailing parameter slots are padded with `-`. The same `-` code is the `void`
 return type.
 
+The client keeps the signatures in a table of 24-byte (0x18) records, 2,874 in this build. The layout of the signature
+part of a record:
+
+```c
+struct GalaxyNativeEntry {          /* stride 0x18 */
+  /* +0x00 */ (8 bytes: reference to the native's name; stored encoded, not described here)
+  /* +0x08 */ uint8   param_count;    // native's arity
+  /* +0x09 */ char    return_type;    // ASCII type code (e.g., '-' = void, '4' = int)
+  /* +0x0A */ char    param_types[];  // 1-8 ASCII type codes, one per parameter ('-' pads unused slots)
+};
+```
+
 Distribution of the 2,857 natives by parameter count:
 
 | Params | Natives |

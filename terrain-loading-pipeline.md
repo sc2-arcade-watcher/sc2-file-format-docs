@@ -1,6 +1,6 @@
 # Terrain Loading Pipeline
 
-The terrain subsystem loads 7 binary data files from the archive in a fixed order. All loading is orchestrated by the terrain data loader, which takes an archive reader, a CPU/GPU mode flag, and the terrain container. A descriptor (`t3HeightMapDesc`, see [t3terrain-xml.md](t3terrain-xml.md)) holds grid parameters, texture sets, cliff/ramp arrays, and the heightmap name strings. Lifecycle is managed by a terrain data initializer and a clearing routine.
+The terrain subsystem loads 7 binary data files from the archive in a fixed order. All loading is orchestrated by the terrain data loader, which takes an archive reader, a CPU/GPU mode flag, and the terrain container (`CTerrain3`, about 4632 bytes). A descriptor sub-struct (`t3HeightMapDesc`, at `CTerrain3+296`; see [t3terrain-xml.md](t3terrain-xml.md)) holds grid parameters, texture sets, cliff/ramp arrays, and the heightmap name strings. Lifecycle is managed by a terrain data initializer and a clearing routine.
 
 ## Caller Chain
 
@@ -8,15 +8,15 @@ The scene terrain loader resolves the `t3Terrain` archive path, then the terrain
 
 ## Load Order
 
-| Step | File | Magic | Reader | Description |
-|------|------|-------|--------|-------------|
-| 1 | t3HeightMap | `0x50414D48` `"HMAP"` | the `t3HeightMap` reader | Per-cell height grid (3 × uint16 per cell) |
-| 2 | t3VertCol | `0x4C435456` `"VTCL"` | the `t3VertCol` reader | Per-vertex color data (56 B per entry) |
-| 3 | t3CellFlags | `0x5443464C` `"LFCT"` | the `t3CellFlags` reader | Per-cell flag bytes |
-| 4 | t3HardTile | `0x54445248` `"HRDT"` | the `t3HardTile` reader | Cliff/hard-surface geometry tiles |
-| 5 | t3FluffDoodad | `0x54464C44` `"DLFT"` | the `t3FluffDoodad` reader | Decorative prop placement |
-| 6 | t3TextureMasks | `0x4B53414D` `"MASK"` | the `t3TextureMasks` CPU-path reader / the `t3TextureMasks` GPU-path reader | Terrain texture blend weights (8 layers) |
-| 7 | t3Water | `0x52544157` `"WATR"` | the `t3Water` reader | Water body definitions and wave entries |
+| Step | File | Magic | Reader | Struct Offset | Description |
+|------|------|-------|--------|---------------|-------------|
+| 1 | t3HeightMap | `0x50414D48` `"HMAP"` | the `t3HeightMap` reader | +296 | Per-cell height grid (3 × uint16 per cell) |
+| 2 | t3VertCol | `0x4C435456` `"VTCL"` | the `t3VertCol` reader | +296 | Per-vertex color data (56 B per entry) |
+| 3 | t3CellFlags | `0x5443464C` `"LFCT"` | the `t3CellFlags` reader | +4336 | Per-cell flag bytes |
+| 4 | t3HardTile | `0x54445248` `"HRDT"` | the `t3HardTile` reader | +4504 | Cliff/hard-surface geometry tiles |
+| 5 | t3FluffDoodad | `0x54464C44` `"DLFT"` | the `t3FluffDoodad` reader | +4544 | Decorative prop placement |
+| 6 | t3TextureMasks | `0x4B53414D` `"MASK"` | the `t3TextureMasks` CPU-path reader / the `t3TextureMasks` GPU-path reader | +4408 | Terrain texture blend weights (8 layers) |
+| 7 | t3Water | `0x52544157` `"WATR"` | the `t3Water` reader | +0 (full struct) | Water body definitions and wave entries |
 
 ## CPU vs GPU Path
 
@@ -40,6 +40,64 @@ Each file type has its own version scheme:
 | t3FluffDoodad | 101–103 | v101 group+tile hierarchy; v102 flat; v103 adds flag byte |
 | t3TextureMasks | ≤ 102 | v < 102 raw pixels; v ≥ 102 tiled nibbles |
 | t3Water | 104–110 | 7 versions; 368 B body + 116 B wave records |
+
+## CTerrain3 Struct Layout
+
+```c
+struct CTerrain3 {                              // ~4632 bytes (S2C build 96921)
+    /* +0x000 */  uint8_t     unknown[288];     // pre-descriptor region (rendering state, transform)
+    /* +0x120 */  int32_t     xml_version;      // t3Terrain.xml version (default 115)
+    // --- t3HeightMapDesc sub-struct starts at +0x128 ---
+    /* +0x128 */  int32_t     grid_width;
+    /* +0x12C */  int32_t     grid_height;
+    /* +0x130 */  float       x_offset;         // world-space origin
+    /* +0x134 */  float       y_offset;
+    /* +0x138 */  float       z_offset;
+    /* +0x13C */  float       x_offset_2;
+    /* +0x140 */  float       y_offset_2;
+    /* +0x144 */  float       z_offset_2;
+    /* +0x148 */  float       quantize_bias;    // from t3Terrain.xml heightMap attrs
+    /* +0x14C */  float       quantize_scale;
+    /* +0x150 */  float       cell_width;       // default 1.0f
+    /* +0x154 */  float       cell_height;      // default 1.0f
+    /* +0x158 */  float       uv_tiling_x;      // default 1.0f
+    /* +0x15C */  float       uv_tiling_y;      // default 1.0f
+    /* +0x160 */  float       standard_height;  // default 1.0f
+    /* +0x168 */  int32_t     heightmap_flags;
+    /* +0x170 */  SSOString   heightmap_name;   // "t3HeightMap"
+    /* +0x180 */  SSOString80 tile_set;         // 88B
+    /* +0x1D8 */  SSOString80 texture_sets[8];  // 8 x 88B = 704B
+    /* +0x498 */  SSOString40 textures[64];     // 64 x 48B = 3072B
+    /* +0x1098 */ int32_t     block_grid_w;     // (grid_width-1)>>3
+    /* +0x109C */ int32_t     block_grid_h;     // (grid_height-1)>>3
+    /* +0x10A0 */ void       *block_grid_data;  // 4B per cell, zeroed
+    /* +0x10A8 */ DynArray    cliff_sets;       // 56B stride, 24B descriptor
+    /* +0x10C0 */ DynArray    ramps;            // 240B stride; each entry starts with an 8-byte object header
+    /* +0x10D8 */ DynArray    cliff_doodads;    // 416B stride; each entry starts with an 8-byte object header
+    /* +0x10F0 */ Grid2D      cell_flags;       // width*height byte grid
+    /* +0x1118 */ SSOString   cellflags_name;   // "t3CellFlags"
+    /* +0x1128 */ int32_t     halfres_w;        // (grid_width-1)>>1
+    /* +0x112C */ int32_t     halfres_h;        // (grid_height-1)>>1
+    /* +0x1130 */ void       *halfres_data;     // 12B per cell, zeroed
+    /* +0x1138 */ SSOString   texmask_name;     // "t3TextureMasks"
+    /* +0x1148 */ int32_t     texmask_version;  // default 102
+    /* +0x1160 */ void       *tex_surface[2];   // GPU texture surface objects
+    /* +0x1170 */ int32_t     vertcol_count;
+    /* +0x1178 */ int32_t     vertcol_capacity;
+    /* +0x117C */ int32_t     vertcol_flags;    // default 8
+    /* +0x1180 */ void       *vertcol_data;     // 56B per VertColEntry
+    /* +0x1188 */ SSOString   vertcol_name;     // "t3VertCol"
+    // --- end of t3HeightMapDesc ---
+    /* +0x1198 */ DynArray    hardtile_groups;  // 120B stride (HardTileGroup)
+    /* +0x11C0 */ DynArray    fluffdoodad;      // 12B stride (FluffDoodadEntry)
+    /* +0x11E8 */ DynArray    water_bodies;     // 368B stride; each entry starts with an 8-byte object header
+    /* +0x1200 */ DynArray    water_wave_entries; // 112B stride; each entry starts with an 8-byte object header
+};
+```
+
+`SSOString80` and `SSOString40` are 88-byte and 48-byte small-string variants of the container described in [sso-string.md](sso-string.md). The block grid (`block_grid_w` at +4248, 1/8 resolution, 4 bytes per cell) and the half-resolution grid (`halfres_data` at +4400, 1/2 resolution, 12 bytes per cell) are zero-initialized allocations.
+
+The wave entry record is 112 bytes: an 8-byte object header, an 88-byte `SSOString80` name and 16 bytes of data. The water body record is 368 bytes: an 8-byte object header, two `SSOString80` names, wave records (116-byte stride) and bulk float/flag fields. Other record strides: cliff set 56 B, ramp 240 B, cliff doodad 416 B, hard-tile group 120 B (tile entry 60 B), fluff doodad entry 12 B, vertex color entry 56 B. After loading, the hard-tile data (all groups and tiles) is folded into an XOR hash used as an integrity checksum; the source records no further algorithm detail. The terrain render node is 376 bytes and owns a 2x2 set of sub-nodes.
 
 ## TerrainVertex Layout
 

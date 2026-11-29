@@ -222,6 +222,18 @@ Three 16-byte NGDP keys occupy payload+0x3748..+0x3777 and carry different data 
 
 The live keys are 16-byte values read from the active NGDP session (requires session mode 3 or 4); they are all-zero when no NGDP session is active.
 
+### Spawn Result Record
+
+Helper that spawns the Battle.net browser process fills a 16-byte caller-side record with the outcome:
+
+```c
+struct LaunchCtx {              // 16 bytes
+    /* +0x00 */ uint32  error_code;       // Win32 GetLastError() on failure, 0 on success
+    /* +0x04 */ char    _pad[4];
+    /* +0x08 */ HANDLE  process_handle;   // process handle returned by CreateProcessW
+};
+```
+
 ### Payload Offset-Mapping Notes (Beta vs. Modern)
 
 The 2010 Beta protocol and the modern 5.0 protocol share the same shared memory name and base layout, but differ in:

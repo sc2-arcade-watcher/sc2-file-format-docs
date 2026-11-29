@@ -220,6 +220,17 @@ is **no re-indexing**, so the client cannot resolve the melee title ref (slot 7,
 must take Blizzard map titles from elsewhere, most likely from its own map catalog or map info (hypothesis, consistent
 with this).
 
+The decoded roots are held in one result map:
+
+```c
+struct ResultMap {
+    /* +0x00 */ Vector players;           // 56-B entries {u32; u32 tag; tag 0 = toon handle, 1 / 2 = one byte} (root 3326)
+    /* +0x18 */ Vector instances;         // 32-B {u32 key_a, u32 key_b, Vector rows (24-B vector of 16-B cells)}
+    /* +0x30 */ Vector definitions;       // 240-B definition entries (root 3297)
+    /* +0x48 */ HashTable byKey;          // 48-B buckets, key FNV1a(key_b) ^ FNV1a(key_a) | 0x80000000 + 8-B key
+};
+```
+
 **Score-screen readers.** The score screen holds the players, instances and definitions as three vectors. Instances
 are 32-byte elements matched on their second key (the catalog record key). Rows are indexed per player. Each row is a
 vector of 16-byte `Battlenet::Result::Value` samples:
@@ -230,6 +241,19 @@ vector of 16-byte `Battlenet::Result::Value` samples:
 | `+4` | u8 | presence of the optional pair |
 | `+5` / `+7` | u16 / u16 | optional pair |
 | `+12` | i32 | `m_time` |
+
+The game-side result holder (the object the score screen reads) copies the map's vectors at fixed offsets:
+
+```c
+struct GameResultHolder {            // partial, build 96921
+    /* +0x08 */ eventId;             // size not recorded; must equal the event id of the arriving result map
+    /* +12088 */ u32 flags;          // 0x2 result map received, 0x4 profile records received, 0x800 all inputs arrived, 0x20000 reset
+    /* +12144 */ Vector players;
+    /* +12168 */ Vector instances;   // count at +12176
+    /* +12192 */ Vector definitions;
+};
+// per-player row index: *(int *)(holder + 60 + 104 * player)
+```
 
 - A stat's value is the last sample of its instance; the leaderboard sorts `{player, last value}`.
 - Build-order tiles: one per sample; value = `m_value`, time = `m_time >> 12`, plus the optional pair.

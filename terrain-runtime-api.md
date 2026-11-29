@@ -4,6 +4,73 @@ Runtime query and modification behaviour of the terrain subsystem. These operati
 
 For file I/O, struct layouts, and the loading pipeline, see [terrain-loading-pipeline.md](terrain-loading-pipeline.md), which also holds the `TerrainVertex` layout.
 
+## Runtime Struct Layouts
+
+The `TerrainVertex` layout is in [terrain-loading-pipeline.md](terrain-loading-pipeline.md). Offsets in this section are decimal byte offsets into the terrain object unless written as `+0x..` within a record.
+
+### Terrain object members used by this API
+
+| Offset | Member | Notes |
+|--------|--------|-------|
+| +112 | Vertex grid | 40-byte vertices (see TerrainVertex); `Grid2D`-like descriptor |
+| +120 | Half-resolution height grid | Cell mask word (bit `0x9000` = cliff); also holds the grid dimensions |
+| +128 | Grid structure | Role not established |
+| +136 | World bounds | Used to normalize world position to [0,1] |
+| +144 | Patch cell grid | `TerrainPatchCell` records, 112-byte stride |
+| +152 | Grid structure | Role not established |
+| +176 | Render object | 24 bytes |
+| +296 | LOD levels | 72 bytes each |
+| +320 | Render sync | 504 bytes |
+| +344 | Material descriptors | 328 bytes each, each with an SSOString |
+| +368 | Render nodes | Pointer array of objects with virtual destructors |
+| +1576 | Terrain zones | `TerrainZone` records in a dynamic array (24-byte descriptor): count at +1576, data pointer at +1592 |
+| +1600 | Named array | |
+| +1624, +1640 | GPU buffers | |
+| +1664 | LOD manager | 12,860 bytes |
+
+Teardown releases them in this order: patch cell sub-objects, LOD manager (+1664), grids (+144, +152, +128, +112, +120, +136), render sync (+320), render object (+176), render nodes (+368), terrain zones (+1576), named array (+1600), GPU buffers (+1624/+1640), material descriptors (+344), LOD levels (+296). Initialization sets up the name string, the descriptor sub-struct and the HardTile/FluffDoodad/Water dynamic arrays, and sets `xml_version = 115`.
+
+### TerrainPatchCell (112 bytes)
+
+The patch cell grid at `terrain+144` manages rendering sub-objects at 112-byte stride. Each cell can hold multiple render objects (cliff meshes, terrain patches, doodads).
+
+```c
+struct TerrainPatchCell {               // 112 bytes (0x70)
+    /* +0x00 */ uint32  sub_object_count;
+    /* +0x04 */ char    _gap_04[12];    // bounds or flags
+    /* +0x10 */ void  **sub_objects;     // array of ptrs to render objects
+    /* +0x18 */ char    _rendering_state[88]; // LOD, visibility, culling data
+};
+// Sub-objects at sub_objects[i] have: object header (8 bytes) at +0, flags at +16 (bit 31 = visited)
+// Grid descriptor at terrain+144: same layout as Grid2D (+0 width, +4 height, +24 data ptr)
+```
+
+### TerrainZone (264 bytes)
+
+Terrain zones at `terrain+1576` (dynamic array, 24-byte descriptor) manage material/texture regions. Each zone owns rendering resources, shader paths, and a dynamic array of 12-byte entries.
+
+```c
+struct TerrainZone {                    // 264 bytes (0x108)
+    /* +0x00 */ int32   zone_id;
+    /* +0x04 */ char    _gap_04[12];
+    /* +0x10 */ void   *texture_data;   // heap-allocated texture buffer
+    /* +0x18 */ char    _gap_18[24];
+    /* +0x30 */ char    name_sso[16];   // SSOString (cap=4, inline name)
+    /* +0x40 */ char    _gap_40[72];    // material properties, UV params
+    /* +0x88 */ void   *render_resource;// GPU handle; checked on teardown
+    /* +0x90 */ char    _gap_90[8];
+    /* +0x98 */ char    shader_sso[16]; // SSOString (shader/material path)
+    /* +0xA8 */ char    _gap_A8[72];    // additional shader params
+    /* +0xF0 */ int32   entry_count;    // 12-byte-stride sub-entries
+    /* +0xF4 */ int32   entry_capacity;
+    /* +0xF8 */ int32   entry_flags;    // bit 31 = allocator selector
+    /* +0xFC */ void   *entry_data;     // 12 bytes per entry (cell coords + flags?)
+    /* +0x104*/ char    _pad[4];
+};
+```
+
+---
+
 ## Height Sampling
 
 All height queries take world-space (x, y) and return a height float, with different precision/performance trade-offs:
@@ -74,7 +141,7 @@ The vertex grid is `width × height × 40` bytes. Each vertex is initialized wit
 
 ## TerrainRegion
 
-TerrainRegion manages oriented rectangular areas on the terrain surface, used for height brush application, visibility regions and Editor selection. Entries are 336 bytes with an OBB (oriented bounding box) defined by center, half-extents and basis vectors. A new region has default half-extents (1, 1), center (0, 0) and a given basis direction.
+TerrainRegion manages oriented rectangular areas on the terrain surface, used for height brush application, visibility regions and Editor selection. Entries are 336 bytes with an OBB (oriented bounding box) defined by center, half-extents and basis vectors. The region header is a 32-byte struct; the array entries that embed it are 336 bytes. A new region has default half-extents (1, 1), center (0, 0) and a given `float[2]` basis direction.
 
 The debug string format is `u(%e, %e) r(%e, %e) c=(%e, %e) w=%e h=%e`, where `u` is the basis u-vector, `r` the basis v-vector, `c` the center, `w` the width and `h` the height.
 

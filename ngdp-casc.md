@@ -10,8 +10,8 @@ The archive manager enumerates readers by `GetType()` return value. MPQ and DIR 
 
 | GetType() | String | Reader |
 |-----------|--------|--------|
-| 1 | MPQ or DIR | MPQ directory reader — `is_mpq`=1 for MPQ, 0 for DIR |
-| 2 | NGDP | NGDP archive entry — CDN streaming |
+| 1 | MPQ or DIR | MPQ directory reader (944 bytes) — `is_mpq` (byte at +916) = 1 for MPQ, 0 for DIR |
+| 2 | NGDP | NGDP archive entry (920 bytes) — CDN streaming |
 
 ---
 
@@ -107,6 +107,22 @@ struct NGDPBuildConfigData {       // 80 bytes
 };
 ```
 
+### Active Version Entry
+
+An object holds the two content keys of the currently active CASC build; a process-wide pointer refers to it.
+
+```c
+struct NGDPVersionEntry {              // allocation size measured as 56 bytes, but the listed fields extend to +0x40 (unreconciled)
+    /* +0x00 */ (object header, 8 bytes)
+    /* +0x08 */ uint64_t  field_08;      // role TBD
+    /* +0x10 */ uint32_t  build_id;      // integer version ID
+    /* +0x14 */ uint32_t  _pad;
+    /* +0x18 */ __int128  content_key1;  // first content key (compared against the all-zero sentinel)
+    /* +0x28 */ __int128  content_key2;  // active content key (the 16-byte key used to fetch the live build config)
+    /* +0x38 */ uint64_t  vfs_reader;    // installed VFS reader session handle
+};
+```
+
 ### `build-fixed-hash` vs `build-replay-hash`
 
 **`build_fixed_hash`** covers all content that is identical across every region/variant of a given release. It is used to determine whether two builds are the same version: if both `install_hash` and `build_fixed_hash` match, the update path exits (no update needed). This hash changes with any data modification — code, assets, or tables.
@@ -118,6 +134,18 @@ The two hashes are independently versioned:
 - A balance patch changes `build_replay_hash` (breaking replay compatibility) regardless of whether `build_fixed_hash` changed.
 
 ---
+
+## TACT Key Service
+
+The client embeds a minimal key service for CASC/TACT content decryption. It knows exactly one key: requests with any other key ID, or an ID that is not 8 bytes long, return 0 bytes.
+
+| Field | Value |
+|---|---|
+| Key ID (8 bytes) | `0xD0CAE11366CEEA83` |
+| Key (16 bytes) | `26D1DCE4FFA51E32 20615A8E07614100` |
+| Service version | 3 |
+
+The service interface has three methods: destructor, `GetKey(key_id, key_id_len, out_key, out_cap)` (copies `min(out_cap, 16)` bytes and returns that count) and `GetVersion()`. The binary stores the key XOR-masked with a repeating `0x92` byte and unmasks it on each call.
 
 ## Download State Machine
 
@@ -203,6 +231,7 @@ Every file request is a heap-allocated `NGDPDownloadRequest` (848 bytes):
 
 ```c
 struct NGDPDownloadRequest {    // 848 bytes, aligned 8
+    /* +0x000 */ (object header, 8 bytes)
     /* +0x008 */ uint32_t          flags;              // state/list membership flags
     /* +0x00C */ uint32_t          _pad_0C;
     /* +0x010 */ uint64_t          list_fwd;           // intrusive list: next ptr (incoming/pending queues)
@@ -219,9 +248,20 @@ struct NGDPDownloadRequest {    // 848 bytes, aligned 8
     /* +0x05C */ uint32_t          _pad_5C;
     // SSOPath288: SSOString260 (272B) + {byte_len, dot_pos, field_118, field_11C} (16B) = 288 bytes
     /* +0x060 */ SSOPath288        path;               // local file path
+    //   path.str.size_x4   @ +0x060  packed len (actual = >> 2)
+    //   path.str.cap_flags @ +0x064  flags (bit 1 = heap ptr at +0x068)
+    //   path.str.data[264] @ +0x068  inline SSO buffer
+    //   path.byte_len      @ +0x170  cached byte count (written by RequestFile)
+    //   path.dot_pos       @ +0x174  position of '.' in filename (-1 = not found)
+    //   path.field_118     @ +0x178  role TBD (init -1)
+    //   path.field_11C     @ +0x17C  role TBD (init -1)
     /* +0x180 */ SSOPath288        remote_key;         // remote CDN key / hash string
-    /* +0x2A0 */ __int128          ngdp_content_hash;  // 16-byte NGDP content hash (first half)
-    /* +0x2B0 */ __int128          ngdp_content_hash2; // 16-byte NGDP content hash (second half / flags)
+    //   remote_key.byte_len  @ +0x290  cached byte count
+    //   remote_key.dot_pos   @ +0x294  role TBD (init -1)
+    //   remote_key.field_118 @ +0x298  role TBD (init -1)
+    //   remote_key.field_11C @ +0x29C  role TBD (init -1)
+    /* +0x2A0 */ __int128          ngdp_content_hash;  // 16-byte NGDP content hash (low 16 bytes of the content key)
+    /* +0x2B0 */ __int128          ngdp_content_hash2; // high 16 bytes + flags (BYTE8 = -1 if valid)
     /* +0x2C0 */ uint64_t          ngdp_handle;        // NNGDP async operation handle
     /* +0x2C8 */ uint64_t          file_offset;        // file offset for range request
     /* +0x2D0 */ uint64_t          file_size;          // expected content size
@@ -238,6 +278,7 @@ struct NGDPDownloadRequest {    // 848 bytes, aligned 8
     /* +0x306 */ uint16_t          _pad_306;
     /* +0x308 */ uint64_t          field_308;          // NGDP secondary handle; role TBD
     /* +0x310 */ uint64_t          field_310;          // NGDP secondary handle; role TBD
+    // SSOString32 (40B): size_x4+cap_flags+data[32]; tail fields follow
     /* +0x318 */ uint32_t          result_size_x4;     // SSOString32 packed len
     /* +0x31C */ uint32_t          result_cap_flags;   // SSOString32 flags
     /* +0x320 */ uint8_t           result_data[32];    // SSOString32 inline buffer (capacity 32)
@@ -247,6 +288,77 @@ struct NGDPDownloadRequest {    // 848 bytes, aligned 8
     /* +0x34C */ uint32_t          result_extra_c;     // init=0; role TBD
 };
 ```
+
+`SSOPath288` is an `SSOString260` (272 bytes, see [sso-string.md](sso-string.md)) followed by a 16-byte tail:
+
+```c
+struct SSOPath288 {                // 288 bytes (0x120)
+    /* +0x000 */ SSOString260 str;     // size_x4 @ +0x00, cap_flags @ +0x04, data[264] @ +0x08
+    /* +0x110 */ uint32_t  byte_len;   // cached byte count
+    /* +0x114 */ int32_t   dot_pos;    // position of '.' in the name (-1 = not found)
+    /* +0x118 */ int32_t   field_118;  // role TBD (init -1)
+    /* +0x11C */ int32_t   field_11C;  // role TBD (init -1)
+};
+```
+
+### Coordinator State
+
+All coordinator state is held in a cluster of process-wide variables. Accesses are protected by the queue lock (a `CRITICAL_SECTION`) except where noted as atomic.
+
+```c
+struct NGDPCoordGlobals {
+    /* +0x00 */ uint64_t          pending_session_reader;  // reader being activated; cleared to 0 once activation has called through it
+    /* +0x08 */ uint64_t          _reserved_08;            // unnamed qword; purpose unconfirmed
+    /* +0x10 */ uint32_t          request_id_counter;   // auto-increments per RequestFile call
+    /* +0x14 */ uint8_t           streaming_active;     // 1 while coordinator thread is running
+    /* +0x15 */ uint8_t           _pad15[3];
+    /* +0x18 */ HANDLE            pause_event;          // thread waits here when pause_count > 0
+    /* +0x20 */ NGDPDownloadRequest *incoming_queue_head;  // intrusive list head (incoming)
+    /* +0x28 */ NGDPDownloadRequest *incoming_queue_tail;  // intrusive list tail (incoming)
+    /* +0x30 */ CRITICAL_SECTION  queue_lock;           // 40B — protects all queue ops
+    /* +0x58 */ uint64_t          cancel_handle;        // active NNGDP cancel token for current request
+    /* +0x60 */ NGDPDownloadRequest *pending_queue_head;   // priority-sorted pending queue head
+    /* +0x68 */ uint32_t          pending_count;        // items in pending queue
+    /* +0x6C */ uint32_t          _pad6C;
+    /* +0x70 */ NGDPDownloadRequest *completed_queue_head; // completed-but-not-dispatched queue head
+    /* +0x78 */ NGDPDownloadRequest *completed_queue_tail; // completed queue tail
+    /* +0x80 */ HANDLE            resume_event;         // signaled to wake coordinator thread
+    /* +0x88 */ CRITICAL_SECTION  callback_lock;        // 40B — held while firing callback
+    /* +0xB0 */ uint64_t          thread_context;       // Concurrency::_ContextCallback descriptor ptr
+    /* +0xB8 */ uint8_t           _padB8[16];
+    /* +0xC8 */ uint32_t          idle_start_tick;      // GetTickCount when queue first went idle
+    /* +0xCC */ uint32_t          pause_count;          // nested pause depth (Pause/Unpause)
+    /* +0xD0 */ NGDPDownloadRequest *active_request;       // request being dispatched (callback lock held)
+    /* +0xD8 */ uint32_t          enqueued_count;       // total items enqueued (incoming + pending)
+    /* +0xDC */ uint32_t          download_state;       // (atomic) CAS state machine for in-flight dl
+    /* +0xE0 */ NGDPDownloadRequest *current_request;      // request currently being downloaded
+    /* +0xE8 */ uint32_t          completed_count;      // total dispatched callbacks
+    /* +0xEC */ uint32_t          success_count;
+    /* +0xF0 */ uint64_t          bytes_inflight;       // bytes in active download
+    /* +0xF8 */ uint64_t          success_bytes;
+    /* +0x100 */ uint32_t         canceled_count;
+    /* +0x104 */ uint32_t         failed_count;
+    /* +0x108 */ uint64_t         canceled_bytes;
+    /* +0x110 */ uint64_t         failed_bytes;
+};
+// All fields under queue_lock except download_state (atomic CAS)
+
+struct NGDPInitGlobals {
+    /* +0x00 */ uint64_t          init_lock;            // CAS spin lock protecting initialization
+    /* +0x08 */ CRITICAL_SECTION  critsec_08;           // 40B; role TBD
+    /* +0x30 */ uint64_t          nngdp_session;         // NNGDP session object ptr (set by the init start routine)
+    /* +0x38 */ uint32_t          session_mode;         // atomic; see Session Mode State Machine
+    /* +0x3C */ uint8_t           init_in_progress;     // set to 1 at the start of initialization
+    /* +0x3D */ uint8_t           cancel_requested;     // set to 1 by the cancel request; checked by the init thread
+    /* +0x3E */ uint16_t          _pad3E;
+    /* +0x40 */ uint32_t          error_str_size;       // error-message string: size field
+    /* +0x44 */ uint32_t          error_str_flags;      // error-message string: flags
+    /* +0x48 */ uint64_t          error_str_data;       // error-message string: data pointer
+};
+// All fields under init_lock except session_mode (atomic)
+```
+
+Related process-wide state: the current manifest object (1064 bytes, allocated per initialization); the one-shot init flag at `NGDPCdnConfig+0x1C8`, set after the first successful client initialization; the parsed `dataVersion` argument (a string, see launcher-ipc.md); three wildcard keys (build, CDN, install; each 16 bytes of `0xFF`) passed as defaults to NGDP initialization; and a 16-byte all-zero "no content hash provided" sentinel.
 
 ### Three-Phase Queue Architecture
 
@@ -288,8 +400,8 @@ Nested pause calls are supported; the thread only unblocks when all outstanding 
 
 NGDP content is identified by a 32-byte content key split across two `__int128` fields in the request object (`ngdp_content_hash` at +0x2A0 and `ngdp_content_hash2` at +0x2B0). Key resolution proceeds through three paths, in order:
 
-1. **Direct root key** — a pre-stored 128-bit key is used directly (fastest path).
-2. **Encoded key** — the key is decoded and resolved via a content hash lookup.
+1. **Direct root key** — a pre-stored 128-bit key (reader field at +600, non-zero) is used directly (fastest path).
+2. **Encoded key** — (reader field at +304, non-zero) the reader type must be 2 (NGDP); the key is decoded and resolved via a content hash lookup.
 3. **Fallback** — a 16-byte hash is used via a fallback content hash lookup.
 
 After key resolution, the local cache path is derived from the CDN key via a path-derivation function that converts CDN key bytes to a local filesystem path.

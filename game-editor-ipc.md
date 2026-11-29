@@ -47,6 +47,100 @@ Reading a reply (reader = editor role, in the Game mapping): a reply is present 
 
 The game dispatches at most one command per frame and not on its first frame. Commands are ignored while a modal error dialog is open: the next command then reads as not consumed until the dialog is dismissed.
 
+### In-process objects
+
+Layout of the 0x2000-byte mapped region (the header of the handshake above, then the stream):
+
+```c
+struct GameEditorShm {
+    /* +0x00 */ uint32  state;          // 3 = live command present / region active
+    /* +0x04 */ uint32  target_mode;    // consumer: 1 = editor, 2 = game, 0 = free
+    /* +0x08 */ uint8   payload[0x1FF8];   // 8,184 bytes of command stream
+};
+```
+
+Each process wraps a mapping in a small helper object (24 bytes) and keeps two of them, inbox and outbox, in its channel
+object (inbox at `+0x08`, outbox at `+0x10`):
+
+```c
+struct NamedSharedMem {              // 24 bytes
+    /* +0x00 */ uint32  size;                   // mapped region size (0x2000)
+    /* +0x04 */ char    _pad[4];
+    /* +0x08 */ void   *mapped_view;            // MapViewOfFile base pointer
+    /* +0x10 */ HANDLE  file_mapping_handle;    // CreateFileMappingW handle
+};
+```
+
+Commands are staged in 128 slots, organised as 16 groups of 8 chained slots. Each slot is 7,072 bytes (884 QWORDs): a
+16-byte list-node header followed by the in-memory command object. The list links are tagged in their low 2 bits
+(`00` free, `01` list-tail sentinel, `10` in use, `11` in use and sentinel). The editor builds the identical structure.
+
+```c
+struct SlotNode {                  // 7,072 bytes
+    /* +0x00 */ uintptr_t prev;    // bits [1:0]: state tag
+    /* +0x08 */ uintptr_t next;
+    /* +0x10 */ GameEditorCommand cmd;   // 7,056 bytes
+};
+```
+
+The in-memory command object (7,056 bytes) is what the stream encoder walks; the wire carries only the fields each code
+needs, in the order of the per-command table below. Struct dword index `N` is byte offset `N*4`; in the wire tables
+the "cmd dword" column gives it. Fields are named by role where known and by offset otherwise.
+
+```c
+struct GameEditorCommand {                         // 7,056 bytes
+    /* +0x0000 */ int32    command_code;            // -1 = unset; dispatch value (0..13)
+    /* +0x0008 */ SSOString260  primary_path;       // map / mod path (272 bytes: 0x0008..0x0117)
+    /* +0x0118 */ uint32  flags_118[3];             // flag bytes at +0x118..0x123
+    /* +0x0124 */ uint8   flags_124[2];             // byte flags
+    /* +0x0126 */ uint8   _pad_126[2];
+    /* +0x0128 */ SSOString260  secondary_path;
+    /* +0x0238 */ SSOString260  third_path;
+    /* +0x0348 */ SSOString260  fourth_path;
+    /* +0x0458 */ uint32  field_458;                // scalar
+    /* +0x0460 */ void   *sub_object;               // reference-counted helper object
+    /* +0x0468 */ uint32  field_468;
+    /* +0x046C */ uint64  field_46C;
+    /* +0x0474 */ uint32  field_474;
+    /* +0x0478 */ uint32  field_478;
+    /* +0x047C */ uint8   field_47C[4];
+    /* +0x0480 */ uint8   oword_block[304];         // 19 x 16 bytes (camera / transform data?)
+    /* +0x05B0 */ uint32  dyn_array_count_1;        // dynamic array: 12-byte elements
+    /* +0x05C8 */ void   *dyn_array_data_1;
+    /* +0x05C8 */ uint8   fixed_block_5C8[384];     // 3 x 128-byte blocks
+    /* +0x0748 */ uint32  field_748;                // terrain type or similar
+    /* +0x074C */ uint8   memmove_block[0xC00];     // 3,072 bytes raw data (heightmap?)
+    /* +0x1350 */ uint8   oword_block2[96];         // 6 x 16 bytes
+    /* +0x13A8 */ sub_obj display_state;            // viewport / display sub-object
+    /* +0x1498 */ uint32  dyn_array_count_3;        // dynamic array: 84-byte elements (code 5, array B)
+    /* +0x14A8 */ uint32  dyn_array_count_4;        // dynamic array: 20-byte elements (code 5, array C)
+    /* +0x14B8 */ uint32  field_14B8;
+    /* +0x14C0 */ SSOString256  url_or_config;      // 256-char string
+    /* +0x1590 */ ReverbSlotWire reverb;            // 88 B: codes 11 / 13 reverb body (not camera bounds)
+    /* +0x15E8 */ SSOString128  field_15E8;
+    /* +0x1670 */ int32   field_1670;               // default: -1
+    /* +0x1678 */ SSOString128  field_1678;
+    /* +0x1700 */ SSOString128  field_1700;
+    /* +0x1788 */ SSOString1024 large_buffer;       // command-line args or large text
+};
+```
+
+The UI-layout editor session targeted by code 7 is a 1,632-byte object (partial layout; the rest is mostly pointers to
+child frames of the editor panel):
+
+```c
+struct CUIEditorLayer {            // 1,632 bytes, partial
+    /* +0x022C */ uint32 flags;            // bit0 session open, bit1 panel notified
+    /* +0x02F0 */ uint8  prop_model[384];
+    /* +0x0388 */ void  *editor_panel;
+    /* +0x0490 */ void  *frame_tree_view;
+    /* +0x0498 */ void  *desc_tree_view;
+};
+```
+
+The string types are the engine's small-string objects with a fixed inline capacity: the 260-character one is 272 bytes
+(8-byte length header plus 264-byte inline buffer).
+
 ## Wire Format
 
 The ~7 KB in-memory command object does **not** cross the mapping as a flat struct. The stream is a **self-contained, pointer-free, raw little-endian** sequence written at `view+8`. There is no compression, bit-packing, framing, length prefix or version tag: the reader reads `command_code`, then exactly the fields that code expects.
@@ -81,14 +175,14 @@ The decoder picks the encoding from the destination field, not from the stream, 
 |------|-----|------------------------|-------|
 | 0, 8, 10, 12 | in | *(none: body-less trigger)* | 4 B |
 | 6, 9 | out | *(none: game-to-editor heartbeat/notification)* | 4 B |
-| 3 | in (reply 4) | `bool` cursor_delta, `bool` look_active | 12 B |
-| 4 | reply / in | `bool` cursor_delta, `bool` look_active, `u32[2]` position, `u32[18]` camera params | 92 B |
-| 11, 13 | reply / in | reverb body: 14 reverb dwords + 8 `reverb_weight` dwords (see Reverb dwords) | 92 B |
-| 2 | in | `u32` mask + enum block (`u32` header + 256 x `u32[3]`) | ~3084 B |
-| 1 | in | `str` map path, `bool` fixedseed, `u32` seedvalue, `u32` testtype, `u8` difficulty, `u8` speed, `str` dependency descriptor path, `str` testmod part 1, `str` testmod part 2 | variable |
-| 7 | in | `u32` op (0 = select by path), `str` path, `u32` count, N x `str` (260-char elements) | variable |
-| 5 | in | input struct + `u32` count N x (`u32` + `u32[2]` + `u32[18]`) + `u32` count M x (`u32` + `u32[2]` + `u32` + `u32`) | variable |
-| 14 (0xE) | codec-only | `str`, `u32`, `str`, `str`, `str` | variable |
+| 3 | in (reply 4) | `bool` cursor_delta (cmd dword 1236), `bool` look_active (1237) | 12 B |
+| 4 | reply / in | `bool` cursor_delta (1236), `bool` look_active (1237), `u32[2]` position (1238), `u32[18]` camera params (1240) | 92 B |
+| 11, 13 | reply / in | reverb body: 14 reverb dwords (cmd dwords 1380..1393) + 8 `reverb_weight` dwords (1394..1401) (see Reverb dwords) | 92 B |
+| 2 | in | `u32` mask (278) + enum block (`u32` header + 256 x `u32[3]`) | ~3084 B |
+| 1 | in | `str` map path (2), `bool` fixedseed (70), `u32` seedvalue (71), `u32` testtype (72), `u8` difficulty (byte +292), `u8` speed (byte +293), `str` dependency descriptor path (74), `str` testmod part 1 (142), `str` testmod part 2 (210) | variable |
+| 7 | in | `u32` op (1306; 0 = select by path), `str` path (1308), `u32` count (1374), N x `str` (260-char elements) | variable |
+| 5 | in | input struct (1258) + `u32` count (1294) N x (`u32` + `u32[2]` + `u32[18]`) + `u32` count (1300) M x (`u32` + `u32[2]` + `u32` + `u32`) | variable |
+| 14 (0xE) | codec-only | `str` (1402), `u32` (1436), `str` (1438), `str` (1472), `str` (1506) | variable |
 
 Code-1 field semantics:
 - `testtype` is the `testtype` CVar value (int, default 0; the editor always sends 0).
@@ -108,25 +202,25 @@ Notes:
 
 Fixed-point: `wire_int32 = (int32)(float_value * 4096.0f)` (C truncation); decode `float_value = wire_int32 / 4096.0`. All 20 dwords are **signed int32**.
 
-| Wire idx | Meaning | Accepted range |
-|----------|---------|----------------|
-| 0 | Position X (world) | signed |
-| 1 | Position Y (world) | signed |
-| 2 | target-height offset | 6.8 - 140.0 |
-| 3 | large scalar (unknown) | 0.0003 - 99999 |
-| 4 | **camera distance (world units)** | 0.0003 - 100000 |
-| 5 | **static pitch (deg)** | 0.0003 - 100000 |
-| 6 | zoom-speed / frame factor | 0.0003 - 1000.0 |
-| 7 | **interactive pitch (deg, mouse-Y)** | 0.0 - 360.0 |
-| 8 | **yaw (deg)** | 0.0 - 360.0 |
-| 9 | roll? (deg) | 0.0 - 360.0 |
-| 10 | pan-Z offset | unclamped |
-| 11 | blend factor | 0.0 - 1.0 |
-| 12-14 | large scalars (sensitivity?) | 0.0003 - 100000 |
-| 15-16 | unknown | unclamped |
-| 17 | FoV multiplier | 0.01 - 32.0 |
-| 18 | zoom-level index? | 1.0 - 27.0 |
-| 19 | camera mode enum (0-3) | 0.0 - 3.0 |
+| Wire idx | cmd dword | Meaning | Accepted range |
+|----------|-----------|---------|----------------|
+| 0 | 1238 | Position X (world) | signed |
+| 1 | 1239 | Position Y (world) | signed |
+| 2 | 1240 | target-height offset | 6.8 - 140.0 |
+| 3 | 1241 | large scalar (unknown) | 0.0003 - 99999 |
+| 4 | 1242 | **camera distance (world units)** | 0.0003 - 100000 |
+| 5 | 1243 | **static pitch (deg)** | 0.0003 - 100000 |
+| 6 | 1244 | zoom-speed / frame factor | 0.0003 - 1000.0 |
+| 7 | 1245 | **interactive pitch (deg, mouse-Y)** | 0.0 - 360.0 |
+| 8 | 1246 | **yaw (deg)** | 0.0 - 360.0 |
+| 9 | 1247 | roll? (deg) | 0.0 - 360.0 |
+| 10 | 1248 | pan-Z offset | unclamped |
+| 11 | 1249 | blend factor | 0.0 - 1.0 |
+| 12-14 | 1250-1252 | large scalars (sensitivity?) | 0.0003 - 100000 |
+| 15-16 | 1253-1254 | unknown | unclamped |
+| 17 | 1255 | FoV multiplier | 0.01 - 32.0 |
+| 18 | 1256 | zoom-level index? | 1.0 - 27.0 |
+| 19 | 1257 | camera mode enum (0-3) | 0.0 - 3.0 |
 
 Wire index N (N >= 2) carries camera parameter N-2 (18 parameters, 0-17). Orientation parameters (yaw, pitch, distance) stick and are observable after a set; position is confounded because the follow camera re-derives it and reads back unchanged.
 
@@ -134,23 +228,59 @@ Wire index N (N >= 2) carries camera parameter N-2 (18 parameters, 0-17). Orient
 
 Codes 11 and 13 carry an 88-byte body: a lossy projection of the internal 112-byte reverb slot. Seven fields are dropped (`Instance`, `Environment`, `EnvDiffusion`, `DecayLFRatio`, `ModulationTime`, `ModulationDepth`, `Flags`) and one padding dword is inserted (idx 11, never written). `int` fields are raw signed ints; `float` fields are IEEE-754 (`0x3F800000` = `1.0f`). Defaults below are the FMOD generic preset seeded on read; both reads (10/12) re-seed these defaults and then overlay the live slot or cache, so at the menu they always return the defaults.
 
-| Wire idx | Field | Type | Default |
-|----------|-------|------|---------|
-| 0 | Room | int | -10000 |
-| 1 | RoomHF | int | -10000 |
-| 2 | RoomLF | int | 0 |
-| 3 | DecayTime | float | 1.0 |
-| 4 | DecayHFRatio | float | 1.0 |
-| 5 | Reflections | int | -2602 |
-| 6 | ReflectionsDelay | float | 0.007 |
-| 7 | Reverb | int | 200 |
-| 8 | ReverbDelay | float | 0.011 |
-| 9 | HFReference | float | 5000.0 |
-| 10 | LFReference | float | 250.0 |
-| 11 | *(padding)* | - | never written |
-| 12 | Diffusion | float | 0.0 |
-| 13 | Density | float | 0.0 |
-| 14-21 | reverb_weight[0..7] | float | 1.0 each |
+| Wire idx | cmd dword | Field | Type | Default |
+|----------|-----------|-------|------|---------|
+| 0 | 1380 | Room | int | -10000 |
+| 1 | 1381 | RoomHF | int | -10000 |
+| 2 | 1382 | RoomLF | int | 0 |
+| 3 | 1383 | DecayTime | float | 1.0 |
+| 4 | 1384 | DecayHFRatio | float | 1.0 |
+| 5 | 1385 | Reflections | int | -2602 |
+| 6 | 1386 | ReflectionsDelay | float | 0.007 |
+| 7 | 1387 | Reverb | int | 200 |
+| 8 | 1388 | ReverbDelay | float | 0.011 |
+| 9 | 1389 | HFReference | float | 5000.0 |
+| 10 | 1390 | LFReference | float | 250.0 |
+| 11 | 1391 | *(padding)* | - | never written |
+| 12 | 1392 | Diffusion | float | 0.0 |
+| 13 | 1393 | Density | float | 0.0 |
+| 14-21 | 1394-1401 | reverb_weight[0..7] | float | 1.0 each |
+
+The internal and cache form is the full FMOD Ex 4.44 reverb struct; the wire form above is the lossy projection of it.
+Do not conflate them:
+
+```c
+struct FMOD_REVERB_PROPERTIES {        // 80 bytes; clamp ranges as enforced when applying
+    /* +0x00 */ int   Instance;        // [0,3] slot index
+    /* +0x04 */ int   Environment;     // [-1,25]; -1 = custom preset
+    /* +0x08 */ float EnvDiffusion;    // [0,1]
+    /* +0x0C */ int   Room;            // [-10000,0]; generic preset -10000
+    /* +0x10 */ int   RoomHF;          // [-10000,0]
+    /* +0x14 */ int   RoomLF;          // [-10000,0]
+    /* +0x18 */ float DecayTime;       // [0.1,20]
+    /* +0x1C */ float DecayHFRatio;    // [0.1,2]
+    /* +0x20 */ float DecayLFRatio;    // [0.1,2]
+    /* +0x24 */ int   Reflections;     // [-10000,1000]; generic preset -2602
+    /* +0x28 */ float ReflectionsDelay;// [0,0.3]
+    /* +0x2C */ int   Reverb;          // [-10000,2000]; generic preset 200
+    /* +0x30 */ float ReverbDelay;     // [0,0.1]; generic preset 0.011
+    /* +0x34 */ float ModulationTime;  // [0.04,4]
+    /* +0x38 */ float ModulationDepth; // [0,1]
+    /* +0x3C */ float HFReference;     // [1000,20000]; default 5000
+    /* +0x40 */ float LFReference;     // [20,1000]; default 256
+    /* +0x44 */ float Diffusion;       // [0,100]
+    /* +0x48 */ float Density;         // [0,100]
+    /* +0x4C */ unsigned int Flags;    // default 0x33F
+};
+struct ReverbSlot {                    // 112 bytes: internal form and committed cache
+    /* +0x00 */ FMOD_REVERB_PROPERTIES props;
+    /* +0x50 */ float reverb_weight[8];// per-mix-channel send, default 1.0
+};
+```
+
+The game keeps 4 live reverb slots (128-byte stride; in each slot the audio channel reference is at `+0x28`, the DSP
+array at `+0x30` and the `ReverbSlot` properties at `+0x38`) and one committed cache copy of `ReverbSlot`. Codes 10 and 12
+are triggers; the 88-byte body of codes 11 and 13 is the payload.
 
 Applying or committing reverb is accepted but has no observable effect without an active reverb zone.
 
@@ -168,6 +298,22 @@ A  input struct:
    '- x count2 item (104 B): u8 ; u32 ; str ; u32
 B  u32 count ; x count item (84 B): u32 slot_id ; u32[2] ; u32[18]
 C  u32 count ; x count item (20 B): u32 slot_id ; u32[2] ; u32 ; u32
+```
+
+The two arrays are tables of fixed-size records:
+
+```c
+struct PlacedObjCmd {          // 84 bytes (array B; element count at cmd dword 1294)
+    /* +0x00 */ uint32 slot_id;    // slot lookup for the placed doodad
+    /* +0x04 */ uint8  data[80];   // u32[2] + u32[18]: placement data
+};
+struct PointEntityCmd {        // 20 bytes (array C; element count at cmd dword 1300)
+    /* +0x00 */ uint32 slot_id;    // slot lookup for the point entity
+    /* +0x04 */ int    pos_x;      // position pair
+    /* +0x08 */ int    pos_y;
+    /* +0x0C */ int    field_c;
+    /* +0x10 */ int    field_10;
+};
 ```
 
 Code 5 places scene objects (array B: placed doodads; array C: point entities) and then posts a `CinematicReload <scene>` command using the scene name from the input struct. An empty name is a benign no-op; a fabricated or invalid scene name breaks the scene render (the game loop stays alive but the display stays blank until the game restarts). Only send code 5 with a scene name valid for the loaded map.
@@ -222,3 +368,41 @@ Each switch is a registered CVar of the same name (`run`, `displaymode`, `diffic
 - **`--testconfig <path>`** (the tool flag; the game switch is `-testconfig`): a `.SC2TestConfig` file that binds lobby attributes (Debug Mode, Sandbox, Game Variant, Team Side, per-player attribute 50). Over IPC the path travels in the code-1 dependency descriptor field; without it the attributes are unset after an IPC reload.
 
 For the tool, `map-load` accepts friendly flags (`--fixedseed`, `--seed`, `--speed`, `--difficulty`) that map onto the code-1 fields `fixedseed`, `seedvalue`, `speed` and `difficulty`; `--path` alone is a valid minimal load. See [`scripts/sc2_editor_ipc.py`](scripts/sc2_editor_ipc.py).
+
+### CVar object and session state
+
+Each switch above is a CVar registered at startup. A CVar is a hash-registered object with a 0x48-byte base header; the
+typed value fields follow it:
+
+```c
+struct SSOString16 { uint32 size_x4; uint32 cap_flags; uint64 inline_or_heap; }; // 16-byte small string
+struct CVariable {                 // 0x48 bytes base header
+    /* +0x00 */ (object header, 8 bytes)
+    /* +0x08 */ SSOString16  name;            // CVar name (equals the command-line switch name)
+    /* +0x18 */ uint32       name_hash;       // registry bucket key
+    /* +0x1C */ uint32       _pad_1c;
+    /* +0x20 */ void        *hash_next;       // intrusive hash-bucket list (bit 0 = sentinel); node offset = 32
+    /* +0x28 */ uint16       typeId;          // 0 = bool / int, 6 = string; bit 0x10 = registered
+    /* +0x2A */ uint16       observerTypeId;
+    /* +0x2C */ uint32       _pad_2c;
+    /* +0x30 */ void        *pOnChange;
+    /* +0x38 */ uint32       regFlags;        // 1 = register in the registry
+    /* +0x3C */ uint32       _pad_3c;
+    /* +0x40 */ uint64       _reserved_40;
+    // typed derived objects continue past the base: +0x48 getter, +0x50 serialize, +0x58 parse, +0x60 value
+};
+```
+
+When the `run` CVar changes, the game matches the path extension (`.SC2Map` = launch mode 1, `.SC2Replay` = 2,
+`.SC2Save` = 3) and writes the launch settings into its session state object, reading the sibling CVars `fixedseed`,
+`seedvalue`, `speed` and `race`; the session start then loads the map (the same start IPC code 1 reaches):
+
+| Session state offset | Field | Source |
+|---------------------|-------|--------|
+| `+98176` | launch mode (1 map / 2 replay / 3 save) | matched extension |
+| `+98184` / `+98760` / `+99056` | path (map / replay / save) | `run` CVar value |
+| `+135256` | flags dword (b0 set, b2 headless, b3 speed set, b4 fixedseed, b8 replay, b0x11 ...) | assorted |
+| `+135264` | seed value | `seedvalue` CVar (if `fixedseed`) |
+| `+135268` | session launch mode = 2 | constant |
+| `+135632` | race (P / T / Z -> 2 / 0 / 1) | `race` CVar |
+| `+135635` | speed (P / T / Z -> 2 / 0 / 1) | `speed` CVar |

@@ -37,7 +37,7 @@ Product path template: `<product>.ComponentList`
 |-----------|----------|-------------|
 | `Type` | yes | 4-character FourCC identifying the component type (see enum below). |
 | `Locale` | no | 4-character locale code (e.g. `enUS`, `frFR`). Only meaningful for `text` (GameText) components. |
-| `Optimized` | no | Presence indicates optimized mode. Written as empty value; sets the document's optimized flag. |
+| `Optimized` | no | Presence indicates optimized mode. Written as empty value; sets the document's optimized flag (byte at document +2136). |
 
 ### Legacy Tag Names
 
@@ -97,11 +97,11 @@ Each type has a default file name; the component type name lookup maps index to 
 | 13 | `cine` | `Cinematics` |
 | 14 | `stdi` | `StandardInfo.xml` |
 
-Types 5 (`uiui`) and 7 (`font`) get their names from the product configuration at runtime.
+Types 5 (`uiui`) and 7 (`font`) get their names at runtime from the product configuration (path root singleton, offset +840).
 
 ### Read Filter
 
-When bit 1 of the document flags field (offset +16) is set, types `attr` (3), `aiai` (4), and `trig` (12) are excluded during read. This filters out editor-only component types when loading in a non-editor context.
+When bit 1 of the document flags field (document +16, mask 2) is set, types `attr` (3), `aiai` (4), and `trig` (12) are excluded during read. This filters out editor-only component types when loading in a non-editor context.
 
 ## Entry Model
 
@@ -116,6 +116,53 @@ Each entry in the document's component array holds:
 | `loaded_flag` | 1 if the component is loaded/verified |
 
 The array grows in steps of at least 8 entries. The document also holds a `default_locale` used as a fallback for `text` components whose locale is 0.
+
+### In-Memory Structures
+
+#### ComponentEntry (312 bytes, stride 0x138)
+
+```c
+struct ComponentEntry {                // 312 bytes (0x138)
+    /* +0x000 */ int             type_index;       // ComponentType enum (0-14)
+    /* +0x004 */ int             locale_fourcc;     // FourCC locale (e.g. 'enUS'), 0 for non-text
+    /* +0x008 */ unsigned int    sso_len_flags;     // SSOString length << 2 | control flags
+    /* +0x00C */ unsigned int    sso_heap_flags;    // bit 1: heap-allocated, bit 0: heap-owned
+    /* +0x010 */ char            name_path[280];    // inline SSOString buffer (component file name)
+    /* +0x128 */ void           *component_obj;     // loaded component object, NULL if not loaded
+    /* +0x130 */ uint8_t loaded_flag;       // 1 = component loaded/verified, 0 = not loaded
+    /* +0x131 */ char            _pad[7];
+};
+```
+
+The SSOString at +0x08 uses the standard [SSOString](sso-string.md) layout: when `sso_heap_flags & 2 == 0`, `name_path` contains the inline string; when set, `name_path[0:8]` is a `char*` to heap-allocated data.
+
+#### Document Component Array (at document +0x828)
+
+```c
+struct ComponentEntryArray {           // base: document + 0x828
+    /* +0x00 */ int32_t         count;            // active entry count
+    /* +0x08 */ int32_t         capacity;         // allocated slot count
+    /* +0x0C */ int32_t         grow_step;        // minimum growth (init: 8)
+    /* +0x10 */ ComponentEntry *data;              // pointer to entry array
+};
+// document + 0x52C: int32_t default_locale — fallback locale for text components with locale_fourcc==0
+```
+
+#### XML Handler Object (1048 bytes)
+
+```c
+struct ComponentListXmlHandler {       // ~1048 bytes
+    /* +0x000 */ (object header, 8 bytes)
+    // ... base XmlHandler fields (0x008 - 0x2EF) ...
+    /* +0x2F0 */ void           *document;        // pointer to ComponentList document object
+    /* +0x2F8 */ uint8_t optimized_flag;  // 1 if <Optimized> attribute was present
+    /* +0x2FC */ int             current_fourcc;   // FourCC of current <DataComponent> Type attribute
+    /* +0x300 */ int             current_locale;   // locale FourCC of current element
+    /* +0x308 */ SSOString       current_name;     // text content of current element (component name)
+};
+```
+
+The offsets 0x2F0, 0x2F8, 0x2FC, 0x300 and 0x308 (752, 760, 764, 768, 776 decimal) are those used by the per-element callback.
 
 ## Parsing Logic
 

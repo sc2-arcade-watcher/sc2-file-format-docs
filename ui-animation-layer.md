@@ -326,3 +326,170 @@ map, so its behaviour is not established.
 - An animation whose scene stops ticking (a hidden or parked scene) stays frozen with its clock
   unchanged.
 - Fade values are on a 0-255 scale.
+
+## 12. Runtime object layouts
+
+Observed on 96921. Offsets are byte offsets in the live objects; sizes were confirmed on a running client. Padding fields
+are named after their offset.
+
+### 12.1 Controller
+
+```c
+struct CFrameController                 // 0x60
+{
+  /* +0x00 */ (object header, 8 bytes)
+  /* +0x08 */ char _pad_08[8];
+  /* +0x10 */ void *name_slot;        // interned controller name (string at +0x18 of the handle); reference counted
+  /* +0x18 */ void *owner_anim;       // the owning CFrameAnimation; its flags are at owner+96
+  /* +0x20 */ char _pad_20[8];
+  /* +0x28 */ void *target_frame;     // resolved target frame
+  /* +0x30 */ void *frame_ref_slot;   // interned 'frame' attribute: a PATH, not a name
+  /* +0x38 */ int current_time_ms;
+  /* +0x3C */ EAnimationEndAction end_action;
+  /* +0x40 */ unsigned int key_count;
+  /* +0x44 */ char _pad_44[4];
+  /* +0x48 */ unsigned int key_capacity;
+  /* +0x4C */ int keys_owned;         // < 0 => the array is owned and freed with the controller
+  /* +0x50 */ void **keys;            // key pointers, key_count of them
+  /* +0x58 */ unsigned int state_flags;   // bit0 active/playing, bit1 direction (set = forward)
+  /* +0x5C */ int active_key_index;   // -1 = before the first key
+};
+
+struct CFrameControllerCurve            // 0x88
+{
+  /* +0x00 */ CFrameController base;
+  /* +0x60 */ unsigned int cache_flags;   // bit0 = baked curve cache dirty
+  /* +0x64 */ char _pad_64[4];
+  /* +0x68 */ unsigned int cache_count;
+  /* +0x6C */ char _pad_6C[0xC];
+  /* +0x78 */ CFrameCurveKey **cache_points;
+  /* +0x80 */ char _pad_80[8];
+};
+```
+
+- `+0x30` is the `frame` attribute (a path), not the controller `name`; the name handle is at `+0x10`.
+- `end_action` at `+0x3C` holds the `EAnimationEndAction` values of section 2.1 (`end_action - 3 <= 1` selects the
+  Loop and PingPong behaviour in the curve code).
+- The curve cache belongs to the Curve controller, not the base. Two arrays exist: `keys` holds the raw `<Key>` objects
+  (integer millisecond times), `cache_points` the baked curve records of section 12.2. The cache is rebuilt from the
+  keys whenever `cache_flags` bit0 is set, which clears the bit; an idle controller sits at `cache_flags = 1`,
+  `cache_count = 0`, `cache_points = NULL` (dirty, not yet baked).
+
+### 12.2 Keys and baked curve records
+
+Every runtime key of any type carries its time (integer milliseconds) at `key+0x08` and its payload at `key+0x10`
+(`CFrameKeyCurveReal`: an f32 at `+0x18`; `CFrameKeyBool`: a u8 at `+0x10`; `CFrameKeyText`: a string at `+0x10`;
+image and sound keys: a handle at `+0x10`). The baked form the interpolator consumes:
+
+```c
+struct CFrameCurveKey            // 32 bytes
+{
+  /* +0x00 */ int easing_in;     // runtime code: 3 = Linear, 5 = Bezier, 6 = Step
+  /* +0x04 */ int easing_out;
+  /* +0x08 */ float in_ctrl_x;   // incoming tangent handle, time axis
+  /* +0x0C */ float in_ctrl_y;   // incoming tangent handle, value axis
+  /* +0x10 */ float out_ctrl_x;  // outgoing tangent handle, time axis
+  /* +0x14 */ float out_ctrl_y;  // outgoing tangent handle, value axis
+  /* +0x18 */ float time;
+  /* +0x1C */ float value;
+};
+struct CFrameCurveSample { float time; float value; };
+```
+
+### 12.3 Animation, events, controllers
+
+A frame keeps its animations in a list: head at `frame+0x100`, tail at `frame+0x108`. In each animation `+0x00` is the
+next and `+0x08` the previous link (tagged: bit 0 = end of list, a link to the list head carries bit 0; bit 1 = a
+transient iterator node, skipped).
+
+```c
+struct CFrameAnimation                 // 104 bytes, no object header: +0x00 / +0x08 are list links
+{
+  /* +0x00 */ int64_t next, prev;      // the frame's animation list
+  /* +0x10 */ void *name_slot;         // interned <Animation name> (string at +0x18 of the handle)
+  /* +0x18 */ void *owner_frame;
+  /* +0x20 */ void *controller_list;   // tail of the controller list (intrusive, tagged)
+  /* +0x28 */ void *event_list;        // tail of the event list
+  /* +0x30 */ void *driver;            // NULL => clock-driven
+  /* +0x50 */ void *last_event_slot;   // last fired event
+  /* +0x58 */ int   elapsed_ms;
+  /* +0x5C */ float speed;             // the 'speed' attribute
+  /* +0x60 */ unsigned int state_flags;// low bits EAnimationFlags (1 Log, 2 NoEventsWhileHidden, 4 Disabled);
+                                       // bit29 configured, bit30 PLAYING, bit31 dispatching
+};
+```
+
+Ticking: while bit30 of `state_flags` is set, the animation advances each controller by `dt`, where `dt` comes from
+the driver if there is one and is `frame delta * speed` otherwise, then adds `dt` to `elapsed_ms`. **Two gates must both
+be open:** the animation's bit30 and each controller's `state_flags` bit0; opening only the animation gate leaves every
+controller frozen. Animations tick per UI scene: a scene that stops updating leaves its animations frozen with the gate
+still open.
+
+Lists are circular from the tail: a controller's list node is at controller `+0x08`, an event's at record `+0x08`; bit 0
+of the last `next` marks the end. The event record:
+
+```c
+struct CFrameAnimationEvent            // 48 bytes
+{
+  /* +0x10 */ void *name_slot;         // event name (OnShown, OnMouseDown, OnClick, custom ...)
+  /* +0x18 */ void *owner_animation;
+  /* +0x20 */ void *target_frame;      // the 'frame=' target
+  /* +0x28 */ int   action;            // EAnimationEventAction (section 4)
+  /* +0x2C */ unsigned int flags;      // bit0 = input-class event
+};
+```
+
+A driver is attached with `animation+0x30 = driver` and
+`driver+0x08 = animation`.
+
+### 12.4 State groups
+
+```c
+struct CFrameStateGroup                // 112 bytes, a node of the list at frame+0x118
+{
+  /* +0x20 */ void *owner_frame;
+  /* +0x30 */ void *name_handle;
+  /* +0x38 */ void *default_state;     // state handle
+  /* +0x40 */ void *current_state;     // state handle
+  /* +0x48 */ void *state_list;        // tail of the state list (node = state +8)
+  /* +0x68 */ unsigned int flags;      // 1 initialised, 2 switching, 4 has 'When' conditions, 8 'log'
+};
+
+struct CFrameState                     // 56 bytes
+{
+  /* +0x10 */ void *owner_group;
+  /* +0x18 */ void *name_handle;
+  /* +0x20 */ unsigned int entered;    // bit0 entered
+  /* +0x28 */ void *action_list;       // tail of the action list (node = object +8)
+  /* +0x30 */ void *condition_list;    // tail of the condition list (node = object +8)
+};
+```
+
+Handles compare by pointer; the text is the string at `+0x18` of the handle. Conditions and actions live on the state at
+run time.
+
+Condition objects (base 0x28 bytes; each has a boolean evaluate function). The operator at `+0x20` is 0 `==`, 1 `!=`,
+2 `>`, 3 `>=`, 4 `<`, 5 `<=`.
+
+| Condition | Size | Fields |
+|---|---|---|
+| Property | 0x78 | `+0x18` frame path, `+0x20` operator, `+0x28` property key, `+0x60` frame, `+0x70` value |
+| AnimationState | 0x50 | `+0x30` frame, `+0x40` key handle, `+0x48` value handle |
+| StateGroup | 0x50 | `+0x30` frame, `+0x40` group handle, `+0x48` state handle |
+| Option | | `+0x28` option variable, `+0x30` compare value |
+
+Action objects (base 0x30 bytes; common fields `+0x10` frame path, `+0x20` resolved frame, `+0x28` flags; each has an
+execute function):
+
+| Action | Size | Fields |
+|---|---|---|
+| SetState | 0x48 | `+0x30` group, `+0x38` state, `+0x40` force |
+| SendEvent | 0x38 | `+0x30` event |
+| SetAnimationProp | 0x40 | `+0x30` animation name, `+0x38` enable byte (0 sets `Disabled`, flags bit 2, on the named animation; else clears it); defaults name null, enable 1 |
+| SetAnchor | 0x48 | `+0x30` side, `+0x38` relative path, `+0x40` position, `+0x44` offset |
+| SetProperty | | `+0x30` property id (unverified) |
+| PlaySound | | `+0x30` sound |
+| ApplyTemplate, CreateFromTemplate | 0x38 | `+0x30` desc path |
+
+Entering a state runs its actions, leaving reverts them; a state's conditions hold when all of them are true (an empty
+list is false).

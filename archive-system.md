@@ -62,11 +62,64 @@ Within each sub-archive slot, the engine also enumerates up to **999 numbered va
 - Variants are enumerated only for slots 3, 5 and 7 (`Base`, `<locale>` and `Teen` `.SC2Assets`), tier 0, and only when bit 0 of the open flags is clear (see Locale Flags below).
 - A variant is opened with no parent archive, so a relative name resolves against the install root rather than the mod's folder.
 
-Each list node is 24 bytes: `next` pointer, reader pointer, `int open_count`, padding. The list uses **tagged pointers**: bit 0 of `next` marks the last node (`next = self | 1`). Walk with `next & ~1`; stop when `next & 1`.
+Each list node is a heap-allocated `SubArchiveNode`:
+
+```c
+struct SubArchiveNode {                      // 24 bytes (heap-allocated)
+    /* +0x00 */ SubArchiveNode *next;         // next node (bit 0 = terminal marker)
+    /* +0x08 */ ArchiveReader  *reader;       // reader for this sub-archive variant
+    /* +0x10 */ int             open_count;   // active file-open references
+    /* +0x14 */ int             _pad;
+};
+```
+
+The list uses **tagged pointers**: bit 0 of `next` marks the last node (`next = self | 1`, a self-referencing terminal). Walk with `next & ~1`; stop when `next & 1`. Resetting a slot walks the list, closes each node's reader and frees the node.
 
 ### Archive Handle
 
-Each opened top-level archive is tracked as a handle holding its path, a root reader slot, 27 sub-slots (each: archive serial number, primary reader, open count, head of the numbered-variant list), the handle's index in the archive database, and a link in the path-hash cache. All open handles are stored in one growable database in open order; that order determines priority (see Archive Priority System).
+Each opened top-level archive is tracked as a handle holding its path, a root reader slot, 27 sub-slots (each: archive serial number, primary reader, open count, head of the numbered-variant list), the handle's index in the archive database, and a link in the path-hash cache. This is the archive manager's handle, not the Storm-internal handle described in [mpq-format.md](mpq-format.md); it is named `ModArchiveHandle` here to tell the two apart.
+
+```c
+struct ModArchiveHandle {                    // 912 bytes (0x390)
+    /* +0x000 */ char              path[16];   // SSOString header — mod archive path
+    /* +0x010 */ ReaderSlot        root_slot;  // 16 B — root archive reader
+    /* +0x020 */ ArchiveSubSlot    sub[27];    // 864 B — sub-archive slots (32 B × 27)
+    /* +0x380 */ int               parent_index; // index in ArchiveDatabase.handles[]
+    /* +0x384 */ char              is_new;     // 1 if freshly allocated
+    /* +0x385 */ char              _pad[3];
+    /* +0x388 */ int64_t           hash_next;  // hash cache linked list
+};
+
+struct ReaderSlot {                          // 16 bytes — minimal reader storage (root slot)
+    /* +0x00 */ ArchiveReader *reader;        // reader pointer (NULL = empty)
+    /* +0x08 */ int      open_count;          // active file-open references (>0 → in use)
+    /* +0x0C */ int      _pad;
+};
+
+struct ArchiveSubSlot {                      // 32 bytes — one of the 27 sub-archive entries
+    /* +0x00 */ int64_t           serial;     // archive serial number
+    /* +0x08 */ ArchiveReader    *reader;     // primary reader for this slot
+    /* +0x10 */ int               open_count; // active file-open references
+    /* +0x14 */ int               _pad;
+    /* +0x18 */ SubArchiveNode   *sub_list;   // linked list of additional readers (tagged ptrs)
+};
+```
+
+A `ReaderSlot` has acquire/release operations that increment and decrement `open_count`; closing a root reader whose `open_count` is above zero logs `"Archive closed while in CFile::Open"` because a file handle is still active.
+
+All open handles are stored in one growable database in open order; that order determines priority (see Archive Priority System).
+
+```c
+struct ArchiveDatabase {                     // 32 bytes
+    /* +0x00 */ int           base_tier_offset;
+    /* +0x04 */ int           _pad;
+    /* +0x08 */ unsigned int  count;          // number of loaded archives
+    /* +0x0C */ int           _pad;
+    /* +0x10 */ unsigned int  capacity;       // allocated handle slots
+    /* +0x14 */ int           growth_flags;   // bit 31 = use heap allocator
+    /* +0x18 */ ModArchiveHandle **handles;    // array of ModArchiveHandle*
+};
+```
 
 ---
 
@@ -79,6 +132,139 @@ The 22-entry mod descriptor table (names, paths, `type_flags`, era index, FourCC
 ## Dependency Ordering
 
 The dependency manager keeps a list of entries — one per loaded mod archive, each with its path, a chain flag (0 = standalone, 1 = chained), the NGDP CDN root key and the archive handle. It decides which archives to load, in what order, and delegates the actual opening to the archive manager.
+
+```c
+struct CDependencyManager {                      // 72 bytes (0x48)
+    /* +0x00 */ (object header, 8 bytes)         // 15 virtual methods (see below)
+    /* +0x08 */ unsigned int         entry_count;  // loaded mod count
+    /* +0x0C */ unsigned int         _pad;
+    /* +0x10 */ int64_t              field_10;
+    /* +0x18 */ DependencyEntry     *entries;      // array, 352 bytes per entry
+    /* +0x20 */ char                 field_20;
+    /* +0x21 */ char                 ngdp_flag;    // checked in Refresh for NGDP key
+    /* +0x22 */ char                 _pad[6];
+    /* +0x28 */ char                 dep_notif[16]; // notification list — dependency notifications
+    /* +0x38 */ char                 load_notif[16]; // notification list — load notifications
+};
+
+struct DependencyEntry {                         // 352 bytes (0x160)
+    /* +0x000 */ SSOString260        path;         // 272 bytes — mod archive path (see sso-string.md)
+
+    // --- Path metadata ---
+    /* +0x110 */ unsigned int        path_byte_len;  // actual byte length
+    /* +0x114 */ int                 path_dot_pos;   // -1 = not computed; position of '.' separator
+    /* +0x118 */ int                 field_118;       // -1 initially
+    /* +0x11C */ int                 field_11C;       // -1 initially
+
+    /* +0x120 */ int64_t             field_120;       // load flags (copied into the load task, below)
+
+    // --- Dependency metadata ---
+    /* +0x128 */ int                 chain_flag;      // 0 = standalone, 1 = chained on previous
+    /* +0x12C */ char                ngdp_key[16];    // NGDP CDN root key (16 bytes)
+    /* +0x13C */ char                _pad[4];
+
+    // --- Archive ---
+    /* +0x140 */ uint64_t    archive_handle;  // handle returned by the archive manager's open-by-path
+    /* +0x148 */ char                post_data[24];   // filled after load
+};
+```
+
+The `path` member is an [SSOString260](sso-string.md).
+
+The manager's 15 methods fall into groups: the initial-load entry point, **factory methods** that create task objects and append them to the engine's shared deferred task queue, expansion/mod resolution and queue filtering, and **delegate wrappers** (activate dependency, activate mod entry, register, unregister, refresh archive cache) that forward to subsystem implementations. One more returns the resource-cache version.
+
+| Method | Role |
+|--------|------|
+| `InitialLoad(path, mode, ngdp, check_locale)` | Calls the queue filter (`FilterEntries`), then the load-or-refresh core |
+| `CreateLoadEntry(dep_entry, chained)` | Factory: 336-byte DepLoadEntry |
+| `CreatePostLoadEntry()` | Factory: 32-byte DepPostLoadEntry |
+| `CreatePostRefreshEntry()` | Factory: 320-byte DepPostRefreshEntry |
+| `ResolveExpansionMods()` | Iterates the expansion base mod table, feeds Refresh |
+| `CreateExpansionUnloadEntry(dep_entry)` | Factory: 384-byte DepExpansionUnloadEntry |
+| `CreateNGDPEntry(ngdp_key)` | Factory: 48-byte DepNGDPEntry; gated on an active NGDP session |
+| `GetResourceCacheVersion()` | Forwards to the resource-cache subsystem |
+| `ResolveMods(context)` | Core mod resolution: path matching, Jenkins hashing, `extramods`/`meleeMod` |
+| `FilterEntries()` | Filters and destroys processed entries in the task queue |
+| `ActivateDependency`, `ActivateModEntry`, `RegisterDependency`, `UnregisterDependency`, `RefreshArchiveCache` | Delegate wrappers |
+
+### Deferred Task Queue (DepEntry objects)
+
+The factory methods create **DepEntry** command objects and insert them into a shared doubly-linked list with low-bit pointer tagging that serves as an engine-wide deferred task queue. Other subsystems add their own entry types to the same queue at startup (Battle.net, NGDP state, and others).
+
+Every DepEntry starts with a common header:
+
+```c
+struct DepEntryBase {                             // 32 bytes (0x20)
+    /* +0x00 */ (object header, 8 bytes)          // entry interface (below)
+    /* +0x08 */ int64_t             link_next;      // linked list next (low-bit tagged)
+    /* +0x10 */ int64_t             link_prev;      // linked list prev (low-bit tagged)
+    /* +0x18 */ int64_t             list_head;      // backpointer to list head
+};
+```
+
+The entry interface:
+
+| Method | Behaviour |
+|--------|-----------|
+| `Dtor(free_mem)` | Cleans up strings, unlinks from the queue, frees |
+| `Execute(context)` | Dispatches to the dependency manager core operation (pure virtual in the base) |
+| `CheckFlag(flag)` | Returns `*flag & 1` (0 for the NGDP entry) |
+| `HasError()` | Returns 0 |
+| `GetPriority(out)` | Load-ordering weight (higher = later) |
+| `OnComplete()` | No-op |
+| `GetResult(out)` | Writes 0 to the result |
+
+Five entry types exist:
+
+| Type | Size | Priority | Execute action |
+|------|------|----------|----------------|
+| DepLoadEntry | 336 | 102400 | Load one dependency (the single-load path) |
+| DepPostLoadEntry | 32 | 0 | Post-load finalization |
+| DepPostRefreshEntry | 320 | 40960 | Post-refresh step |
+| DepExpansionUnloadEntry | 384 | 40960 | Unload an expansion's dependency entry |
+| DepNGDPEntry | 48 | 0 | NGDP-specific load |
+
+```c
+struct DepLoadEntry {                              // 336 bytes (0x150)
+    /* +0x000 */ DepEntryBase        base;           // 32 bytes
+    /* +0x020 */ SSOString260        path;            // 272 bytes — mod archive path
+    /* +0x130 */ unsigned int        path_byte_len;
+    /* +0x134 */ int                 path_dot_pos;    // -1 = not computed
+    /* +0x138 */ int                 field_138;       // -1 initially
+    /* +0x13C */ int                 field_13C;       // -1 initially
+    /* +0x140 */ int                 load_flags;      // from DependencyEntry +0x120
+    /* +0x144 */ char                _pad[4];
+    /* +0x148 */ int                 mode;            // chain_flag from the factory argument
+    /* +0x14C */ char                _pad[4];
+};
+
+struct DepExpansionUnloadEntry {                    // 384 bytes (0x180)
+    /* +0x000 */ DepEntryBase        base;           // 32 bytes
+    /* +0x020 */ SSOString260        path;            // 272 bytes
+    /* +0x130 */ unsigned int        path_byte_len;
+    /* +0x134 */ int                 path_dot_pos;
+    /* +0x138 */ int                 field_138;
+    /* +0x13C */ int                 field_13C;
+    /* +0x140 */ int                 load_flags;      // from source +0x120
+    /* +0x144 */ char                _pad[4];
+    /* +0x148 */ int                 field_148;       // from source +0x128
+    /* +0x14C */ char                ngdp_key[16];    // NGDP key from source +0x12C
+    /* +0x15C */ char                _pad[4];
+    /* +0x160 */ int64_t             field_160;       // from source +0x140
+    /* +0x168 */ int                 num_sub_entries; // copied from source +0x148
+    /* +0x16C */ char                _pad[4];
+    /* +0x170 */ int                 sub_capacity;    // from source +0x148
+    /* +0x174 */ int                 sub_flags;       // from source +0x154
+    /* +0x178 */ void               *sub_entries;     // heap-allocated array (296 bytes/entry)
+};
+
+struct DepNGDPEntry {                               // 48 bytes (0x30)
+    /* +0x000 */ DepEntryBase        base;           // 32 bytes
+    /* +0x020 */ uint8_t             ngdp_key[16];       // 16-byte NGDP root key
+};
+```
+
+The queue is processed by inserting at the list head and by a filter that walks the list, calls `CheckFlag` on each entry and destroys the matches through `Dtor`.
 
 ### Archive Lookup Cache
 
@@ -354,6 +540,50 @@ Every archive reader carries a serial number (assigned at open time) and a `prio
 | NGDP | NGDP archive entry | 920 B | CASC/CDN content-addressed storage (see [ngdp-casc.md](ngdp-casc.md)) |
 
 **NGDP backend:** When an active NGDP/CASC session is present, the archive manager first checks whether the archive path exists in the CDN index. If found, an NGDP reader is created instead of an MPQ/DIR reader. NGDP readers extend the base reader (904 bytes) by 16 bytes (920 bytes total) with a `sort_key` (-1 = unset), `state_flags` (bit 1 = enabled, bit 0 = in lock list) and a pointer to the CDN session node.
+
+```c
+struct NGDPEntry {                           // 920 bytes
+    // --- inherited ArchiveReader base (904 bytes; see mpq-format.md) ---
+    // --- NGDP-specific ---
+    /* +0x388 */ int         sort_key;       // priority sort key (-1 = unset)
+    /* +0x38C */ int         state_flags;    // bit 1 = enabled, bit 0 = in lock list
+    /* +0x390 */ int64_t     file_entry_ptr; // NGDP file entry / session node
+};
+```
+
+The base reader layout (904 bytes) is described in [mpq-format.md](mpq-format.md#reader-base-class). Actual data delivery for NGDP content goes through the NGDP streaming coordinator.
+
+Per-file handles for NGDP content are 400 bytes and share the 308-byte file-handle prefix with the MPQ/DIR handle (see [mpq-format.md](mpq-format.md#file-handles)):
+
+```c
+struct CFileHandleNGDP {                     // 400 bytes (0x190)
+    /* +0x000 */ (object header, 8 bytes)
+    /* +0x008 */ void            *owner_out;
+    /* +0x010 */ SSOString260     path;        // 272 B
+    /* +0x120 */ uint32_t         path_byte_len;
+    /* +0x124 */ int32_t          path_dot_pos;
+    /* +0x128 */ int32_t          path_field_128;
+    /* +0x12C */ int32_t          path_field_12C;
+    /* +0x130 */ int32_t          open_flags;
+    /* +0x134 */ int32_t          _pad;
+    /* +0x138 */ int64_t          sfile_handle; // 0 — not used for NGDP
+    /* +0x140 */ char             ngdp_state[16]; // CDN content state
+    /* +0x150 */ int64_t          ngdp_entry;  // NGDP file entry pointer
+    /* +0x158 */ char             download_state; // -1 (0xFF) = not started
+    /* +0x159 */ char             _pad[7];
+    /* +0x160 */ int64_t          download_request; // download request object pointer
+    /* +0x168 */ int64_t          stream_handle;
+    /* +0x170 */ int64_t          stream_context;
+    /* +0x178 */ int32_t          download_priority; // -1 = unset
+    /* +0x17C */ int32_t          _pad;
+    /* +0x180 */ int64_t          ngdp_session; // NGDP session handle
+    /* +0x188 */ char             auto_download; // (flags & 0x4000) == 0
+    /* +0x189 */ char             ngdp_ready;    // 0 initially
+    /* +0x18A */ char             _pad[6];
+};
+```
+
+The file-handle interface has 11 slots; the NGDP handle implements them as: `Dtor`, `GetLength`, `ReadImpl(buf, size*, flags, ...)`, `GetPosition`, `Seek`, `Write` (a stub that sets position = size), `GetPath`, `Close`, `GetDownloadProgress`, `GetStreamInfo(query)` (0 = content size, 1 = stream handle) and `GetContentState` (copies the 16-byte `ngdp_state`). The MPQ/DIR handle's slots are listed in [mpq-format.md](mpq-format.md#file-handles).
 
 ### Reader Selection Logic
 

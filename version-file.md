@@ -108,24 +108,24 @@ After the version tuple come `entry_count`, then `timestamp`, then the `terminal
 
 ```c
 struct VersionFileData {              // 32 bytes
-    int  entry_count;      // +0x00 number of data entries (type-specific)
-    int  build_number;     // +0x04 SC2 build number
-    int  build_number_2;   // +0x08 duplicate build (v2 only, else 0)
-    int  major_version;    // +0x0C
-    int  minor_version;    // +0x10
-    int  patch_version;    // +0x14 (v1+ only, else 0)
-    int  bytes_consumed;   // +0x18 stream position after read (calculated, not from disk)
-    int  timestamp;        // +0x1C Unix timestamp
+    /* +0x00 */ int  entry_count;      // number of data entries (type-specific)
+    /* +0x04 */ int  build_number;     // SC2 build number
+    /* +0x08 */ int  build_number_2;   // duplicate build (v2 only, else 0)
+    /* +0x0C */ int  major_version;    // version major
+    /* +0x10 */ int  minor_version;    // version minor
+    /* +0x14 */ int  patch_version;    // version patch (v1+ only, else 0)
+    /* +0x18 */ int  bytes_consumed;   // stream position after read (calculated, not from disk)
+    /* +0x1C */ int  timestamp;        // Unix timestamp
 };
 ```
 
-The `terminal` and `format_version` fields are not stored in this struct: the terminal is validated and kept on the stream object, and the format version only gates the v1/v2 fields.
+The `terminal` field is not stored in this struct: it is validated and kept on the stream object (at stream offset +80). The `format_version` field is also not stored: it is consumed locally to gate the v1/v2 fields.
 
 ## Consumers
 
-- **Maximum timestamp**: iterates the Objects (10), Regions (11) and Triggers (12) components, builds `<name>.version` for each, reads it, and accumulates the maximum timestamp.
+- **Maximum timestamp**: iterates a 3-entry table of component type indices `{10 (Objects, `plob`), 11 (Regions, `regi`), 12 (Triggers)}`, builds `<name>.version` for each, reads it, and accumulates the maximum timestamp.
 - **Three-way consolidation**: reads three version files, checks that all have matching type tags, picks the highest version by comparing build numbers and version tuples, and writes the winner back to the output stream.
 
 ## Relationship to ComponentList
 
-The `.version` file system and [ComponentList](component-list.md) share the same ComponentType FourCC codes and index-to-FourCC conversion (index 0-14 to a big-endian FourCC integer). For each `<DataComponent>` entry in the ComponentList, there may be a corresponding `<name>.version` file. The version file path is the component name (e.g. `"GameData"`) plus the `.version` extension.
+The `.version` file system and [ComponentList](component-list.md) share the same ComponentType FourCC codes and index-to-FourCC conversion (index 0-14 to a big-endian FourCC integer). For each `<DataComponent>` entry in the ComponentList, there may be a corresponding `<name>.version` file. The version file path is the component name (e.g. `"GameData"`) plus the `.version` extension (extension index 0x1D = 29 in the engine's path extension table).

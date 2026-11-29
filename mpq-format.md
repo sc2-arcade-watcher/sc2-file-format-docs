@@ -85,7 +85,7 @@ SC2's embedded Storm library diverges from standard StormLib behavior in four do
 
 ## Archive Handle Internals
 
-The Storm-internal representation of an opened archive is a 1048-byte (0x418) heap block. The part that mirrors the on-disk header is laid out as follows; the remainder is runtime bookkeeping, summarized after the struct.
+The Storm-internal representation of an opened archive is a 1048-byte (0x418) heap block. The block is zero-allocated; the part that mirrors the on-disk header is followed by runtime bookkeeping (scan state, tables, open-file and patch-chain lists, locks and a reference count).
 
 ```c
 struct ArchiveHandle {                       // 1048 bytes (0x418)
@@ -120,27 +120,101 @@ struct ArchiveHandle {                       // 1048 bytes (0x418)
     /* +0x09C */ uint64_t   computed_hi_block_bytes;      // = 2 * block_table_count
     /* +0x0A4 */ uint32_t   hdr_het_table_size;      // SC2-specific: repurposed from MD5_HashTable
     /* +0x0AC */ uint32_t   hdr_bet_table_size;      // SC2-specific: repurposed from MD5_HashTable
-    /* +0x0B8 */ uint8_t    _hdr_tail[0x60];         // remaining v3+ header bytes / work area
-    // +0x118 .. +0x417: runtime state (see below)
+    // +0x0B8..+0x117: remaining v3+ header bytes (decrypt buffers, etc.)
+    /* +0x0B8 */ uint8_t    _hdr_tail[0x60];         // raw tail / decrypt work area
+
+    // --- Scan / position state ---
+    /* +0x118 */ uint64_t   header_scan_offset;      // current MPQ-magic scan position
+    /* +0x120 */ uint64_t   data_start_pos;          // header_offset + archive_size64
+
+    // --- MPQ user-data block (MPQ\x1b) ---
+    /* +0x128 */ uint64_t   userdata_offset;         // file offset of user-data block
+    /* +0x130 */ uint32_t   userdata_size;           // size from MPQ\x1b header
+    /* +0x134 */ uint32_t   open_flags;              // flags passed to the archive-open call
+    /* +0x138 */ uint32_t   sector_size;             // default 0x4000; = 512 << block_size_shift
+    /* +0x13C */ uint32_t   _pad;
+    /* +0x140 */ uint16_t   unk_140;
+    /* +0x142 */ uint16_t   table_mismatch;          // 1 if hash/block table size mismatch
+    /* +0x144 */ uint32_t   unk_144;
+    /* +0x148 */ uint8_t    unk_148;                 // set to 1 at allocation
+    /* +0x149 */ uint8_t    _pad[7];
+    /* +0x150 */ uint64_t   unk_150;
+
+    // --- Archive path (MAX_PATH buffer) ---
+    /* +0x158 */ char       path_buf[260];           // NUL-terminated archive path
+
+    // --- Secondary name (SSOString, 15-char inline) ---
+    /* +0x260 */ char      *name_ptr;                // inline -> name_inline, or heap
+    /* +0x268 */ uint64_t   name_len;
+    /* +0x270 */ uint64_t   name_cap_flags;
+    /* +0x278 */ char       name_inline[16];          // 15 chars + NUL
+
+    // --- BET/HET table pointers ---
+    /* +0x288 */ uint32_t   unk_288;
+    /* +0x28C */ uint32_t   _pad;
+    /* +0x290 */ uint64_t   patch_info;              // 232-byte BET/patch-info struct
+    /* +0x298 */ uint64_t   het_table;               // 64-byte HET struct
+
+    // --- Block table (dynamic array) ---
+    /* +0x2A0 */ void      *block_table_data;
+    /* +0x2A8 */ uint64_t   block_table_count;
+    /* +0x2B0 */ uint64_t   block_table_cap_flags;
+
+    // --- Hash table (dynamic array) ---
+    /* +0x2B8 */ void      *hash_table_data;
+    /* +0x2C0 */ uint64_t   hash_table_count;
+    /* +0x2C8 */ uint64_t   hash_table_cap_flags;
+
+    // --- Open-file linked list ---
+    /* +0x2D0 */ void      *file_list_head;          // first open file handle
+    /* +0x2D8 */ void      *file_list_sentinel_fwd;  // -> this+0x2D0
+    /* +0x2E0 */ void      *file_list_sentinel_bck;  // -> this+0x2D0
+    /* +0x2E8 */ uint64_t   file_list_unk;
+
+    // --- State flags ---
+    /* +0x2F0 */ uint8_t    tables_modified;         // 1 after table free
+    /* +0x2F1 */ uint8_t    _pad[7];
+    /* +0x2F8 */ char       unk_array2[24];          // 3-QWORD container
+    /* +0x310 */ uint8_t    tables_loaded;           // 0=not loaded, 1=loaded
+    /* +0x311 */ uint8_t    _pad[3];
+    /* +0x314 */ uint32_t   table_init_state;        // set to 5 after MPQ header parse
+    /* +0x318 */ uint8_t    _pad[8];
+    /* +0x320 */ char       locale_list[24];         // 3-QWORD locale/open-mode list
+
+    // --- Callbacks and ext ---
+    /* +0x338 */ uint64_t   unk_338;
+    /* +0x340 */ void     (*close_callback)(void*, uint64_t, uint64_t);
+    /* +0x348 */ uint32_t   unk_348;
+    /* +0x34C */ uint32_t   _pad;
+    /* +0x350 */ void      *ext_struct_ptr;          // 32-byte external struct
+    /* +0x358 */ char       unk_array3[24];          // 3-QWORD container
+    /* +0x370 */ uint64_t   unk_370;
+    /* +0x378 */ uint64_t   unk_378;
+    /* +0x380 */ void      *unk_380_ptr;
+
+    // --- Patch state ---
+    /* +0x388 */ uint8_t    unk_388;
+    /* +0x389 */ uint8_t    _pad[7];
+
+    // --- Critical section for the file list ---
+    /* +0x390 */ RTL_CRITICAL_SECTION cs_files;      // 40 bytes
+    /* +0x3B8 */ uint64_t   unk_3B8;                 // set to -1 at allocation
+
+    // --- Critical section for the patch chain ---
+    /* +0x3C0 */ uint8_t    _pad[8];
+    /* +0x3C8 */ RTL_CRITICAL_SECTION cs_patch;      // 40 bytes
+
+    // --- Patch chain linked list ---
+    /* +0x3F0 */ void      *patch_chain_head;
+    /* +0x3F8 */ void      *patch_chain_sentinel_fwd;// -> this+0x3F0
+    /* +0x400 */ void      *patch_chain_sentinel_bck;// -> this+0x3F0
+    /* +0x408 */ uint64_t   patch_chain_unk;
+
+    // --- Reference count ---
+    /* +0x410 */ int32_t    ref_count;               // interlocked increment/decrement
+    /* +0x414 */ uint32_t   _pad;
 };
 ```
-
-Runtime state after the header copy:
-
-| Offset | Content |
-|--------|---------|
-| `+0x118` | Current MPQ-magic scan position |
-| `+0x120` | Data start position (`header_offset + archive_size64`) |
-| `+0x128` / `+0x130` | File offset and size of the `MPQ\x1B` user-data block |
-| `+0x138` | Sector size (default `0x4000`; `512 << block_size_shift`) |
-| `+0x142` | Flag: hash/block table size mismatch |
-| `+0x158` | Archive path (260-byte NUL-terminated buffer) |
-| `+0x260` | Secondary name (inline string, 15 chars + NUL) |
-| `+0x290` / `+0x298` | Pointers to the parsed BET/patch-info and HET structures |
-| `+0x2A0` / `+0x2B8` | Block table and hash table dynamic arrays (pointer, count, capacity) |
-| `+0x2D0` | Linked list of open file handles (guarded by a critical section at `+0x390`) |
-| `+0x3F0` | Patch chain linked list (guarded by a critical section at `+0x3C8`) |
-| `+0x410` | Reference count (interlocked increment/decrement) |
 
 ---
 
@@ -195,19 +269,49 @@ The behavioral differences between the two modes:
 
 ### Reader Base Class
 
-All VFS archive readers extend one abstract base (904 bytes). Fields that matter to a tool author:
+All archive readers extend one abstract base (904 bytes):
 
-| Field | Meaning |
-|-------|---------|
-| slot index | Index in the archive manager's slot table |
-| `flags` (offset 16) | Serial number assigned by an interlocked increment at open time; tie-breaker in the priority sort |
-| inner path | Archive-relative path for sub-archive views |
-| archive path | Filesystem path of the archive itself |
-| open flags 2 (offset 888) | Secondary open flags; bit 0 = writable archive |
-| `priority` (offset 892) | Search order across archives; higher value = searched first |
-| parent handle (offset 896) | Non-zero when this reader was opened as a sub-archive view inside a CASC/NGDP parent |
+```c
+struct ArchiveReader {                       // 904 bytes (abstract base)
+    /* +0x000 */ (object header, 8 bytes)
+    /* +0x008 */ int64_t       slot_index;   // archive manager slot index
+    /* +0x010 */ int           flags;        // serial number assigned by an interlocked increment at open; tie-breaker in the priority sort
+    /* +0x018 */ SSOString260  inner_path;   // archive-relative path (for sub-archive views)
+    /* +0x138 */ SSOString260  archive_path; // archive filesystem path
+    /* +0x258 */ SSOString260  fs_path;      // filesystem/view path
+    /* +0x378 */ int           open_flags2;  // secondary open flags (+888); bit 0 = writable archive
+    /* +0x37C */ int           priority;     // search order across archives (+892); higher value = searched first
+    /* +0x380 */ int64_t       parent_handle;// non-zero when opened as a sub-archive view inside a CASC/NGDP parent (+896)
+};
+```
 
-The MPQ directory reader extends the base by 40 bytes (944 bytes total): the Storm archive handle (offset 904), a state word (offset 912, bit 0 = disabled), the `is_mpq` byte (offset 916), and a small optional read buffer (default capacity 256 entries).
+The path members are [SSOString260](sso-string.md) values. The base reader interface (all methods except the destructor are pure virtual):
+
+| Method | MPQ/DIR reader | NGDP reader |
+|--------|----------------|-------------|
+| `Dtor(free_mem)` | closes the Storm handle, frees the read buffer | releases the NGDP entry |
+| `GetType()` | returns 1 (both MPQ and DIR) | returns 2 |
+| `SetEnabled(en)` | calls the archive enable/disable routine; updates `sfile_state` bit 0 | updates `state_flags` |
+| `IsEnabled()` | `(sfile_state & 1) == 0` | reads `state_flags` |
+| `FindFile(name_hash, flags, out)` | hash/block table search or filesystem lookup | CDN content lookup |
+
+The MPQ directory reader extends the base by 40 bytes:
+
+```c
+struct MPQDirReader {                        // 944 bytes (0x3B0)
+    // --- inherited ArchiveReader (904 bytes) ---
+    // --- MPQDirReader-specific (40 bytes) ---
+    /* +0x388 */ int64_t     sfile_handle;   // +904  Storm archive handle
+    /* +0x390 */ int         sfile_state;    // +912  bit 0 = disabled
+    /* +0x394 */ uint8_t     is_mpq;         // +916  1=MPQ archive, 0=DIR filesystem
+    /* +0x395 */ char        _pad[3];
+    /* +0x398 */ int         buf_size;       // +920
+    /* +0x39C */ int         buf_capacity;   // +924  default 256 entries
+    /* +0x3A0 */ int         buf_flags;      // +928
+    /* +0x3A4 */ char        _pad2[4];
+    /* +0x3A8 */ int64_t    *read_buf;       // +936  optional read buffer
+};
+```
 
 ### Open Dispatch Logic
 
@@ -244,13 +348,90 @@ Enabling or disabling a reader calls the archive enable/disable routine and upda
 
 Asset sub-archives can be split into numbered variants (`<stem>_%03u.<ext>`); naming, gating and open order are described in [archive-system.md](archive-system.md#numbered-variants).
 
+### File Handles
+
+Opening a file through the archive framework dispatches on the reader type: NGDP readers allocate the 400-byte NGDP file handle (see [archive-system.md](archive-system.md)), all other readers allocate the 328-byte MPQ/DIR file handle. Both share a common 308-byte prefix:
+
+```c
+struct CFileHandleBase {                     // 308 bytes (abstract)
+    /* +0x000 */ (object header, 8 bytes)    // interface methods pure except the destructor
+    /* +0x008 */ void            *owner_out;  // caller's output handle pointer
+    /* +0x010 */ SSOString260     path;        // archive-relative path (272 B)
+    /* +0x120 */ uint32_t         path_byte_len;
+    /* +0x124 */ int32_t          path_dot_pos;
+    /* +0x128 */ int32_t          path_field_128;
+    /* +0x12C */ int32_t          path_field_12C;
+    /* +0x130 */ int32_t          open_flags;  // see CFileOpenFlags
+};
+
+struct CFileHandleMPQDir {                   // 328 bytes (0x148)
+    // --- CFileHandleBase prefix (0x000..0x133) ---
+    /* +0x134 */ int32_t          _pad;
+    /* +0x138 */ int64_t          sfile_handle; // Storm file handle from CreateFile/FindFiles
+    /* +0x140 */ char             is_writable;  // 1 if archive supports write (DIR mode)
+    /* +0x141 */ char             _pad[7];
+};
+
+enum __bitmask CFileOpenFlags : uint32_t {
+    CFILE_WRITE           = 0x01,  // write mode -> create file
+    CFILE_WRITE_SECONDARY = 0x02,  // secondary write flag -> sets Storm flag 0x04
+    CFILE_READ_MODIFIER   = 0x04,  // read flag modifier -> storm_flags |= 1
+    CFILE_DIRECT_CREATE   = 0x08,  // direct create mode -> storm_flags = 9
+    CFILE_NO_FALLBACK     = 0x10,  // skip fallback archive check
+    CFILE_EXTENDED        = 0x20,  // sets Storm flag 0x8000
+};
+```
+
+The MPQ/DIR file handle interface:
+
+| Method | Notes |
+|--------|-------|
+| `Dtor(free_mem)` | |
+| `GetLength()` | |
+| `Read(buf, size)` | |
+| `GetPosition()` | |
+| `Seek(offset, origin)` | |
+| `Write(buf, size)` | |
+| `GetPath()` | |
+| `Close()` | |
+| `GetEnumEntry()` | enumeration entry query on `sfile_handle` |
+| `GetArchiveInfo(query)` | 0 = reference count, 1 = archive info |
+| `GetEnumEntry2(out)` | second enumeration query on `sfile_handle` |
+
+**Open dispatch** (by `open_flags` bit 0):
+
+- **Read** (bit 0 clear): searches the active archive stack for the file and stores the result in `sfile_handle` (+0x138).
+- **Write** (bit 0 set): first tries to locate an existing file. If not found, resolves the full path from the open archives, checks that the directory exists and creates missing directories, then creates the file.
+
+**Open errors** returned by the per-file open path:
+
+| Code | Meaning |
+|------|---------|
+| `536936466` | Invalid path (empty or null) |
+| `537067531` | File not found in any archive |
+| `537067529` | Write conflict (reader is read-only) |
+| `537067526` | Storm error (mapped from the last-error value) |
+| `537067527` | Storm error + writable flag set |
+
 ---
 
 ## Archive Enumeration
 
 ### MPQ Enumeration Pattern
 
-Enumerating files inside a packed MPQ archive walks the hash table with an enumerator object (144 bytes) exposing: destructor, `Next`, `GetName`, `GetSize`, `Reset`. The archive enumeration routine creates the appropriate enumerator type based on whether the backend is MPQ or DIR.
+Enumerating files inside a packed MPQ archive walks the hash table with an enumerator object (144 bytes) exposing: destructor, `Next`, `GetName`, `GetSize`, `Reset`.
+
+| MPQ enumerator (144 B) | DIR enumerator (128 B) |
+|------------------------|------------------------|
+| `dtor()` | `dtor()` |
+| `bool Next()` | `bool Next()` |
+| `const char *GetName()` | `const char *GetName()` |
+| `int64_t GetSize()` | `int64_t GetSize()` |
+| `Reset()` | `bool IsValid()` |
+| — | `int GetType()` |
+| — | `int GetFlags()` |
+
+The archive enumeration routine creates the appropriate enumerator type based on whether the backend is MPQ or DIR.
 
 ### DIR Enumeration Pattern
 

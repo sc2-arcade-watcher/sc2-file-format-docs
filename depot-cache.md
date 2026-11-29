@@ -210,6 +210,15 @@ The chain is: the matchmaking queue info carries `QueueInfo.m_cacheHandle` (a 40
 per-locale `.s2ql` handles are plain XML name tables (details in [bsn-versioned.md](bsn-versioned.md#5-s2qh-and-its-s2ql-string-files-what-the-codec-leaves-to-the-caller)). CONFIRMED 96921 (the client loads the `.s2qh` through the
 versioned-decode path when the queue is not known locally).
 
+Client-side queue record (in-memory layout of the object filled from the MMQGetInfo reply; CONFIRMED 96921):
+
+| Offset | Size | Field |
+|--------|------|-------|
+| +32..+44 | 12 | MMQGetInfo handle fields |
+| +48 | 1 | `allowAgents` |
+| +49 | 40 | `m_cacheHandle` (the `.s2qh` handle; the `Cache_Handle` layout of section 1) |
+| +1112 | | `m_profileAddress` |
+
 The `S2/MMQs` display-name stream holds only queue-mode names, but it is keyed by queue id (`<e id="201">1V1</e>`;
 CONFIRMED against 16 live queue records). Queue definitions come from the `.s2qh`, not that stream. A reader that
 ports `scripts/bsn_versioned.py` can export the schema with `bsn_versioned.py schema`.
@@ -239,6 +248,8 @@ Formats (concatenated JSON values):
 | Names | The `s2ql` whose `<e id>` set **equals** the catalogue's name-id set is the name table (enUS: 573 / 573). Partial-overlap files exist (achievement strings), so subset matching is wrong. Two `ldpl` reference it, differing only in the handle's region bytes (`US` / `EU`). Values are HTML-escaped (`&lt;br&gt;`) | CONFIRMED (disk) |
 | Flags | `Battlenet::Unlockable::Flag::Enum`: 1 `UNLOCKED_BY_DEFAULT`, 2 `HIDDEN_UNTIL_AWARDED`, 4 `HIDDEN_IN_ACHIEVEMENT_UI` (schema). Current catalogue: 0 x 353, 6 x 186, 2 x 28, 1 x 6 | CONFIRMED (schema) |
 | Ids across regions | CN ids and the captured CN / EU profiles' field-20 values all resolve in the Global catalogue | CONFIRMED (offline) |
+
+In the client's image frame the atlas grid is held as `rows` at +1060 and `cols` at +1064.
 
 - **Versions pair by fetch time, and mixing them mis-crops.** The 3 fitting 17-atlas lists differ at texture index 11
   (one image handle): the 2025-03-13 list was cached seconds after the 570-entry catalogue, the 2026-07-25 list 3 s
