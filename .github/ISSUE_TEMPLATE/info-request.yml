@@ -1,0 +1,30 @@
+name: Ask for something not listed
+description: Need something that is not in the README or its Roadmap? Say what, and what for.
+title: "Info: "
+labels: ["request:unlisted"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For anything not covered by the published specs or the Roadmap. It may not have been researched, so an answer is not guaranteed. Account security, anti-cheat and game protections are not published and are not handled through issues; if your work runs into one of them, write to talv@sc2arcade.com and say what you are working on.
+  - type: textarea
+    id: what
+    attributes:
+      label: What information?
+      description: The file, format, protocol or engine behaviour, as specifically as you can name it.
+    validations:
+      required: true
+  - type: textarea
+    id: use-case
+    attributes:
+      label: What for?
+      description: The tool or project this is for, and what you are stuck on.
+    validations:
+      required: true
+  - type: textarea
+    id: known
+    attributes:
+      label: What do you already know or have tried?
+      description: Partial layouts, existing parsers, sample files, links. Remove account names and handles from samples first.
+    validations:
+      required: false

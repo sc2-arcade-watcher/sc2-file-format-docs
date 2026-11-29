@@ -1,0 +1,37 @@
+name: Request a listed topic
+description: Ask for a topic listed under "Available on request" in the README Roadmap.
+title: "Request: "
+labels: ["request:available"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For topics in the README Roadmap under *Available on request*. A concrete use case decides what gets published first; no schedule is implied.
+  - type: input
+    id: topic
+    attributes:
+      label: Topic
+      description: The topic name as written in the Roadmap.
+    validations:
+      required: true
+  - type: textarea
+    id: use-case
+    attributes:
+      label: What are you building?
+      description: The tool or project, and what this topic unblocks. A link helps.
+    validations:
+      required: true
+  - type: textarea
+    id: parts
+    attributes:
+      label: Which parts do you need?
+      description: For example the layout, enums, version differences, a message schema, a reader script. The narrower the request, the sooner it can be answered.
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Build or region
+      description: Only if it matters, e.g. 5.0.15, or a specific region's client.
+    validations:
+      required: false
