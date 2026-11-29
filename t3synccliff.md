@@ -8,9 +8,9 @@ uint16 and dequantized to uint8 in memory).
 
 ## On-Disk Format
 
-Read by `t3SyncCliffLevel__Read` from the map archive member named `"t3SyncCliffLevel"`.
+Read by the `t3SyncCliffLevel` reader from the map archive member named `"t3SyncCliffLevel"`.
 The grid dimensions are **not** stored in this file — they are taken from the terrain cell-grid bounds
-(`Terrain__GetCellGridBounds`), so width/height must match the map's cell grid.
+(the terrain's cell grid bounds), so width/height must match the map's cell grid.
 
 ```
 uint32  header[8]                       // 32-byte header, contents unused by the reader (skipped)
@@ -38,12 +38,12 @@ independent of the actual grid width).
 
 ## In-Memory Layout
 
-The reader fills a `t3SyncCliffLevel__State` container: three identical grid copies followed by an 8 KB
+The reader fills a `t3SyncCliffLevelState` container: three identical grid copies followed by an 8 KB
 scratch region. Only `grid[0]` is populated from the file; `grid[1]` and `grid[2]` are zero-initialized
-here and later filled by `t3SyncCliffLevel__ReplicateAndBuildBitmask` (the 3-copy simulation buffering).
+here and later filled by the `t3SyncCliffLevel` bitmask builder (the 3-copy simulation buffering).
 
 ```c
-struct t3SyncCliffLevel__Grid {          // 0x10010 = 65,552 bytes
+struct t3SyncCliffLevelGrid {          // 0x10010 = 65,552 bytes
     /* +0x00 */ int32   origin_x;        // centering offset for maps > 256 cells (else 0)
     /* +0x04 */ int32   origin_y;
     /* +0x08 */ int32   width;           // effective width  = origin_x + 256 when centered, else map width
@@ -51,11 +51,15 @@ struct t3SyncCliffLevel__Grid {          // 0x10010 = 65,552 bytes
     /* +0x10 */ uint8   cliff_levels[65536];  // 256 x 256, row stride 256, 4-bit dequantized cliff levels
 };
 
-struct t3SyncCliffLevel__State {         // 0x32030 = 204,848 bytes
-    /* +0x00000 */ t3SyncCliffLevel__Grid grid[3];      // grid[0] populated; grid[1]/grid[2] replicated copies
+struct t3SyncCliffLevelState {         // 0x32030 = 204,848 bytes
+    /* +0x00000 */ t3SyncCliffLevelGrid grid[3];      // grid[0] populated; grid[1]/grid[2] replicated copies
     /* +0x30030 */ uint8 extra_state[0x2000];           // 8,192-byte zeroed post-load scratch
 };
 ```
+
+The state is a single global instance (referenced by 80+ gameplay consumers). The terrain loader loads the
+file into it; the simulation-load step later clears it to zero (all three grids, `extra_state` and the packed
+cliff bitmask) to reset cliff state on map load.
 
 ### Centering for Oversized Maps
 
@@ -73,7 +77,7 @@ if (dim > 256) {
 ### Fallback: Derive from the Sync HeightMap
 
 When the `t3SyncCliffLevel` archive member is **absent** (stream open returns nonzero),
-`t3SyncCliffLevel__DeriveFromSyncHeightMap` synthesizes the grid from the already-loaded
+the `t3SyncCliffLevel` fallback derivation from the sync heightmap synthesizes the grid from the already-loaded
 sync heightmap's `secondary_grid` (see [t3syncheightmap.md](t3syncheightmap.md)) instead of
 leaving it blank.
 
@@ -93,7 +97,7 @@ Sampling coordinates are clamped to the secondary grid's own bounds.
 
 ### Post-Process: Replicate + Packed Bitmask
 
-After the grid is populated (either path), `t3SyncCliffLevel__ReplicateAndBuildBitmask` performs two jobs:
+After the grid is populated (either path), the `t3SyncCliffLevel` bitmask builder performs two jobs:
 
 1. **Packed 16-plane cliff bitmask.** Walks `grid[0]`, quantizes each cliff byte via `(c + 1) >> 2`
    clamped to 16, and sets a rotating bit-plane into a bitmask structure, then complements the planes

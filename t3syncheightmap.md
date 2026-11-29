@@ -4,7 +4,7 @@ Binary terrain sync heightmap file stored inside SC2Map archives. Contains a com
 
 ## On-Disk Format
 
-Read by `t3SyncHeightMap__Read`. The file type name is registered at startup as `"t3SyncHeightMap"`.
+Read by the `t3SyncHeightMap` reader. The file type name is registered at startup as `"t3SyncHeightMap"`.
 
 ### Header
 
@@ -18,7 +18,7 @@ uint32  field_0C        // unknown
 ### Metadata (32 bytes)
 
 ```
-int32[3] metadata_1     // 3 dwords (via StreamReader__ReadDwords)
+int32[3] metadata_1     // 3 dwords
 int32[3] metadata_2     // 3 dwords
 int32    metadata_3     // 1 dword — used as dequant offset (v50)
 int32    metadata_4     // 1 dword — used as dequant scale (v49)

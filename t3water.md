@@ -1,13 +1,13 @@
 # t3Water File Format
 
-Binary terrain water definition file stored inside SC2Map/SC2Mod archives. Contains water body definitions with per-body wave records and a global wave entry table. The most version-rich terrain format, spanning 7 versions (104–110). Loaded as step 7 (final) of the terrain pipeline by `t3Water__Read`.
+Binary terrain water definition file stored inside SC2Map/SC2Mod archives. Contains water body definitions with per-body wave records and a global wave entry table. The most version-rich terrain format, spanning 7 versions (104–110). Loaded as step 7 (final) of the terrain pipeline by the `t3Water` reader.
 
 ## On-Disk Format
 
 ### Header (32 bytes)
 
 ```c
-struct t3Water__Header {                // 32 bytes
+struct t3WaterHeader {                // 32 bytes
     /* +0x00 */ uint32  magic;          // 'WATR' (0x52544157 LE)
     /* +0x04 */ uint32  version;        // 104–110
     /* +0x08 */ uint32  wave_entry_count; // global wave entries (section 2)
@@ -46,16 +46,16 @@ Header (32 B)
 
 ## Water Body (368 bytes in memory)
 
-Each body occupies 368 bytes. The body DynArray descriptor is at `CTerrain3 + 4584` (`+0x11E8`); the data pointer at `+4600` dereferences to the body array base. Key fields mapped from the reader:
+Each body occupies 368 bytes. Key fields mapped from the reader:
 
 ```c
-// Body at base = *(CTerrain3 + 4600) + 368 * body_index
-// +0x08  (8):   SSOString name_1 (40-byte read via SSOString__Assign)
-// +0x60  (96):  SSOString name_2 (40-byte read via SSOString__Assign)
+// Body i starts at body_array + 368 * i
+// +0x08  (8):   SSOString name_1 (40-byte read)
+// +0x60  (96):  SSOString name_2 (40-byte read)
 // +0xB8  (184): uint8 body_flag_a (all versions)
 // +0xB9  (185): uint8 body_flag_b (v105+ only)
 // +0xD0  (208): uint32 wave_count (per-body, max 1000)
-// +0xE0  (224): t3Water__WaveRecord *wave_records (116 B stride)
+// +0xE0  (224): t3WaterWaveRecord *wave_records (116 B stride)
 // +0xE8  (232): body-level wave params (same layout as WaveRecord, inline 124 B)
 //               32B base + subsequent fields matching WaveRecord offsets
 // +0x15C (348): int32 footer_field_1
@@ -65,10 +65,10 @@ Each body occupies 368 bytes. The body DynArray descriptor is at `CTerrain3 + 45
 
 ## Wave Record (116 bytes)
 
-Per-body wave records at `body + 224`, stride 116 bytes. Fields are read sequentially by `StreamReader__Read`:
+Per-body wave records at `body + 224`, stride 116 bytes. Fields are read sequentially from the stream:
 
 ```c
-struct t3Water__WaveRecord {            // 116 bytes
+struct t3WaterWaveRecord {            // 116 bytes
     /* +0x00 */ char    base_data[32];  // 8 × float (position/direction/extent)
     /* +0x20 */ int32   field_20;       // 4 B
     /* +0x24 */ char    field_24[16];   // 4 × float (RGBA or bounds)
@@ -107,11 +107,11 @@ The defaults `uv_scale_u = uv_scale_v = 1.0f` (`0x3F800000`) are set before the 
 
 ## Wave Entry (112 bytes in memory)
 
-Global wave entries stored in a DynArray at `CTerrain3 + 4608` (`+0x1200`); the data pointer at `+4624` dereferences to the entry array base. Stride 112 bytes. Each entry has a vtable pointer at +0 and consists of:
+Global wave entries are stored in a dynamic array. Stride 112 bytes. Each entry consists of:
 
 | Offset | Size | Field |
 |--------|------|-------|
-| +0x00 | 8 | vtable pointer |
+| +0x00 | 8 | (runtime object header; not part of the file) |
 | +0x08 | 88 | SSOString80 (wave name, 40-byte read) |
 | +0x60 | 16 | data (4 × float, read as 16 bytes) |
 
@@ -137,6 +137,6 @@ Version gates in the reader code:
 
 ## Terrain Loading Context
 
-Loaded as **step 7** (final) of the terrain pipeline by `CTerrain3__LoadTerrainData`. The body DynArray is at `CTerrain3 + 4584` (`+0x11E8`, data ptr at `+4600`); the wave entry DynArray is at `CTerrain3 + 4608` (`+0x1200`, data ptr at `+4624`). The explicit `"t3Water"` string is used for VFS path construction.
+Loaded as **step 7** (final) of the terrain pipeline by the terrain data loader. The explicit `"t3Water"` string is used for VFS path construction.
 
 See [terrain-loading-pipeline.md](terrain-loading-pipeline.md) for the full 7-file loading sequence.

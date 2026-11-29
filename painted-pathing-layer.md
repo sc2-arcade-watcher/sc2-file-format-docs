@@ -7,7 +7,7 @@ Binary per-cell pathing paint mask stored inside SC2Map archives. Editor-authore
 | Property | Value |
 |----------|-------|
 | File type name | `PaintedPathingLayer` |
-| Reader | `TerrainLayers__ReadPaintedLayer` with `layer_index = 0` |
+| Reader | The painted-layer reader with `layer_index = 0` |
 | Lookup table | First 56-byte block in the shared paint lookup table |
 
 ## On-Disk Format
@@ -17,7 +17,7 @@ Shares the common painted layer format with [painted-creep-layer.md](painted-cre
 ### Header (16 bytes)
 
 ```c
-struct PaintedLayer__Header {
+struct PaintedLayerHeader {
     /* +0x00 */ int32  bounds_min_x;
     /* +0x04 */ int32  bounds_min_y;
     /* +0x08 */ int32  bounds_max_x;
@@ -42,7 +42,7 @@ Addressing: `paint_values[2 * (cell_x + cell_y * 512)]` — stride 512 (2^9).
 Each paint byte is mapped to a terrain layer flag via a 7-entry lookup table. The pathing layer uses the first 56-byte block (layer index 0):
 
 ```c
-struct PaintedLayer__LookupEntry {      // 8 bytes
+struct PaintedLayerLookupEntry {      // 8 bytes
     /* +0x00 */ uint8   paint_value;    // paint byte to match
     /* +0x01 */ char    _pad[3];
     /* +0x04 */ int32   layer_flag;     // -1 = sentinel (end of table)
@@ -66,8 +66,8 @@ For each cell in the painted bounds, the reader:
 
 ## Terrain Cell Layer Context
 
-Loaded as painted layer index 0 by `TerrainLayers__ReadAll`, which reads 16 bitfield layers + 2 painted layers from the archive.
+Loaded as painted layer index 0 by the terrain layers reader, which reads 16 bitfield layers + 2 painted layers from the archive.
 
-**Stack usage note:** `TerrainLayers__ReadPaintedLayer` allocates a 524,288-byte buffer on the stack. Combined with other locals, total stack frame is ~524 KB — one of the largest in the binary.
+**Stack usage note:** The painted-layer reader allocates a 524,288-byte buffer on the stack. Combined with other locals, total stack frame is ~524 KB.
 
 See also: [painted-creep-layer.md](painted-creep-layer.md) (same format, different lookup table block), [terrain-loading-pipeline.md](terrain-loading-pipeline.md).

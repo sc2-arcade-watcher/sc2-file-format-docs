@@ -7,7 +7,7 @@ Binary terrain heightmap file stored inside SC2Map/SC2Mod archives. Contains per
 ### Header (32 bytes)
 
 ```c
-struct t3HeightMap__Header {        // 32 bytes
+struct t3HeightMapHeader {        // 32 bytes
     /* +0x00 */ uint32  magic;      // 'HMAP' (0x50414D48 LE)
     /* +0x04 */ uint32  version;    // must be exactly 101 (0x65)
     /* +0x08 */ uint32  sizeX;      // terrain grid width (cells)
@@ -21,7 +21,7 @@ struct t3HeightMap__Header {        // 32 bytes
 Immediately follows the header. `sizeX * sizeY` cells in **row-major order** (Y outer loop, X inner loop).
 
 ```c
-struct t3HeightMap__Cell {                // 6 bytes
+struct t3HeightMapCell {                // 6 bytes
     /* +0x00 */ uint16  heightBase;       // primary height (plateau/base elevation)
     /* +0x02 */ uint16  heightAdjustments;// fine height offset (dents/jitters)
     /* +0x04 */ uint16  mask;             // terrain layer mask
@@ -32,7 +32,7 @@ Total file size: `32 + 6 * sizeX * sizeY` bytes.
 
 ### Validation Rules
 
-The reader `t3HeightMap__Read` enforces:
+The reader the `t3HeightMap` reader enforces:
 
 1. `magic == 0x50414D48` ("HMAP" in ASCII, little-endian)
 2. `version == 101` (no range — exactly 101, both `<= 0x65` and `>= 0x65`)
@@ -57,7 +57,7 @@ Three float parameters from `t3Terrain.xml` control height dequantization:
 
 ### Formula
 
-`CTerrain3HeightMap__InitVertexGrid` dequantizes each cell independently:
+The height map vertex-grid initializer dequantizes each cell independently:
 
 ```c
 // Per-cell dequantization
@@ -68,13 +68,13 @@ float adj      = (float)cell.heightAdjustments * quantizeScale - quantizeBias;
 float world_z  = base_z * cell_height_scale + origin_z + adj;
 ```
 
-Where `cell_height_scale` and `origin_z` are terrain geometry parameters from the CTerrain3HeightMap object (not from the file).
+Where `cell_height_scale` and `origin_z` are terrain geometry parameters from the terrain height map object (not from the file).
 
 ### Format Corrections
 
 The community-documented format contains two errors verified against the binary:
 
-1. **Field order is reversed.** The community doc lists `heightAdjustments` at offset +0 and `heightBase` at +2. The actual order is `heightBase` first (+0), `heightAdjustments` second (+2). Confirmed by the decompiled reader writing `cell->heightBase` for the first uint16 read and `cell->heightAdjustments` for the second.
+1. **Field order is reversed.** The community doc lists `heightAdjustments` at offset +0 and `heightBase` at +2. The actual order is `heightBase` first (+0), `heightAdjustments` second (+2). Confirmed by the reader writing `cell->heightBase` for the first uint16 read and `cell->heightAdjustments` for the second.
 
 2. **Dequantization formula is incorrect.** The community formula:
    ```
@@ -89,14 +89,14 @@ The community-documented format contains two errors verified against the binary:
 struct t3HeightMap {                    // 28 bytes (minimum; extends further in terrain context)
     /* +0x00 */ uint32             sizeX;
     /* +0x04 */ uint32             sizeY;
-    /* +0x08 */ t3HeightMap__Cell *cells;          // heap-allocated, (sizeX*sizeY+16)&~0xF entries
+    /* +0x08 */ t3HeightMapCell *cells;          // heap-allocated, (sizeX*sizeY+16)&~0xF entries
     /* +0x10 */ float              quantizeBias;   // from t3Terrain.xml
     /* +0x14 */ float              quantizeScale;   // from t3Terrain.xml
     /* +0x18 */ float              standardHeight;  // from t3Terrain.xml
 };
 ```
 
-The in-memory struct lives at offset +296 (`0x128`) within the parent `CTerrain3` terrain data structure.
+
 
 Buffer allocation rounds up: `count = (sizeX * sizeY + 16) & ~0xF`, then allocates `count * 6` bytes. This provides 16-element aligned padding beyond the actual cell count.
 
@@ -104,46 +104,15 @@ Buffer allocation rounds up: `count = (sizeX * sizeY + 16) & ~0xF`, then allocat
 
 For the complete terrain loading sequence, see [terrain-loading-pipeline.md](terrain-loading-pipeline.md).
 
-After file reading, `CTerrain3HeightMap__Read` dequantizes height data into the vertex grid and `CTerrain3HeightMap__WeldGeoms` stitches adjacent geometry patches.
+After file reading, the height map reader dequantizes height data into the vertex grid and a welding pass stitches adjacent geometry patches.
 
 ## XML Parameter Source
 
 The `quantizeBias`, `quantizeScale`, and `standardHeight` parameters are parsed from the terrain's XML configuration by the terrain XML deserializer. The XML element path is `terrain` > `heightMap`, with attribute names matching the parameter names exactly. See [t3terrain-xml.md](t3terrain-xml.md) for the full XML schema.
 
-## Function Signatures
+## Reader and Writer Behaviour
 
-```c
-__int64 __fastcall t3HeightMap__Read(
-    t3HeightMap *self,          // pre-configured with sizeX, sizeY
-    __int64      archive_reader // VFS file handle with seek/read vtable
-);
-// Reads 32-byte header, validates magic/version/dimensions,
-// streams sizeX*sizeY cells (6 bytes each) into self->cells buffer.
-// Returns 1 always (errors silently leave default cell values).
-```
+- **Reader** (`t3HeightMap`): Reads 32-byte header, validates magic/version/dimensions, streams sizeX*sizeY cells (6 bytes each) into self->cells buffer. Returns 1 always (errors silently leave default cell values).
 
-```c
-char __fastcall CTerrain3HeightMap__InitVertexGrid(
-    __int64      terrain_heightmap,  // CTerrain3HeightMap object
-    unsigned int sizeX,
-    unsigned int sizeY,
-    float        quantizeScale,
-    float        quantizeBias,
-    __int64      cell_buffer,        // 0 = allocate fresh; else reuse
-    float       *avg_height_out      // receives average terrain height
-);
-// Dequantizes each cell: base_z = heightBase * scale - bias,
-// adj = heightAdjustments * scale - bias. Builds world-space vertex grid.
-```
+The vertex-grid initializer takes `sizeX`, `sizeY`, `quantizeScale`, `quantizeBias` and an optional reusable cell buffer, applies the dequantization formula above to every cell, builds the world-space vertex grid and reports the average terrain height. The welding pass iterates the terrain geometry patches and stitches adjacent patches horizontally and vertically to eliminate seams.
 
-```c
-// CTerrain3HeightMap__Read
-// Top-level heightmap processor. Calls InitVertexGrid, WeldGeoms,
-// then navigation mesh and collision sub-passes.
-```
-
-```c
-// CTerrain3HeightMap__WeldGeoms
-// Iterates terrain geometry patches (sizeX * sizeY), stitches
-// adjacent patches horizontally and vertically to eliminate seams.
-```

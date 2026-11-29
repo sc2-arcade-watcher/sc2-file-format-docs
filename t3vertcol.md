@@ -1,13 +1,13 @@
 # t3VertCol File Format
 
-Binary terrain vertex color file stored inside SC2Map/SC2Mod archives. Contains per-entry vertex color data with variable-length sub-data buffers, loaded as step 2 of the terrain pipeline by `t3VertCol__Read`.
+Binary terrain vertex color file stored inside SC2Map/SC2Mod archives. Contains per-entry vertex color data with variable-length sub-data buffers, loaded as step 2 of the terrain pipeline by the `t3VertCol` reader.
 
 ## On-Disk Format
 
 ### Header (32 bytes)
 
 ```c
-struct t3VertCol__Header {              // 32 bytes
+struct t3VertColHeader {              // 32 bytes
     /* +0x00 */ uint32  magic;          // 'VTCL' (0x4C435456 LE)
     /* +0x04 */ uint32  version;        // 103 or 104
     /* +0x08 */ uint32  entry_count;    // number of vertex color entries
@@ -52,7 +52,7 @@ After the fixed fields, each entry reads:
 1. `uint32 sub_data_size` — byte count for the variable sub-data buffer
 2. If `sub_data_size > 0`: bulk read of `sub_data_size` bytes into a heap buffer
 
-The sub-data buffer is resized dynamically — if the new size differs from the existing capacity, the buffer is reallocated via `DynBuffer__InsertBytes`.
+The sub-data buffer is resized dynamically — if the new size differs from the existing capacity, the buffer is reallocated (bytes are inserted to grow it).
 
 ### On-Disk Entry Size
 
@@ -63,10 +63,10 @@ Total file size is not fixed due to variable sub-data per entry.
 
 ## In-Memory Structs
 
-### t3VertCol__Entry (56 bytes)
+### t3VertColEntry (56 bytes)
 
 ```c
-struct t3VertCol__Entry {               // 56 bytes
+struct t3VertColEntry {               // 56 bytes
     /* +0x00 */ uint8   enabled;        // v104: (file_field_7 != 0); v103: 0
     /* +0x01 */ uint8   _pad_01[3];
     /* +0x04 */ int32   texture_index;  // first int32 from file
@@ -94,17 +94,17 @@ struct DynBuffer {                      // 24 bytes
 // Default init: count=0, capacity=0, flags=256 (grow hint), data=NULL
 ```
 
-### t3VertCol__Array (24 bytes)
+### t3VertColArray (24 bytes)
 
-Array descriptor embedded in the `CTerrain3` struct.
+Array descriptor embedded in the terrain container.
 
 ```c
-struct t3VertCol__Array {               // 24 bytes
+struct t3VertColArray {               // 24 bytes
     /* +0x00 */ uint32             count;
     /* +0x04 */ uint8              _pad_04[4];
     /* +0x08 */ uint32             capacity;
     /* +0x0C */ uint32             grow_factor;
-    /* +0x10 */ t3VertCol__Entry  *entries;     // heap array, 56 bytes per entry
+    /* +0x10 */ t3VertColEntry  *entries;     // heap array, 56 bytes per entry
 };
 ```
 
@@ -121,6 +121,6 @@ The version gate is `version >= 0x68` (104 decimal), enabling the two extra fiel
 
 ## Terrain Loading Context
 
-Loaded as **step 2** of the terrain pipeline by `CTerrain3__LoadTerrainData`. The `t3VertCol__Array` is embedded within the `CTerrain3` struct.
+Loaded as **step 2** of the terrain pipeline by the terrain data loader.
 
 See [terrain-loading-pipeline.md](terrain-loading-pipeline.md) for the full 7-file loading sequence.

@@ -1,13 +1,13 @@
 # t3CellFlags File Format
 
-Binary terrain cell flags file stored inside SC2Map/SC2Mod archives. Contains a per-cell byte grid of terrain flags (passability, creep, etc.), loaded as step 3 of the terrain pipeline by `t3CellFlags__Read`.
+Binary terrain cell flags file stored inside SC2Map/SC2Mod archives. Contains a per-cell byte grid of terrain flags (passability, creep, etc.), loaded as step 3 of the terrain pipeline by the `t3CellFlags` reader.
 
 ## On-Disk Format
 
 ### Header (24 bytes)
 
 ```c
-struct t3CellFlags__Header {            // 24 bytes
+struct t3CellFlagsHeader {            // 24 bytes
     /* +0x00 */ uint32  magic;          // 'LFCT' (0x5443464C LE)
     /* +0x04 */ uint32  version;        // max 102 (0x66)
     /* +0x08 */ uint8   padding[16];    // zeros
@@ -56,14 +56,14 @@ The modern format stores grid dimensions and a flat byte array:
 | 32 | uint8[width × height] | flags | 1 byte per cell, row-major |
 
 Processing:
-1. Call `Grid2D__Resize(grid, width, height)` to allocate the byte grid
-2. Bulk-read `width × height` bytes via `StreamReader__Read`
+1. Call the 2D grid resize routine (`grid, width, height`) to allocate the byte grid
+2. Bulk-read `width × height` bytes via the stream reader's field read routine
 
 Total file size: `24 + 8 + width × height` bytes.
 
 ## In-Memory Layout
 
-The cell flag grid is a flat byte array at `CTerrain3 + 4336` (`0x10F0`), managed by a `Grid2D` struct:
+The cell flag grid is a flat byte array managed by a `Grid2D` struct:
 
 ```c
 struct Grid2D {                         // 40 bytes
@@ -81,7 +81,7 @@ Each cell is a single byte. Flag bits are combined with `|=` during loading and 
 The orchestrator passes `(gridWidth - 1, gridHeight - 1)` as the grid dimensions:
 
 ```c
-t3CellFlags__Read(
+the `t3CellFlags` reader(
     terrain_data + 4336,              // Grid2D struct
     archive_reader,
     *(_DWORD *)(terrain_data + 296) - 1,  // heightmap.sizeX - 1
@@ -93,6 +93,6 @@ The cell flag grid is one cell smaller than the heightmap in each dimension — 
 
 ## Terrain Loading Context
 
-Loaded as **step 3** of the terrain pipeline by `CTerrain3__LoadTerrainData`. The `Grid2D` struct lives at offset +4336 (`0x10F0`) within `CTerrain3`.
+Loaded as **step 3** of the terrain pipeline by the terrain data loader.
 
 See [terrain-loading-pipeline.md](terrain-loading-pipeline.md) for the full 7-file loading sequence.

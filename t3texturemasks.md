@@ -7,7 +7,7 @@ Binary terrain texture blend mask file stored inside SC2Map/SC2Mod archives. Con
 ### Header (64 bytes)
 
 ```c
-struct t3TextureMasks__Header {           // 64 bytes
+struct t3TextureMasksHeader {           // 64 bytes
     /* +0x00 */ uint32  magic;            // 'MASK' (0x4B53414D LE)
     /* +0x04 */ uint32  version;          // max 102 (0x66)
     /* +0x08 */ uint32  reserved;         // must be 0
@@ -19,7 +19,7 @@ struct t3TextureMasks__Header {           // 64 bytes
 
 ### Validation Rules
 
-The reader `t3TextureMasks__ReadGPU` enforces:
+The reader the `t3TextureMasks` GPU-path reader enforces:
 
 1. `magic == 0x4B53414D` ("MASK" in ASCII, little-endian)
 2. `reserved == 0`
@@ -87,7 +87,7 @@ Each pixel is 2 bytes (16-bit), containing 4 channels of 4 bits each — the sam
 2 textures × height × 2 × width bytes = 4 × width × height bytes
 ```
 
-An alternate reader (`t3TextureMasks__ReadCPU`) reads the old format as a flat `4 × width × height` byte block (both textures combined).
+An alternate reader (the `t3TextureMasks` CPU-path reader) reads the old format as a flat `4 × width × height` byte block (both textures combined).
 
 ## In-Memory Pixel Layout
 
@@ -131,7 +131,7 @@ Each texture holds 4 blend channels. With 2 textures, the system supports **8 te
 | 1 | 2 | bits 4–7 | Texture slot 6 |
 | 1 | 3 | bits 0–3 | Texture slot 7 |
 
-The terrain texture paths are stored in 8 SSOString slots at offset +176 (stride 88) in the `t3Terrain` container struct.
+The terrain texture paths are the 8 `<textureSet>` names of the terrain XML (see [t3terrain-xml.md](t3terrain-xml.md)).
 
 ## Half-Resolution Loading
 
@@ -145,7 +145,7 @@ The GPU reader accepts a `half_res` flag (third parameter). When set:
 The t3TextureMasks descriptor is a 56-byte sub-struct within the terrain container:
 
 ```c
-struct t3TextureMasks__Descriptor {         // 56 bytes, base = t3Terrain+4112
+struct t3TextureMasksDescriptor {         // 56 bytes, base = t3Terrain+4112
     /* +0x00 */ uint32    active;           // 1 when loaded
     /* +0x04 */ uint32    res_flags;        // resource flags (0x21 default)
     /* +0x08 */ uint32    res_flags2;       // 0
@@ -162,7 +162,7 @@ struct t3TextureMasks__Descriptor {         // 56 bytes, base = t3Terrain+4112
 
 ## Writer
 
-`t3TextureMasks__Write` is present in the Editor binary only. It always writes **version 102** (tiled format). The writer reads from the 16-bit pixel array, extracts each layer's 4-bit channel, and packs pairs of cells into nibble bytes within 64×64 tiles.
+the `t3TextureMasks` writer is present in the Editor binary only. It always writes **version 102** (tiled format). The writer reads from the 16-bit pixel array, extracts each layer's 4-bit channel, and packs pairs of cells into nibble bytes within 64×64 tiles.
 
 The writer header output sequence:
 1. `magic` = 0x4B53414D (4 bytes)
@@ -174,57 +174,13 @@ The writer header output sequence:
 
 Then 2 textures × 4 layers × tiles of 2048 bytes each.
 
-## Function Signatures
+## Reader and Writer Behaviour
 
-```c
-char __fastcall t3TextureMasks__ReadGPU(
-    __int64  descriptor,    // t3TextureMasks__Descriptor *
-    __int64 *file_params,   // archive file location
-    char     half_res       // 1 = load at half resolution
-);
-// Main reader: parses MASK header, decodes nibble data into GPU textures.
-// Version >= 102 uses tiled 64x64 decode; version < 102 reads raw rows.
-```
-
-```c
-__int64 __fastcall t3TextureMasks__ReadCPU(
-    int         *descriptor,   // t3TextureMasks descriptor (int array view)
-    __int64      file_params,  // archive file location
-    unsigned int downsample_w, // target width (0 = no downsample)
-    unsigned int downsample_h  // target height (0 = no downsample)
-);
-// CPU reader: parses MASK header, decodes into CPU memory (uint16 array at descriptor[8]).
-// For v < 102, reads 4*w*h bytes flat. For v >= 102, decodes tiled data to 16-bit pixels.
-```
-
-```c
-__int64 __fastcall t3TextureMasks__Write(
-    _DWORD  *descriptor,    // t3TextureMasks descriptor (int array view)
-    __int64 *file_params    // archive output location
-);
-// Editor-only writer: always writes version 102 tiled format.
-// Reads from 16-bit pixel array at descriptor[8], extracts per-layer nibbles.
-```
-
-```c
-__int64 __fastcall t3TextureMasks__InitDescriptor(
-    __int64 descriptor      // t3TextureMasks__Descriptor *
-);
-// Sets name = "t3TextureMasks", version = 102, clears dimensions and texture pointers.
-```
-
-```c
-char __fastcall t3TextureMasks__CopyFromTerrain(
-    __int64  terrain_struct, // source t3Terrain container
-    _DWORD  *descriptor      // destination t3TextureMasks descriptor
-);
-// Copies width, height, and GPU texture references from terrain container to standalone descriptor.
-```
-
-```c
-__int64 t3TextureMasks__StaticInit();
-// CRT static initializer: registers "t3TextureMasks" in the terrain file type registry.
-```
+- **GPU-path reader** (`t3TextureMasks`): Main reader: parses MASK header, decodes nibble data into GPU textures. Version >= 102 uses tiled 64x64 decode; version < 102 reads raw rows.
+- **CPU-path reader** (`t3TextureMasks`): CPU reader: parses MASK header, decodes into CPU memory (uint16 array at descriptor[8]). For v < 102, reads 4*w*h bytes flat. For v >= 102, decodes tiled data to 16-bit pixels.
+- **Writer** (`t3TextureMasks`): Editor-only writer: always writes version 102 tiled format. Reads from 16-bit pixel array at descriptor[8], extracts per-layer nibbles.
+- **Descriptor initializer** (`t3TextureMasks`): Sets name = "t3TextureMasks", version = 102, clears dimensions and texture pointers.
+- **Terrain copy routine** (`t3TextureMasks`): Copies width, height, and GPU texture references from terrain container to standalone descriptor.
 
 ## Community Implementation Cross-Reference
 

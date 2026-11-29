@@ -6,45 +6,14 @@ The terrain struct lives at offset `+296` (0x128) within the `t3Terrain` pointer
 
 ---
 
-## Function Signature
+## Parsing Notes
 
-```c
-void __fastcall t3Terrain__XmlRead(
-    __int64 terrain_ctx,  // outer terrain context;
-                          //   *(terrain_ctx+8) = t3Terrain*, version @ t3Terrain+288
-    __int64 xml_ctx,      // XML document context (holds attribute table pointer at xml_ctx+8)
-    __int64 attr_table,   // attribute name→value map
-    __int64 xml_stack     // XML element stack, base at xml_stack+0x1D8 (472)
-);
-```
-
-Key derived pointer:
-```c
-t3Terrain   *terrain = *(t3Terrain **)(terrain_ctx + 8);
-t3HeightMapDesc *hmd = (t3HeightMapDesc *)(terrain + 0x128);  // = terrain_ctx+8 deref + 296
-```
-
----
-
-## Helper Functions
-
-| Name | Role |
-|------|------|
-| `XML__TagCompare` | Case-insensitive `strnicmp` on current element name; returns 0 on match |
-| `XML__AttrGet` | Walks attribute list; sets `out_str` to value span, returns 1 if found |
-| `SSOString__Assign` | Copies string range into SSO string field |
-| `XML__StackPush_Name` | Pushes element name onto XML parse stack |
-| `SSOString__Release` | Frees heap allocation if SSO string is heap-allocated |
-| `sscanf_wrapper` | `sscanf` over attribute string value; used for numeric attrs |
-| `XML__ParseFloat` | Parses float from string span, returns success |
-| `XML__ParseUint` | Parses uint32 from string span, returns success |
-| `XML__ParseUintAlt` | Alternate uint32 parser (used for `rot`) |
-| `t3TileSet__ParseFromString` | Parses `u(%e,%e) r(%e,%e) c=(%e,%e) w=%e h=%e` into a tile-set struct (32 B) |
-| `t3HeightMapDesc__AllocCliffCells` | Allocates cliff cell array: `width=(dim_x-1)/2`, `height=(dim_y-1)/2`, 12 B/cell |
-| `t3HeightMapDesc__AllocBlockTextureSets` | Allocates blockTextureSet array: `width=(dim_x-1)/8`, `height=(dim_y-1)/8`, 4 B/entry |
-| `t3Terrain__Reset` | Resets `t3Terrain` to defaults; sets version=115, initializes `t3HeightMapDesc` |
-| `t3HeightMapDesc__Reset` | Resets `t3HeightMapDesc` only (called on `heightMap` element re-entry) |
-| `t3Ramp__IsValid` | Returns true if ramp dir!=0 && hi<8 && lo<16 && lo<16 |
+- Element names are matched case-insensitively. Numeric attributes are parsed with `sscanf`-style float / uint32 conversion; `rot` uses an alternate uint32 parser.
+- Tile sets are serialized as `u(%e,%e) r(%e,%e) c=(%e,%e) w=%e h=%e` (a 32-byte tile-set struct).
+- The cliff cell array is allocated as `width=(dim_x-1)/2`, `height=(dim_y-1)/2`, 12 B/cell.
+- The blockTextureSet array is allocated as `width=(dim_x-1)/8`, `height=(dim_y-1)/8`, 4 B/entry.
+- Resetting a `t3Terrain` restores defaults (version=115) and re-initializes `t3HeightMapDesc`; re-entering the `heightMap` element resets only `t3HeightMapDesc`.
+- A ramp is valid when `dir != 0 && hi < 8 && lo < 16`.
 
 ---
 
@@ -63,9 +32,9 @@ struct SSOString16 {               // 16 bytes — the object itself
 };
 ```
 
-`SSOString__Assign` accesses only these 16 bytes per target. The per-slot stride (48 B for `texture`, 88 B for `textureSet`, 56 B for `cliffSet`) is larger than the 16-byte string descriptor because each slot contains additional fields after the name.
+String assignment touches only these 16 bytes per target. The per-slot stride (48 B for `texture`, 88 B for `textureSet`, 56 B for `cliffSet`) is larger than the 16-byte string descriptor because each slot contains additional fields after the name.
 
-`SSOString__Release`: frees the heap buffer when `(cap_flags & 3) == 3`.
+The heap buffer is freed on release when `(cap_flags & 3) == 3`.
 
 ---
 
@@ -78,20 +47,20 @@ struct SSOString16 {               // 16 bytes — the object itself
 ```c
 // version attribute stored in t3Terrain, not t3HeightMapDesc:
 *(_DWORD *)(*(terrain_ctx+8) + 288) = version_uint;   // uint32
-// called: t3Terrain__Reset(*terrain) then terrain_save copied over
+// called: the `t3Terrain` reset routine(*terrain) then terrain_save copied over
 ```
 
 | XML attribute | Stored at | Type | Notes |
 |---------------|-----------|------|-------|
-| `version` | `terrain+288` | `uint32` | Default 115 (set by `t3Terrain__Reset`) |
+| `version` | `terrain+288` | `uint32` | Default 115 (set by the `t3Terrain` reset routine) |
 
-`t3Terrain__Reset` is called first, initializing version=115 and zeroing `t3HeightMapDesc`.
+the `t3Terrain` reset routine is called first, initializing version=115 and zeroing `t3HeightMapDesc`.
 
 ---
 
 ### `<heightMap>` element
 
-Triggers `t3HeightMapDesc__Reset` on entry. All attributes write into `v14` (== `t3HeightMapDesc *`).
+Triggers the `t3HeightMapDesc` reset routine on entry. All attributes write into `v14` (== `t3HeightMapDesc *`).
 
 ```c
 struct t3HeightMapDesc {    // partial layout from all offsets observed
@@ -225,11 +194,11 @@ struct t3RampArray {              // base: v14 + 3992 (0xF98)
 
 ### `<ramp>` element
 
-Each ramp is 240 bytes (0xF0). Constructed in a local buffer then copied into the array if `t3Ramp__IsValid` returns true.
+Each ramp is 240 bytes (0xF0). Constructed in a local buffer then copied into the array if the ramp is valid.
 
 ```c
 struct t3Ramp {                      // 240 bytes (0xF0)
-    /* +0x00 */ void    *vtable;
+    /* +0x00 */ uint64_t _obj_header;   // runtime object header, not serialized
     /* +0x08 */ uint8_t  dir;        // direction (0=invalid sentinel)
     /* +0x0C */ uint32_t hi;         // high height index (< 8)
     /* +0x10 */ uint32_t lo;         // low height index (< 16)
@@ -249,7 +218,7 @@ struct t3Ramp {                      // 240 bytes (0xF0)
 };
 ```
 
-The TileSet struct (32 B) parsed by `t3TileSet__ParseFromString` uses format:
+The TileSet struct (32 B) parsed by the `t3TileSet` string parser uses format:
 `u(%e, %e) r(%e, %e) c=(%e, %e) w=%e h=%e`
 
 | XML attribute | Stored at in t3Ramp | Type |
@@ -270,7 +239,7 @@ The TileSet struct (32 B) parsed by `t3TileSet__ParseFromString` uses format:
 | `rightHiVar` | `+232` | `uint32_t` |
 | `rampHardTileHandles` | string | parsed by normalizer; normalizes tile UV directions based on dir |
 
-Validity check (`t3Ramp__IsValid`): ramp is only pushed onto the array if `dir != 0 && hi < 8 && lo < 16`.
+Validity check (the `t3Ramp` validity check): ramp is only pushed onto the array if `dir != 0 && hi < 8 && lo < 16`.
 
 ---
 
@@ -298,7 +267,7 @@ Each cliff doodad entry is 416 bytes (0x1A0). Constructed in a local buffer then
 
 ```c
 struct t3CliffDoodad {            // 416 bytes (partial layout from ctor)
-    /* +0x00 */ void    *vtable;
+    /* +0x00 */ uint64_t _obj_header;   // runtime object header, not serialized
     /* +0x08 */ ...
     /* +0x20 */ SSOString name;   // +32 — 40 B
     /* +0x58 */ SSOString ...;    // +88 — 260 B region
@@ -360,7 +329,7 @@ When `version < 114` (legacy path):
 
 ### `<blockTextureSetList>` element
 
-Calls `t3HeightMapDesc__AllocBlockTextureSets`:
+Calls the `t3HeightMapDesc` texture-set allocator:
 
 ```c
 // Computes: w = (dim_x - 1) >> 3, h = (dim_y - 1) >> 3
@@ -388,7 +357,7 @@ struct BlockTextureSetsEntry {   // 4 bytes each
 
 ### `<cliffCellList>` element
 
-Calls `t3HeightMapDesc__AllocCliffCells`:
+Calls the `t3HeightMapDesc` cliff-cell allocator:
 
 ```c
 // Computes: w = (dim_x - 1) >> 1, h = (dim_y - 1) >> 1
@@ -438,7 +407,7 @@ Derived from `*(terrain_ctx+8) + 296` (offset 0x128 into `t3Terrain`). See the `
 | `< 114` (0x72) | `version < 0x72` | `texture` element uses legacy path: copies texture names, writes to `v14+880+48*i` |
 | `>= 114` (0x72) | `version >= 0x72` | `texture` element uses new path: writes directly to `v14+880+48*i` |
 | `<= 112` (0x70) | `version <= 0x70` on `<cc f=...>` | Clears bit2 of `f` field (`&= ~4`) |
-| Default (init) | always | `t3Terrain__Reset` sets version=115 before reading |
+| Default (init) | always | the `t3Terrain` reset routine sets version=115 before reading |
 
 ---
 
@@ -471,46 +440,29 @@ if tag == "cc"              → read i/f/cid/cvar attrs, write cliff cell
 
 ---
 
-## Writer — `t3Terrain__SaveToArchive`
+## Writer
 
-Signature: `(t3Terrain *a1, archive_ctx *a2)`.
+### Writer Notes
 
-Internal register mapping: `r13 = a1` (t3Terrain base), `r14 = a1 + 0x128` (= `a1+296` = `t3HeightMapDesc *`). All field offsets below are relative to either `a1` or `r14` as noted.
-
-### Writer Helper Functions
-
-| Name | Role |
-|------|------|
-| `XML__WriteElementOpen` | Writes opening XML tag |
-| `XML__WriteElementClose` | Writes closing XML tag |
-| `XML__WriteAttr` | Writes `name="value"` into current element |
-| `SSOString__Assign` | Copies string span into SSO string builder |
-| `UInt32ToString` | Converts `uint32` to unsigned decimal string |
-| `Float32ToString_f` | Formats single `float` via `"%f"` |
-| `StringBuilder__Format` | `sprintf`-style variadic format into string builder |
-| `TileSet__Format` | Formats 8-float TileSet: `u(%e, %e) r(%e, %e) c=(%e, %e) w=%e h=%e` |
-| `Int32ToString` | Converts signed `int32` to decimal string |
-| `t3HeightMap__WriteBinary` | Writes `HMAP` binary chunk; magic `0x50414D48` |
-| `t3VertexColor__WriteBinary` | Writes `VTCL` binary chunk; magic `0x4C544356` |
-| `t3LFCT__WriteBinary` | Writes `LFCT` binary chunk; magic `0x4C464354` |
+Floats are written with `"%f"`; tile sets with `u(%e, %e) r(%e, %e) c=(%e, %e) w=%e h=%e`. The binary chunks written alongside the XML carry the magics `HMAP` (`0x50414D48`), `VTCL` (`0x4C544356`) and `LFCT` (`0x4C464354`).
 
 ### XML Write Order and Struct Field Mapping
 
 #### `<terrain version="...">`
 
-| Attribute | Source | Type | Format |
-|-----------|--------|------|--------|
-| `version` | `a1 + 288` | `uint32_t` | unsigned decimal |
+| Attribute | Type | Format |
+|-----------|------|--------|
+| `version` | `uint32_t` | unsigned decimal |
 
 #### `<heightMap tileSet="..." uvtiling="..." dim="..." offset="..." scale="...">`
 
-| Attribute | `r14+offset` | Type | Format |
-|-----------|--------------|------|--------|
-| `tileSet` | SSO @ `+0x58` | SSO string | verbatim |
-| `uvtiling` | floats @ `+0x34..+0x40` | `float[4]` | 4x `"%f"` space-joined |
-| `dim` | uint32 @ `+0x00`, `+0x04` | `uint32_t[2]` | unsigned decimal, space-joined |
-| `offset` | floats @ `+0x1C..+0x24` | `float[3]` | 3x `"%f"` space-joined |
-| `scale` | floats @ `+0x28..+0x30` | `float[3]` | `"%e %e %e "` (single sprintf) |
+| Attribute | Type | Format |
+|-----------|------|--------|
+| `tileSet` | SSO string | verbatim |
+| `uvtiling` | `float[4]` | 4x `"%f"` space-joined |
+| `dim` | `uint32_t[2]` | unsigned decimal, space-joined |
+| `offset` | `float[3]` | 3x `"%f"` space-joined |
+| `scale` | `float[3]` | `"%e %e %e "` (single sprintf) |
 
 #### `<cliffSetList num="...">` / `<cliffSet i="..." name="..."/>`
 
@@ -523,11 +475,11 @@ struct t3CliffSet {          // 56 bytes
 };
 ```
 
-| Attribute | Source | Type |
-|-----------|--------|------|
-| `num` | count field | `uint32_t` unsigned decimal |
-| `i` | `entry + 0x30` | `uint32_t` unsigned decimal |
-| `name` | SSO @ `entry + 0x00` | verbatim |
+| Attribute | Type |
+|-----------|------|
+| `num` | `uint32_t` unsigned decimal |
+| `i` | `uint32_t` unsigned decimal |
+| `name` | verbatim |
 
 #### `<rampList num="...">` / `<ramp ...>`
 
@@ -563,88 +515,76 @@ Written when cliff-doodad count is non-zero. Entry stride: 416 bytes.
 
 #### `<vertData quantizeBias="..." quantizeScale="..." standardHeight="..." name="..."/>`
 
-| Attribute | `r14+offset` | Type | Format |
-|-----------|--------------|------|--------|
-| `quantizeBias` | `+0x10` | `float` | `"%e"` |
-| `quantizeScale` | `+0x14` | `float` | `"%e"` |
-| `standardHeight` | `+0x18` | `float` | `"%e"` |
-| `name` | SSO `+0x48..+0x50` | SSO string | verbatim |
+| Attribute | Type | Format |
+|-----------|------|--------|
+| `quantizeBias` | `float` | `"%e"` |
+| `quantizeScale` | `float` | `"%e"` |
+| `standardHeight` | `float` | `"%e"` |
+| `name` | SSO string | verbatim |
 
 #### `<masks name="..."/>`
 
-| Attribute | `r14+offset` | Type |
-|-----------|--------------|------|
-| `name` | SSO `+0x1010..+0x1018` | SSO string |
+| Attribute | Type |
+|-----------|------|
+| `name` | SSO string |
 
-After closing this element, `t3TextureMasks__Write` is called with the t3TextureMasks object pointer.
+After closing this element, the `t3TextureMasks` writer is called with the t3TextureMasks object pointer.
 
 #### `<textureSetList num="8">` / `<textureSet i="..." name="..."/>`
 
-Hardcoded `num=8`. Base: `v14+176`. Entry stride: 88 bytes. Matches the reader's formula `v14+88*(i+2)` = `v14+176+88*i`.
+`num` is always 8; one `<textureSet>` per slot, `i` = 0–7.
 
-| Attribute | Source | Type |
-|-----------|--------|------|
-| `num` | hardcoded `8` | `uint32_t` unsigned decimal |
-| `i` | loop counter 0–7 | `uint32_t` unsigned decimal |
-| `name` | SSO @ `v14+176 + 88*i` | SSO string verbatim |
+| Attribute | Type |
+|-----------|------|
+| `num` | `uint32_t` unsigned decimal |
+| `i` | `uint32_t` unsigned decimal |
+| `name` | SSO string verbatim |
 
 #### `<textureList num="64">` / `<texture i="..." name="..."/>`
 
-Hardcoded `num=64`. Base: `v14+880`. Entry stride: 48 bytes. Nested 8×8 loop.
+`num` is always 64; written as a nested 8×8 loop, `i = outer*8 + inner`.
 
-| Attribute | Source | Type |
-|-----------|--------|------|
-| `num` | hardcoded `64` | `uint32_t` unsigned decimal |
-| `i` | `outer*8 + inner` (0–63) | `uint32_t` unsigned decimal |
-| `name` | SSO @ `v14+880 + 48*i` | SSO string verbatim |
+| Attribute | Type |
+|-----------|------|
+| `num` | `uint32_t` unsigned decimal |
+| `i` | `uint32_t` unsigned decimal |
+| `name` | SSO string verbatim |
 
 #### `<blockTextureSetList num="...">` / `<blockTextureSet i="..." tileSet="..."/>`
 
-```c
-// width  @ r14+0xF70   (uint32)
-// height @ r14+0xF74   (uint32)
-// count  = width * height
-// array ptr @ r14+0xF78  (uint64_t -> uint32[])
-// entry stride: 4 bytes
-```
+`num` = grid width × height; one `<blockTextureSet>` per cell, `tileSet` = the cell's tile-set index.
 
-| Attribute | Source | Type | Format |
-|-----------|--------|------|--------|
-| `num` | `width * height` | `uint32_t` | unsigned decimal |
-| `i` | loop counter | `uint32_t` | unsigned decimal |
-| `tileSet` | `*(uint32_t *)(array_ptr + 4*i)` | `uint32_t` | unsigned decimal |
+| Attribute | Type | Format |
+|-----------|------|--------|
+| `num` | `uint32_t` | unsigned decimal |
+| `i` | `uint32_t` | unsigned decimal |
+| `tileSet` | `uint32_t` | unsigned decimal |
 
 #### `<cliffCellList num="..." numOccupied="...">` / `<cc i="..." f="..." cid="..." cvar="..."/>`
 
-```c
-// dim_x/2 @ r14+0x1000  (uint32)
-// dim_y/2 @ r14+0x1004  (uint32)
-// total cells = dim_x/2 * dim_y/2
-// array ptr @ r14+0x1008  (uint64_t -> t3CliffCell[12B each])
-// numOccupied: pre-counted — cells where f==0 && cid==0 are skipped
-```
+`num` = (dim_x/2) × (dim_y/2) cliff cells; `numOccupied` counts the cells written (cells with `f == 0 && cid == 0` are skipped).
 
-| Attribute | `t3CliffCell` offset | Type | Format |
-|-----------|----------------------|------|--------|
-| `num` | total cells | `uint32_t` | unsigned decimal |
-| `numOccupied` | counted-loop result | `uint32_t` | unsigned decimal |
-| `i` | `+0x00` | `uint32_t` | unsigned decimal |
-| `f` | `+0x04` | `uint32_t` | unsigned decimal |
-| `cid` | `+0x08` (uint16) | `uint16_t` | unsigned decimal |
-| `cvar` | `+0x0A` (uint16) | `uint16_t` | unsigned decimal |
+| Attribute | Type | Format |
+|-----------|------|--------|
+| `num` | `uint32_t` | unsigned decimal |
+| `numOccupied` | `uint32_t` | unsigned decimal |
+| `i` | `uint32_t` | unsigned decimal |
+| `f` | `uint32_t` | unsigned decimal |
+| `cid` | `uint16_t` | unsigned decimal |
+| `cvar` | `uint16_t` | unsigned decimal |
 
 Cells where `f == 0 && cid == 0` are skipped (no `<cc>` element written).
 
 ### Binary Chunks Written Alongside XML
 
-| Chunk magic | Function | Struct pointer |
-|-------------|----------|----------------|
-| `HMAP` | `t3HeightMap__WriteBinary` | `r14` = `a1+296` |
-| `VTCL` | `t3VertexColor__WriteBinary` | `r14` = `a1+296` |
-| `LFCT` | `t3LFCT__WriteBinary` | `r14+0xFC8` |
-| (varies) | `t3HardTile__Write` | `a1+4504` |
-| (varies) | `t3FluffDoodad__Write` | `a1+4544` |
-| (varies) | `t3TextureMasks__Write` | `r14+0x1010` |
+| Chunk magic | Written by |
+|-------------|----------|
+| `HMAP` | the `t3HeightMap` writer |
+| `VTCL` | the `t3VertexColor` writer |
+| `LFCT` | the `t3LFCT` writer |
+| (varies) | the `t3HardTile` writer |
+| (varies) | the `t3FluffDoodad` writer |
+| (varies) | the `t3TextureMasks` writer |
 
 ---
 
