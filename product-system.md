@@ -56,7 +56,7 @@ Three expansion eras are defined, each with a name string and an integer ID:
 | Heart of the Swarm | `Swarm` | 259 (0x103) |
 | Legacy of the Void | `Void` | 261 (0x105) |
 
-The era ID is used in campaign map entries and as a version discriminator in various subsystems.
+Each era is stored as a 16-byte record: a name string pointer followed by a 64-bit integer ID. The era ID is used in campaign map entries and as a version discriminator in various subsystems.
 
 ---
 
@@ -64,7 +64,18 @@ The era ID is used in campaign map entries and as a version discriminator in var
 
 ### Mod Descriptor Table (22 entries)
 
-Each mod descriptor records a short name, archive path, type flags, era index, and an optional FourCC brand tag.
+Each mod descriptor records a short name, archive path, type flags, era index, and an optional FourCC brand tag. The table is static configuration data: it is the authoritative list of recognised expansion/campaign/mod identities, but it is not iterated at runtime by the dependency manager.
+
+```c
+struct ModDescriptor {                // 32 bytes (0x20)
+    /* +0x00 */ const char *name;     // short key: "Core", "LibertyMod", ...
+    /* +0x08 */ const char *path;     // archive path: "Mods/Core.SC2Mod", ...
+    /* +0x10 */ uint32_t    type_flags; // bits below
+    /* +0x14 */ uint32_t    era_idx;  // 0 = WoL/none, 1 = HotS, 2 = LotV
+    /* +0x18 */ uint32_t    fourcc;   // little-endian FourCC brand tag; 0 = none
+    /* +0x1C */ uint32_t    _pad;
+};
+```
 
 `type_flags` bit meanings:
 - `0x01` — single-player mod
@@ -74,7 +85,7 @@ Each mod descriptor records a short name, archive path, type flags, era index, a
 - `0x10` — misc/optional
 - `0x20` — glue/UI
 - `0x40` — co-op component
-- `0x61` — co-op combined
+- `0x61` — co-op combined (`0x40 | 0x20 | 0x01`)
 
 | # | Name | Path | type_flags | era_idx | FourCC |
 |---|------|------|-----------|---------|--------|
@@ -121,7 +132,7 @@ Additional mods loaded outside the main descriptor table:
 
 ### Locale Mod Dependency Table (21 entries)
 
-Each entry is a mod path paired with an ordered dependency chain (up to 4 parents) that defines the load order for locale data. For archive loading and resolution, see [archive-system.md](archive-system.md).
+Each entry is a mod path paired with an ordered dependency chain (up to 4 parents) that defines the load order for locale data. For archive loading and resolution, see [archive-system.md](archive-system.md). Each record is 40 bytes: the mod's own path followed by an array of up to 4 parent paths (NULL-terminated). The parents are resolved parent-first, so a mod's locale data loads after that of every mod it depends on. A mod that has no entry in this table has its locale sub-archives skipped.
 
 | # | Primary Mod | Dependencies |
 |---|-------------|-------------|
@@ -149,7 +160,7 @@ Each entry is a mod path paired with an ordered dependency chain (up to 4 parent
 
 ### Campaign Base Maps (6 entries)
 
-Campaign base map archives and their associated expansion eras:
+Campaign base map archives and their associated expansion eras: Each record is 24 bytes: maps path pointer, era name pointer, 64-bit era ID.
 
 | # | Base Maps Path | Era | Era ID |
 |---|---------------|-----|--------|
@@ -172,6 +183,19 @@ Multiplayer mods stack cumulatively across expansions:
 | 3 | Mods/BalanceMulti.SC2Mod | Stacks on previous |
 
 Multiplayer expansion names: `Liberty`, `Swarm`, `Void`, `Balance`.
+
+Each record is 16 bytes: a path pointer and a 64-bit `requires_prev` flag (0 = standalone, 1 = stacks on the previous entry). The `meleeMod` CVar selects how far up the chain is loaded (see [archive-system.md](archive-system.md)).
+
+### Expansion Base Mods (4 entries)
+
+Probed in order at startup to decide which expansions are installed. Each record is 16 bytes: a path pointer and a 64-bit `skip_check` flag (0 = verify the mod on disk, non-zero = skip the check). All four entries have `skip_check = 0`.
+
+| # | Path |
+|---|------|
+| 0 | `Mods/Liberty.SC2Mod` |
+| 1 | `Mods/Swarm.SC2Mod` |
+| 2 | `Mods/Void.SC2Mod` |
+| 3 | `Mods/VoidMulti.SC2Mod` |
 
 ### Base Mod Paths
 
@@ -223,7 +247,7 @@ PathRoot seeds initial default values for 13 CVars at engine startup, before use
 | `meleeMod` | string | `Void` | (from init) |
 | `CachePath` | string | `Mods/Liberty.SC2Mod` path | (from init) |
 
-See [cvariable-system.md](cvariable-system.md) for the CVar registration and override mechanism.
+See [cvariable-list.md](cvariable-list.md) for the full CVar list.
 
 ---
 
@@ -250,7 +274,7 @@ The full version string format is `<major>.<minor>.<patch>.<build_number>`.
 
 ## Cheat Codes
 
-All 24 cheat code strings are stored in PathRoot. Heroes of the Storm initialization zeroes all cheat slots — cheats are SC2-only.
+All 24 cheat code strings are stored in PathRoot, in a 25-slot table whose second slot is empty. They are registered as debug command names, so typing one dispatches the matching debug command. Heroes of the Storm initialization zeroes all cheat slots — cheats are SC2-only.
 
 | Cheat Code | Pop Culture Reference |
 |-----------|----------------------|
