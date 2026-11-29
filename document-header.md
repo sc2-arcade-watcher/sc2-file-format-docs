@@ -11,7 +11,7 @@ The file uses a versioned sequential binary layout. All multi-byte integers are 
 ```
 Offset  Size  Field               Version  Notes
 ─────────────────────────────────────────────────────────────────
-0x00    4     fourcc               all      Product FourCC (PathRoot+0x390)
+0x00    4     fourcc               all      Product FourCC
 0x04    4     version              all      Format version (0–8)
 0x08    4     flags                >= 1     (v0: skip 8 bytes instead)
 0x0C    12    build_id             >= 1     See §Build ID
@@ -50,7 +50,7 @@ Three encoding variants depending on version:
 | Version | Bytes Read | Layout |
 |---------|-----------|--------|
 | 0 | 8 (discarded) | Two DWORDs skipped, no build_id stored |
-| 1–4 | 8 | 4 individual bytes + 1 DWORD → `BuildId__Convert_v1_to_v5` duplicates the DWORD into both `build_lo` and `build_hi` |
+| 1–4 | 8 | 4 individual bytes + 1 DWORD → the reader duplicates the DWORD into both `build_lo` and `build_hi` |
 | 5–8 | 12 | 4 individual bytes + 2 DWORDs (native 12-byte format) |
 
 ### Error Codes
@@ -116,7 +116,7 @@ Each dependency entry in the DocumentHeader. Contains the dependency archive nam
 ```c
 struct DocHeaderDep {                       // 560 bytes (0x230)
     /* +0x000 */ SSOString256   name;        // dependency name (capacity 256, 264 bytes)
-    /* +0x108 */ __int64        id;          // dependency identifier
+    /* +0x108 */ int64_t        id;          // dependency identifier
     /* +0x110 */ SSOString260   path;        // dependency archive path (capacity 260, 272 bytes)
     /* +0x220 */ unsigned int   path_byte_len; // plain char count (not size_x4 encoded)
     /* +0x224 */ int            dir_sep_off;  // cached FindDirSeparator result; -1 = not computed
@@ -125,11 +125,11 @@ struct DocHeaderDep {                       // 560 bytes (0x230)
 };
 ```
 
-The `path_byte_len` / `dir_sep_off` / `ext_sep_off` fields follow a lazy-cache pattern. Values of `-1` (0xFFFFFFFF) indicate uncomputed cache entries; they are lazily filled by `SSOString__FindDirSeparator` and `SSOString__FindExtSeparator` on first access in `ModPath__MatchAndValidate`.
+The `path_byte_len` / `dir_sep_off` / `ext_sep_off` fields follow a lazy-cache pattern. Values of `-1` (0xFFFFFFFF) indicate uncomputed cache entries; they are lazily filled by the separator searches on first access during dependency validation.
 
 ### DocHeaderLocale
 
-Locale-specific path mapping entries. Used by `DocumentHeader__ResolveLocalePath` to find the best locale-matched path for a given mod.
+Locale-specific path mapping entries. Used to find the best locale-matched path for a given mod.
 
 ```c
 struct DocHeaderLocale {                    // 48 bytes (0x30)
@@ -154,59 +154,35 @@ struct SSOString256 {                       // 264 bytes (0x108)
 
 ## Read Pipeline
 
-```
-ModPath__MatchAndValidate
-  ├─ LocaleMod__BuildDependencyList — primary path
-  └─ ModPath__ResolveFallback — fallback path
-       ├─ ModPath__OpenArchive
-       │    ├─ NGDP__KeyToLocalCachePath — resolve CDN cache
-       │    └─ VFS__ArchiveManager__OpenReader — open archive
-       ├─ VFS__CFileHandle__NGDP__Read — read DocumentHeader file bytes
-       └─ DocumentHeader__Read — deserialize into struct
-            ├─ StreamReader__ReadBytes — read N bytes
-            ├─ StreamReader__ReadString — read null-terminated string
-            ├─ StreamReader__ReadDwords — read N DWORDs
-            ├─ BuildId__Read_v5 — 12-byte build ID
-            ├─ BuildId__Read_v1 — 8-byte build ID (legacy)
-            └─ BuildId__Convert_v1_to_v5 — upgrade 8→12 bytes
-```
+The file is read from the archive (via the archive reader, resolving the CDN cache path for NGDP-backed archives) and deserialized sequentially with the primitive reads of the layout above: raw bytes, null-terminated strings, DWORD runs and the build ID (12-byte native form for v5+, 8-byte legacy form for v1-4 upgraded to 12 bytes by duplicating the DWORD). A primary path builds the dependency list for locale mods; a fallback path opens the DocumentHeader directly, and has an alternative variant that tries the NGDP read first and falls back to a raw stream read.
 
 After reading, the caller validates:
-1. `hdr->fourcc == g_DocumentHeader_Fourcc` — product type match
-2. `hdr->version <= 8` — format version supported
+1. `fourcc` equals the expected product FourCC (the product FourCC is cached once from the path root).
+2. `version <= 8` - format version supported.
 
-Then `ModPath__MatchAndValidate` recursively processes `dep_entries` (stride 560 bytes) to validate the full dependency chain, and uses `locale_entries` via `DocumentHeader__ResolveLocalePath` for locale-specific path resolution.
+The validator then recursively processes `dep_entries` (stride 560 bytes) to validate the full dependency chain, and uses `locale_entries` for locale-specific path resolution.
 
-**No write function exists** in this binary. The DocumentHeader file format is read-only from the game client's perspective. Writing is handled by the Galaxy Editor toolchain (not present in this build).
+No writer exists in the game client; the format is read-only from its perspective. Writing is handled by the Galaxy Editor toolchain.
 
 ## Locale Resolution
 
-`DocumentHeader__ResolveLocalePath` searches the locale entries array with a 4-level priority system:
+The locale resolver searches the locale entries array with a 4-level priority system:
 
 | Priority | Condition | Meaning |
 |----------|-----------|---------|
 | 0 | First match found | Any locale entry matches the path |
-| 1 | `locale_id == g_CachedLocaleRegion` | Region-specific match |
+| 1 | `locale_id` equals the cached locale region | Region-specific match |
 | 2 | `locale_id` matches locale archive set | Locale data archive present |
-| 3 | `locale_id == g_CachedLocaleDataArchiveCount` | Exact locale match |
-| 4 | `locale_id == *locale_hint` | Caller-specified preferred locale |
+| 3 | `locale_id` equals the cached locale data archive count | Exact locale match |
+| 4 | `locale_id` equals the caller-specified locale hint | Caller-specified preferred locale |
 
-Higher priority wins. If no match is found, the original path is returned unchanged.
+Higher priority wins. If no match is found, the original path is returned unchanged. The resolver reports whether a locale-specific path was found.
 
-## Key Functions
-
-- **`DocumentHeader__StaticInit`**: Registers `"DocumentHeader"` type name in serialization catalog. Initializes the global type name string. Registers atexit destructor.
-- **`DocumentHeader__Read`**: Core parser. Deserializes binary DocumentHeader file into struct. Versioned format (v0–v8). Validates fourcc against expected product FourCC.
-- **`ModPath__ResolveFallback`**: Opens DocumentHeader from archive via VFS, calls `DocumentHeader__Read`, validates fourcc+version. Returns 0 on success, error code on failure.
-- **`ModPath__ResolveFallback__Alt`**: Alternative read path. Tries NGDP read first; on failure, falls back to raw stream read. Same validation as `ModPath__ResolveFallback`.
-- **`DocumentHeader__ResolveLocalePath`**: Searches locale_entries for best match using 4-level priority. Returns 1 if a locale-specific path was found, 0 if using original.
-- **`DocumentHeader__CopyLocaleEntries`** / **`DocumentHeader__MoveLocaleEntries`**: Copy or move locale entries (deep copy of strings / ownership transfer).
-- **`ModPath__OpenArchive`**: Opens an archive for DocumentHeader reading. Resolves NGDP cache path, initializes reader slots, calls `VFS__ArchiveManager__OpenReader`.
-- **`PathRoot__CacheProductFourcc`**: Reads `PathRoot+0x390` into the global `g_DocumentHeader_Fourcc` cache used during fourcc validation.
+Locale entries are deep-copied (strings duplicated) or moved (ownership transferred) when a header is copied.
 
 ## Relationship to Other Systems
 
-- **CDependencyManager**: The DocumentHeader's `dep_entries` drive recursive mod validation in `ModPath__MatchAndValidate`. The CDependencyManager's own `DependencyEntry` (352 bytes) is a different struct that represents runtime-loaded mods, not serialized archive dependencies.
-- **VFS Reader Framework**: DocumentHeader files are read via `VFS__CFileHandle__NGDP__Read` through the standard VFS layer.
-- **PathRoot**: The product FourCC at `PathRoot+0x390` identifies the document type and is cached by `PathRoot__CacheProductFourcc`.
+- **Dependency manager**: The DocumentHeader's `dep_entries` drive recursive mod validation. The dependency manager's own runtime `DependencyEntry` (352 bytes) is a different struct that represents loaded mods, not serialized archive dependencies.
+- **VFS Reader Framework**: DocumentHeader files are read through the standard virtual file system layer.
+- **Path root**: The product FourCC identifies the document type and is cached from the path root for FourCC validation.
 - **SSOString**: The structs use `SSOString256` (264B), `SSOString260` (272B), `SSOString16` (24B), and `SSOString8` (16B) containers.

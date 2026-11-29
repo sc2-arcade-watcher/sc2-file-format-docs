@@ -13,7 +13,7 @@ Offset  Size  Field            Notes
 ──────────────────────────────────────────────────
 0x00    4     magic            0x4D617049 ("MapI")
 0x04    4     version          Format version (0–39)
----     var   core_fields      MapInfo__ReadCoreFields (version-gated, see below)
+---     var   core_fields      version-gated, see below
 ---     4     player_count     Max 16
 ---     var   players[]        player_count × PlayerEntry (432 B each)
 ---     var   variant_block    Version >= 7: teams, slot arrays, bitsets
@@ -27,9 +27,9 @@ Offset  Size  Field            Notes
 | `536936462` | `0x2001000E` | Magic mismatch (not `0x4D617049`) or parse failure |
 | `536936463` | `0x2001000F` | Version > 39 — unsupported format version |
 
-## Core Fields (MapInfo__ReadCoreFields)
+## Core Fields
 
-Read by `MapInfo__ReadCoreFields` into the struct starting at MapInfo+0x08. Fields are version-gated — each field is only present in the stream when the version is at or above the listed threshold.
+Read into the struct starting at MapInfo+0x08. Fields are version-gated — each field is only present in the stream when the version is at or above the listed threshold.
 
 ### Field Map
 
@@ -44,7 +44,7 @@ Offset  Size  Field                Ver    Notes
                                           1=Specific (selected locale active), 2=Inline
                                           (locale text stored inline in locale_text field);
                                           default=1; Editor: MapPropsPaneInfo locale dropdown;
-                                          CheckNonMeleeConditions tests != 1 →
+                                          the Editor's melee check tests != 1 →
                                           EDSTR_MAPTYPE_REASON_MAPPROPS_PREVIEW;
                                           melee maps use LOCALE_SPECIFIC (1)
 +0x010  288   locale_text          all    StringWithMeta; only when locale_mode == 2
@@ -65,7 +65,7 @@ Offset  Size  Field                Ver    Notes
                                           Editor: MapPropsPaneInfo "MinimapResMenu" dropdown
 +0x49C  4     difficulty_level     ≥0x0B  Bounded 0..2; serialized by EDSTR_GAMEATT_DIFFICULTY;
                                           0=None/Easy (melee default), 1=Normal, 2=Hard;
-                                          CheckNonMeleeConditions tests != 0 →
+                                          the Editor's melee check tests != 0 →
                                           EDSTR_MAPTYPE_REASON_MAPPROPS_USERDIFF;
                                           0 = melee-qualified (no difficulty restriction)
 +0x4A0  88    map_description      all    SSOString80 (cap=80); default "Aiur";
@@ -113,7 +113,7 @@ Offset  Size  Field                Ver    Notes
                                           Editor: MapPropsPaneLoading "LoadingMusicPath" control
 +0x7F8  16    str_27               ≥0x27  SSOString (cap=8, 16B inline; max version); serialized but has
                                           NO Editor UI binding — likely reserved
-+0x808  4     game_options_flags   ≥0x12  uint32; bitmask (see MapInfo__GameOptionsFlags enum below);
++0x808  4     game_options_flags   ≥0x12  uint32; bitmask (see MapInfoGameOptionsFlags enum below);
                                           popcount subtracted in integrity hash;
                                           set by Options tab (12 checkboxes) and Loading tab (WaitForKey checkbox)
 +0x80C  4     speed_mode           ≥0x15  int32; bounded -1..1; default 1; "speed mode selector":
@@ -157,9 +157,9 @@ Offset  Size  Field                Ver    Notes
 //   +0x08 QWORD edstr_key_ptr  — EDSTR_MAPPROPS_* checkbox label string
 //   +0x10 QWORD label_ptr      — secondary label (unused, all empty)
 //   +0x18 QWORD invert         — 1=checkbox polarity inverted (only entry [6] bit 12)
-// Set by Options tab (MapPropsPaneOptions__DialogToCore)
-// and Loading tab (MapPropsPaneLoading__DialogToCore)
-enum __bitmask MapInfo__GameOptionsFlags : unsigned __int32 {
+// Set by Options tab (the Options tab's dialog-to-core routine)
+// and the Loading tab
+enum __bitmask MapInfoGameOptionsFlags : uint32_t {
     GAMEOPTS_DISABLE_REPLAY            = 0x00001,  // bit  0 — Disable Replay Recording
     GAMEOPTS_WAIT_FOR_KEY              = 0x00002,  // bit  1 — Wait For Key (Loading tab)
     GAMEOPTS_DISABLE_TRIGGER_PRELOAD   = 0x00004,  // bit  2 — Disable Trigger Preloading
@@ -179,11 +179,11 @@ enum __bitmask MapInfo__GameOptionsFlags : unsigned __int32 {
 //   — No descriptor table entry (exactly 12 entries for the Options tab checkboxes;
 //     bit 1 is set separately by Loading tab)
 //   — No EDSTR_MAPPROPS_* label string for any missing bit (69 strings checked)
-//   — Only bits 0 and 4 tested by MapInfo__CheckNonMeleeConditions:
+//   — Only bits 0 and 4 tested by the Editor's melee check:
 //       bit 0 (DISABLE_REPLAY) → EDSTR_MAPTYPE_REASON_MAPPROPS_REPLAYDISABLED
 //       bit 4 (CAMERA_HORIZ_FOV) → EDSTR_MAPTYPE_REASON_MAPPROPS_HORIZFOV
-//   — MapPropsPaneOptions__DialogToCore loops exactly 12 entries
-//   — MapPropsPaneLoading__DialogToCore only toggles bit 1 (0x02)
+//   — The Options tab's dialog-to-core routine loops exactly 12 entries
+//   — The Loading tab's dialog-to-core routine only toggles bit 1 (0x02)
 //   — The raw DWORD is preserved verbatim through serialization (no masking),
 //     so any externally-set bits survive round-trip
 //   Possible explanations: reserved for future use, set only by the game client
@@ -198,7 +198,7 @@ enum __bitmask MapInfo__GameOptionsFlags : unsigned __int32 {
 
 ```cpp
 // preview_image_type @ MapInfo core +0x130
-enum MapInfo__PreviewImageType : unsigned __int32 {
+enum MapInfoPreviewImageType : uint32_t {
     PREVIEW_HIDDEN          = 0,  // no preview image
     PREVIEW_USE_MAP_IMAGE   = 1,  // use generated map preview
     PREVIEW_CUSTOM          = 2,  // use custom image from preview_image_path
@@ -207,7 +207,7 @@ enum MapInfo__PreviewImageType : unsigned __int32 {
 
 ```cpp
 // loading_screen_type @ MapInfo core +0x568
-enum MapInfo__LoadingScreenType : unsigned __int32 {
+enum MapInfoLoadingScreenType : uint32_t {
     LOADING_MELEE   = 0,  // standard melee loading screen (players + minimap)
     LOADING_CUSTOM  = 1,  // custom loading screen with text overlays
 };
@@ -215,7 +215,7 @@ enum MapInfo__LoadingScreenType : unsigned __int32 {
 
 ```cpp
 // loading_image_scale @ MapInfo core +0x690
-enum MapInfo__LoadingImageScale : unsigned __int32 {
+enum MapInfoLoadingImageScale : uint32_t {
     IMGSCALE_NORMAL   = 0,  // native resolution
     IMGSCALE_ASPECT   = 1,  // aspect-ratio-preserving scale
     IMGSCALE_STRETCH  = 2,  // stretch to fill screen
@@ -224,7 +224,7 @@ enum MapInfo__LoadingImageScale : unsigned __int32 {
 
 ```cpp
 // loading_text_anchor @ MapInfo core +0x694
-enum MapInfo__LoadingTextAnchor : unsigned __int32 {
+enum MapInfoLoadingTextAnchor : uint32_t {
     ANCHOR_TOP_LEFT      = 0,
     ANCHOR_TOP           = 1,
     ANCHOR_TOP_RIGHT     = 2,
@@ -248,7 +248,7 @@ enum MapInfo__LoadingTextAnchor : unsigned __int32 {
 // "Black" → Hidden            (EDSTR_MAPPROPS_MASKSTYLEBLACK; CFoW id="Black")
 // Note: CFoW catalog also has "BlackNoUnhide" but it is NOT in the Editor binary
 // (0 string matches) — unreachable from Map Options; game-data-only extension.
-// CheckNonMeleeConditions compares via memcmp against default "Dark".
+// the Editor's melee check compares via memcmp against default "Dark".
 // "Grey Mask" in the melee checker reason text = "Partially Visible" = "Dark".
 ```
 
@@ -256,7 +256,7 @@ enum MapInfo__LoadingTextAnchor : unsigned __int32 {
 // sim_frame_mode / publish_mode @ MapInfo core +0x810 (DUAL-USE)
 // Game client: simulation speed band (frame-rate threshold = 8 × val Hz)
 // Editor: publishing category
-enum MapInfo__PublishMode : unsigned __int32 {
+enum MapInfoPublishMode : uint32_t {
     PUBLISH_MELEE_EXPANSION = 0,  // Melee/Custom + Allow Expansion  | sim: 0 Hz threshold
     PUBLISH_MELEE_STRICT    = 1,  // Melee/Custom strict             | sim: 8 Hz threshold
     PUBLISH_ARCADE          = 2,  // Arcade Map (default)            | sim: 16 Hz threshold
@@ -266,35 +266,35 @@ enum MapInfo__PublishMode : unsigned __int32 {
 ```cpp
 // locale_mode @ MapInfo core +0x008
 // Default=1; gating enum for locale_text field
-enum MapInfo__LocaleMode : unsigned __int32 {
+enum MapInfoLocaleMode : uint32_t {
     LOCALE_ALL      = 0,  // no locale filtering; text applies to all locales
     LOCALE_SPECIFIC = 1,  // locale is selected; locale_text field not stored in stream
     LOCALE_INLINE   = 2,  // inline locale text present; locale_text serialized after this field
 };
 // Note: locale_mode != locale_id — the mode governs whether locale_text is in the stream.
 // When mode==2, locale_text is read immediately after locale_mode.
-// MapInfo__SerializeCoreFields: bounds check via sub(stream, &mode, -1, 3)
+// The serializer bounds-checks the mode as an exclusive range (-1, 3)
 ```
 
 ```cpp
 // difficulty_level @ MapInfo core +0x49C  (version >= 0x0B)
 // No Editor UI pane binds this field to a labeled control.
-// CheckNonMeleeConditions tests != 0 for USERDIFF reason:
+// the Editor's melee check tests != 0 for USERDIFF reason:
 //   0 = melee default (no difficulty restriction); 1 or 2 = non-melee.
 // Values inferred from SC2 convention — 3-tier difficulty attribute:
-enum MapInfo__DifficultyLevel : unsigned __int32 {
+enum MapInfoDifficultyLevel : uint32_t {
     DIFFICULTY_NONE   = 0,  // melee maps — no user difficulty restriction (default)
     DIFFICULTY_NORMAL = 1,
     DIFFICULTY_HARD   = 2,
 };
-// MapInfo__SerializeCoreFields: v24 > 2 → parse error; valid [0, 2].
+// Values > 2 are a parse error; valid [0, 2].
 ```
 
 ```cpp
 // PlayerEntry.controller @ PlayerEntry +0x000
 // 1-byte player slot identifier. No bounds check on read.
-// Values assigned by Editor init loop and MapInfo__InitCoreFields.
-enum MapInfo__PlayerController : uint8_t {
+// Values assigned by the Editor init loop and the core-field initializer.
+enum MapInfoPlayerController : uint8_t {
     CTRL_NEUTRAL  = 0x00,  // slot 0 — neutral/NPC environment player (name: EDSTR_PLAYERNAME_NEUTRAL)
     CTRL_PLAYER1  = 0x01,  // slot 1
     CTRL_PLAYER2  = 0x02,  // slot 2
@@ -320,12 +320,12 @@ enum MapInfo__PlayerController : uint8_t {
 ```cpp
 // PlayerEntry.control_type @ PlayerEntry +0x004
 // DUAL-USE field. Bounded 0..4 on read by serializer.
-// Values 3 and 4 are non-playable (team=-1 in MapInfo__SerializePlayerEntry).
+// Values 3 and 4 are non-playable (team=-1 in the player entry serializer).
 //
-// Editor interpretation (CONFIRMED via PlayerPaneGeneral__UpdateControls):
+// Editor interpretation (confirmed from the Editor's player pane):
 //   Binds to "ControlMenu" dropdown (EDSTR_PLAYERPROPS_CONTROL).
-//   CheckNonMeleeConditions checks == 2 for PLAYERTYPE_COMPUTER.
-enum MapInfo__ControlType : int32_t {
+//   the Editor's melee check tests == 2 for PLAYERTYPE_COMPUTER.
+enum MapInfoControlType : int32_t {
     CTRL_TYPE_NONE     = 0,  // EDSTR_PLAYERTYPE_NONE     — inactive/empty slot
     CTRL_TYPE_USER     = 1,  // EDSTR_PLAYERTYPE_USER     — human player
     CTRL_TYPE_COMPUTER = 2,  // EDSTR_PLAYERTYPE_COMPUTER — AI opponent (non-melee)
@@ -346,7 +346,7 @@ enum MapInfo__ControlType : int32_t {
 // LightingCamera.camera_type @ LightingCamera +0x018
 // Only serialized explicitly when version >= 34 (0x22) AND lighting_type == 3 (scripted).
 // For version < 34: derived from camera rect validity post-read.
-enum MapInfo__CameraType : unsigned __int32 {
+enum MapInfoCameraType : uint32_t {
     CAMERA_UNSET    = 0,  // v>=34 only; unset/default (no explicit camera override)
     CAMERA_DEGENERATE = 1, // degenerate rect: camera_left >= camera_right
                            //                  OR camera_bottom >= camera_top;
@@ -367,7 +367,7 @@ enum MapInfo__CameraType : unsigned __int32 {
 struct StringWithMeta {                     // 288 bytes (0x120)
     /* +0x000 */ SSOString260  str;          // the string data (272 bytes)
     /* +0x110 */ unsigned int  str_len;      // char count (= str.size_x4 >> 2), computed
-    /* +0x114 */ __int64       hash1;        // initialized to 0xFFFFFFFFFFFFFFFF
+    /* +0x114 */ int64_t       hash1;        // initialized to 0xFFFFFFFFFFFFFFFF
     /* +0x11C */ int           hash2;        // initialized to 0xFFFFFFFF
 };
 ```
@@ -393,7 +393,7 @@ struct AuthorEntry {                        // 104 bytes (0x68)
 | 3 | fog_mask_style (string enum: "None"/"Dark"/"Black") |
 | 4 | map_width, map_height (1..256) |
 | 6 | PlayerEntry.start_loc |
-| 7 | Variant/team block (`MapInfo__ReadVariantBlock`) |
+| 7 | Variant/team block (variant-block reader) |
 | 9–0x0D | PlayerEntry.team (evolving decode formats) |
 | 0x0B (11) | difficulty_level |
 | 0x0C (12) | playable_bounds (4× int32 rect) |
@@ -416,7 +416,7 @@ struct AuthorEntry {                        // 104 bytes (0x68)
 | 0x1E (30) | sim_frame_mode (replaces speed_mode derivation; v<0x1E: derived as (speed_mode!=0)+1) |
 | 0x1F (31) | speed_below_mode (uint8; default 0x10 sentinel; runtime bool) |
 | 0x20 (32) | sim_max_steps (default 0x2000) |
-| 0x21 (33) | Lighting/camera block (`MapInfo__ReadLightingCamera`) |
+| 0x21 (33) | Lighting/camera block (lighting/camera block) |
 | 0x22 (34) | camera_type field (explicit; v<34 derives from rect validity) |
 | 0x23 (35) | custom_layout_path (StringWithMeta) + custom_layout_locale_key (SSOString) |
 | 0x24 (36) | AuthorEntry.extra2 |
@@ -429,7 +429,7 @@ struct AuthorEntry {                        // 104 bytes (0x68)
 Each player slot is a 432-byte (`0x1B0`) struct. Max 16 players. `player_count` is a 4-byte int32 in the stream (NOT uint8 as some community tools claim).
 
 ```c
-struct MapInfo__PlayerEntry {           // 432 (0x1B0) bytes total
+struct MapInfoPlayerEntry {           // 432 (0x1B0) bytes total
     /* +0x000 */ uint8_t    controller;         // player slot identifier — see enum below
                                                 //   0x00=Neutral (slot 0, env/NPC),
                                                 //   0x01..0x0E=Player1-14 (lobby player slots),
@@ -442,10 +442,10 @@ struct MapInfo__PlayerEntry {           // 432 (0x1B0) bytes total
                                                 //     (community name; serializer bounds-checks 0..4);
                                                 //   Editor: player control type (EDSTR_PLAYERTYPE_*):
                                                 //     0=None, 1=User, 2=Computer, 3=Neutral, 4=Hostile;
-                                                //   CONFIRMED: PlayerPaneGeneral__UpdateControls
+                                                //   confirmed: the Editor's player pane
                                                 //   binds +0x004 to the "ControlMenu" dropdown,
                                                 //   NOT the "RaceMenu";
-                                                //   CheckNonMeleeConditions reads +0x004 as
+                                                //   the melee check reads +0x004 as
                                                 //   player_type and checks == 2 (COMPUTER);
                                                 //   values 3 and 4 treated as non-playable
                                                 //   ((val-3) > 1 → non-playable);
@@ -481,7 +481,7 @@ struct MapInfo__PlayerEntry {           // 432 (0x1B0) bytes total
                                                 //   start location point index for this player slot;
                                                 //   0 = random/unassigned (EDSTR_PLAYERPROPS_STARTLOCRANDOM);
                                                 //   matches an entry in VariantBlock.start_loc_ids;
-                                                //   MapInfo__RemoveStartLocation scans
+                                                //   the start-location removal routine scans
                                                 //   player[i]+0x174 and clears it when the matching
                                                 //   start_loc_id is removed — confirmed as location index,
                                                 //   NOT a handicap percentage;
@@ -502,7 +502,7 @@ struct MapInfo__PlayerEntry {           // 432 (0x1B0) bytes total
 };
 ```
 
-The three `SSOStringN` fields follow the engine's standard SSOString layout: `size_x4` (length×4) + `cap_flags` (capacity×4 | alloc_bits) + inline data buffer (capacity bytes). Heap-allocated when `cap_flags & 2`; freed when `cap_flags & 3 == 3`. Poison sentinel values (`cap_flags=10`, `size_x4=4`, ptr=`2989`) are written on clear/free by `MapInfo__PlayerEntry__Clear`.
+The three `SSOStringN` fields follow the engine's standard SSOString layout: `size_x4` (length×4) + `cap_flags` (capacity×4 | alloc_bits) + inline data buffer (capacity bytes). Heap-allocated when `cap_flags & 2`; freed when `cap_flags & 3 == 3`. Poison sentinel values (`cap_flags=10`, `size_x4=4`, ptr=`2989`) are written on clear/free when an entry is cleared.
 
 ### Player Entry — Version Gate Summary
 
@@ -518,60 +518,33 @@ The three `SSOStringN` fields follow the engine's standard SSOString layout: `si
 | `resource_flags` | 0x0F (15) | |
 | `ai_personality` | 0x10 (16) | |
 
-### Player Entry — Init / Clear / Array Functions
+### Player Entry — Defaults and Clearing
 
-`MapInfo__PlayerEntry__Clear` resets the three SSOString fields to their poison sentinel state (freeing heap buffers if allocated). Does **not** touch `controller`, `control_type`, `team`, `color_index`, `start_loc`, or `resource_flags`. Clears in reverse-declaration order: ai_personality first, then ai_name, then name.
+Entries are cleared by resetting the three string fields to a poison state (freeing heap buffers if allocated), in reverse declaration order (ai_personality, ai_name, name); the numeric fields are left untouched. The poison state is `cap_flags=10`, `size_x4=4`, data pointer `2989`. The player array uses a hardcoded stride of 432.
 
-```c
-void __fastcall MapInfo__PlayerEntry__Clear(MapInfo__PlayerEntry *entry) {
-    // Free + poison ai_personality (+0x180): cap_flags at +0x184, ptr at +0x188
-    if ((entry->ai_personality.cap_flags & 3) == 3)
-        SSOString__HeapFree(*(void**)(entry + 0x188));
-    entry->ai_personality.cap_flags = 10;   // poison
-    entry->ai_personality.size_x4   = 4;
-    *(uint64_t*)(entry + 0x188)     = 2989;
-
-    // Free + poison ai_name (+0x068): cap_flags at +0x06C, ptr at +0x070
-    if ((entry->ai_name.cap_flags & 3) == 3)
-        SSOString__HeapFree(*(void**)(entry + 0x070));
-    entry->ai_name.cap_flags = 10;
-    entry->ai_name.size_x4   = 4;
-    *(uint64_t*)(entry + 0x070) = 2989;
-
-    // Free + poison name (+0x008): cap_flags at +0x00C, ptr at +0x010
-    if ((entry->name.cap_flags & 3) == 3)
-        SSOString__HeapFree(*(void**)(entry + 0x010));
-    entry->name.cap_flags = 10;
-    entry->name.size_x4   = 4;
-    *(uint64_t*)(entry + 0x010) = 2989;
-}
-```
-
-`MapInfo__PlayerArray__Resize` is a generic array insert/resize operating on a control block. Stride is hardcoded as 432. Supports three fill modes: copy from template pointer, copy from source array, or zero-initialize defaults.
-
-Zero-init defaults per entry:
+Zero-init defaults per new entry:
 - `+0x00` `controller` = `0x10`
 - `+0x04` `control_type` = `-1`
-- `+0x08` `name` → `SSOString__InitWithSize(cap=80, case=0)`
+- `+0x08` `name` = empty string (cap=80)
 - `+0x60` `team` = `-1`
-- `+0x68` `ai_name` → `SSOString__InitWithSize(cap=256, case=0)`
-- `+0x170` `color_index` = 0 / `+0x174` `start_loc` = 0 (qword zero)
+- `+0x68` `ai_name` = empty string (cap=256)
+- `+0x170` `color_index` = 0 / `+0x174` `start_loc` = 0
 - `+0x178` `resource_flags` = `0`
-- `+0x180` `ai_personality` → `SSOString__InitWithSize(cap=40, case=0)`
+- `+0x180` `ai_personality` = empty string (cap=40)
 
 ## Variant/Team Block (v>=7)
 
-Read by `MapInfo__ReadVariantBlock` at MapInfo+0x860.
+Read by the variant-block reader at MapInfo+0x860.
 
 ```c
 struct MapInfo_VariantBlock {               // base = MapInfo + 0x860, 152 bytes (0x98)
     /* +0x000 */ VarArray32   start_loc_ids;   // 24B; start location point indices, max 256;
                                                //   each entry matches a player's start_loc field (+0x174);
-                                               //   removal: MapInfo__RemoveStartLocation clears player start_loc
+                                               //   removal: the start-location removal routine clears player start_loc
                                                //   when removing an index and shifts the array via memmove
     /* +0x018 */ VarBitSet    alliance_flags;   // 40B; pairwise alliance matrix — triangular bitset;
                                                //   inner_count = n*(n+1)/2 for n start locations;
-                                               //   resized by VarBitSet__ResizeTriangular (triangular pattern);
+                                               //   resized in a triangular pattern;
                                                //   remapped when player set changes
     /* +0x040 */ VarArray32   team_slot_ids;    // 24B; team-to-slot assignment IDs, max 256;
                                                //   each entry maps to a bit position in TeamEntry.type
@@ -580,7 +553,7 @@ struct MapInfo_VariantBlock {               // base = MapInfo + 0x860, 152 bytes
     /* +0x05C */ uint32_t     _pad;
     /* +0x060 */ uint32_t     team_capacity;
     /* +0x064 */ uint32_t     team_min_cap;  // init=8
-    /* +0x068 */ MapInfo__TeamEntry *teams;   // -> TeamEntry[team_count], 96B each
+    /* +0x068 */ MapInfoTeamEntry *teams;   // -> TeamEntry[team_count], 96B each
     /* +0x070 */ VarBitSet    enemy_flags;      // 40B; pairwise enemy/hostility matrix — triangular bitset;
                                                //   same n*(n+1)/2 structure as alliance_flags;
                                                //   derived from team membership;
@@ -589,9 +562,9 @@ struct MapInfo_VariantBlock {               // base = MapInfo + 0x860, 152 bytes
 };
 ```
 
-**Community name mapping:** Some community parsers call these fields `start_locations`, `alliance_flags`, `advanced_start_locations`, and `enemy_flags`. The community also claims a `start_location_used` uint32 exists between `start_loc_ids` and `alliance_flags` — this is **incorrect**; the Editor serializer (`MapInfo__SerializeVariantBlock`) reads `start_loc_ids` then `alliance_flags` with no intervening field.
+**Community name mapping:** Some community parsers call these fields `start_locations`, `alliance_flags`, `advanced_start_locations`, and `enemy_flags`. The community also claims a `start_location_used` uint32 exists between `start_loc_ids` and `alliance_flags` — this is **incorrect**; the Editor serializer reads `start_loc_ids` then `alliance_flags` with no intervening field.
 
-On-disk stream order for this block (`MapInfo__SerializeVariantBlock`):
+On-disk stream order for this block:
 1. `start_loc_ids` — DwordArray (4B count + count×DWORD)
 2. `alliance_flags` — BitSet (4B bit_count + 4B inner_count + ceil(inner_count/8) bytes)
 3. `team_slot_ids` — DwordArray (4B count + count×DWORD)
@@ -601,26 +574,26 @@ On-disk stream order for this block (`MapInfo__SerializeVariantBlock`):
 
 ### Team/Variant Entry — 96-byte struct
 
-The entries in the variant block are 96-byte structs iterated at stride 96 within `MapInfo__ReadVariantBlock`. `MapInfo__SyncNames` accesses these same entries via the `"MapInfo/Team%02d/Name"` key, confirming they represent team definitions.
+The entries in the variant block are 96-byte structs iterated at stride 96 by the variant-block reader. The name synchronization pass accesses these same entries via the `"MapInfo/Team%02d/Name"` key, confirming they represent team definitions.
 
 **Note:** The VarArray32/VarBitSet fields in the VariantBlock (above) are **block-level** data — they describe player-to-team assignments globally. They are NOT per-entry fields. Each entry contains only a name and a type:
 
 ```c
-struct MapInfo__TeamEntry {             // 96 bytes (0x60)
+struct MapInfoTeamEntry {             // 96 bytes (0x60)
     /* +0x00 */ SSOString80 name;       // team display name — 88 bytes (cap=80)
-                                        //   read if version < 0x11 via StreamReader__ReadString
-                                        //   synced post-read by MapInfo__SyncNames ("MapInfo/Team%02d/Name")
+                                        //   read if version < 0x11 via the stream reader's string read
+                                        //   synced post-read by the name synchronization pass ("MapInfo/Team%02d/Name")
     /* +0x58 */ int32_t     type;       // read unconditionally as int32 via ReadBytes
                                         //   default (zero-init): 0; default (template-init): from source
     /* +0x5C */ uint8_t     _pad[4];
     /* +0x60 */ // end — 96 bytes
 };
-// Default init (MapInfo__TeamArray__Resize, zero path):
-//   name → SSOString__InitWithSize(cap=80, case=0)
+// Default init (team array resize, zero path):
+//   name → empty string (cap=80)
 //   type = 0
 ```
 
-The array resizer `MapInfo__TeamArray__Resize` operates at stride 96 with the same SSOString poison sentinel pattern as PlayerEntry (cap_flags=10, size_x4=4, ptr=2989).
+The team array resizer operates at stride 96 with the same SSOString poison sentinel pattern as PlayerEntry (cap_flags=10, size_x4=4, ptr=2989).
 
 ### VarArray32 Layout
 
@@ -660,10 +633,10 @@ struct VarBitSet {                      // 40 bytes (0x28)
     /* +0x18 */ uint8_t  *data;         // heap pointer to packed bit array (QWORD); init=null
     /* +0x20 */ uint32_t  inner_count;  // serialized second count;
                                         //   meaning depends on usage mode:
-                                        //   — triangular/pair mode (VarBitSet__ResizeTriangular):
+                                        //   — triangular/pair mode (triangular resize):
                                         //       computed as bit_count*(bit_count+1)/2 on resize;
                                         //       drives byte_count = ceil(inner_count/8)
-                                        //   — flat mode (MapInfo__SerializeVariantBlock):
+                                        //   — flat mode (variant-block serializer):
                                         //       read from stream, validated <= max_bits² (max_bits=256 → max 65536);
                                         //       drives byte allocation: ceil(inner_count/8)
                                         //   init=0
@@ -676,7 +649,7 @@ struct VarBitSet {                      // 40 bytes (0x28)
 ### Parent MapInfo — Player/Team/Variant Array Fields
 
 ```c
-struct MapInfo__Object {                // (large, only control block fields shown)
+struct MapInfoObject {                // (large, only control block fields shown)
     /* +0x000 */ uint32_t   version;            // format version 0..39
     /* +0x008 */ ...                             // core fields (see Field Map above)
     // ...
@@ -684,11 +657,11 @@ struct MapInfo__Object {                // (large, only control block fields sho
     /* +0x84C */ uint32_t   _pad_84C;
     /* +0x850 */ uint32_t   player_max;         // init=0
     /* +0x854 */ uint32_t   player_flags;       // init=8 (nonzero = limit bypass)
-    /* +0x858 */ MapInfo__PlayerEntry *players;  // init=null
+    /* +0x858 */ MapInfoPlayerEntry *players;  // init=null
     /* +0x860 */ ...                             // VariantBlock (start_loc_ids, alliance_flags, team_slot_ids, entries)
     /* +0x8B8 */ uint32_t   team_count;         // = VariantBlock+0x58
     // ...
-    /* +0x8C8 */ MapInfo__TeamEntry  *teams;    // = VariantBlock+0x68
+    /* +0x8C8 */ MapInfoTeamEntry  *teams;    // = VariantBlock+0x68
     /* +0x8D0 */ ...                             // VariantBlock enemy_flags (VarBitSet)
     /* +0x8F8 */ ...                             // LightingCamera block
 };
@@ -696,18 +669,18 @@ struct MapInfo__Object {                // (large, only control block fields sho
 
 | Byte Offset | Field | Notes |
 |-------------|-------|-------|
-| `0x848` | `player_count` | reader loop; `MapInfo__Init` writes 0 |
+| `0x848` | `player_count` | reader loop; the MapInfo initializer writes 0 |
 | `0x850` | `player_max` | bound check |
 | `0x854` | `player_flags` | bypass flag; init=8 |
 | `0x858` | `players` ptr | QWORD pointer |
-| `0x860` | variant block | `MapInfo__ReadVariantBlock(a1, ..., a1+536)` |
-| `0x8B8` | `team_count` | `*(_DWORD*)(a1+2232)` = variant_count |
-| `0x8C8` | `teams` ptr | `*(_QWORD*)(a1+2248)` = variants ptr |
-| `0x8F8` | lighting block | `MapInfo__ReadLightingCamera(a1, ..., a1+574)` |
+| `0x860` | variant block | variant-block reader |
+| `0x8B8` | `team_count` | = variant count |
+| `0x8C8` | `teams` ptr | = variants pointer |
+| `0x8F8` | lighting block | lighting-and-camera block reader |
 
 ## Lighting/Camera Block (v>=33)
 
-Read by `MapInfo__ReadLightingCamera` at MapInfo+0x8F8.
+Read by the lighting-and-camera block reader at MapInfo+0x8F8.
 
 ```c
 struct MapInfo_LightingCamera {             // 44 bytes (0x2C); base = MapInfo + 0x8F8
@@ -719,7 +692,7 @@ struct MapInfo_LightingCamera {             // 44 bytes (0x2C); base = MapInfo +
                                               //   init=0; not serialized when type!=1
     /* +0x00C */ unsigned int lighting_preset; // type==2: bounded 0..3;
                                               //   init=0xFFFFFFFF (-1 sentinel: "not set");
-                                              //   MapInfo__Init writes QWORD -1 covering +0x00C..+0x013,
+                                              //   the initializer writes QWORD -1 covering +0x00C..+0x013,
                                               //   so both lighting_preset and lighting_mode are
                                               //   initialized to 0xFFFFFFFF as "unset" sentinels —
                                               //   they are never serialized when type!=2 / type!=3
@@ -734,30 +707,30 @@ struct MapInfo_LightingCamera {             // 44 bytes (0x2C); base = MapInfo +
     /* +0x028 */ int          camera_top;      // v<34: camera_type = 1 if (left>=right || bottom>=top), else 2
     /* +0x02C */ // end — 44 bytes
 };
-// MapInfo__Init zeroes the entire block:
+// The initializer zeroes the entire block:
 //   lighting_type=0, lighting_param1=0, lighting_param2=0
 //   lighting_preset=0xFFFFFFFF, lighting_mode=0xFFFFFFFF  (QWORD -1)
 //   lighting_value=0, camera_type=0
 //   camera_left=0, camera_bottom=0, camera_right=0, camera_top=0
 ```
 
-**lighting_param1/param2 correction:** The game-client reader was documented as treating these as unbounded signed ints. The Editor serializer calls `sub(stream, &param, -1, 3)` for both — this helper validates the stored value as `> min_excl && < max_excl`, so accepted values are 0, 1, 2 only. Both fields share the same 0..2 bound.
+**lighting_param1/param2 correction:** The Editor serializer validates both against an exclusive range (-1, 3), so accepted values are 0, 1, 2 only (earlier community documentation treated them as unbounded signed ints). Both fields share the same 0..2 bound.
 
 **camera_type derivation for v<34:** When version < 0x22 (34), camera_type is not read from the stream — it is computed after reading the 4-rect coords: `camera_type = 1` if `camera_left >= camera_right` OR `camera_bottom >= camera_top`; otherwise `camera_type = 2`. A zero/degenerate rect collapses to type 1; a valid rect yields type 2.
 
 ## Name Sync — Post-Read
 
-`MapInfo__SyncNames` runs after all data is deserialized. It iterates player and team entries using format strings `"MapInfo/Player%02d/Name"` and `"MapInfo/Team%02d/Name"`:
+The name synchronization routine runs after all data is deserialized. It iterates player and team entries using format strings `"MapInfo/Player%02d/Name"` and `"MapInfo/Team%02d/Name"`:
 
 1. Builds a key string like `"MapInfo/Player00/Name"`.
 2. Looks up a value from the global signal-slot registry.
-3. If found, calls `SSOString__Assign` to push the registry value back into `players[i].name` or `teams[i].name`.
+3. If found, pushes the registry value back into `players[i].name` or `teams[i].name`.
 
 This is the engine's UI/trigger variable binding — display names can be overridden at runtime, and this walker re-syncs after deserialization.
 
 ## Integrity Hash
 
-`MapInfo__ComputeIntegrityHash` computes a hash from map dimensions and metadata:
+The MapInfo integrity-hash calculation computes a hash from map dimensions and metadata:
 ```
 hash = desc_char_count + 7*map_height + 2*(dx² + dy²) + 3*map_width - popcount(game_options_flags) - 17
 ```
@@ -813,18 +786,18 @@ StringWithMeta fields are serialized identically to plain SSOStrings on disk —
 
 ### String Serialization Modes
 
-`StreamReader__ReadString` dispatches on `cap_flags & 3` of the destination SSOString:
+The stream reader's string read dispatches on `cap_flags & 3` of the destination SSOString:
 
 | `cap_flags & 3` | Mode | On-Disk Format | Used By |
 |-----------------|------|----------------|---------|
 | `0` | Null-terminated | `[chars...]\x00` | SSOString80 (cap=80), SSOString256 (cap=256), SSOString260 (cap=260), StringWithMeta fields |
 | `1` or `3` | Length-prefixed | `[uint16 len][len bytes]`; len=0 → empty (2 bytes total); extended encoding for len > 65535 | SSOString8 (cap=8): `loading_bar_name`, `custom_layout_locale_key`, `loading_music_path`, `str_27` |
 
-Most MapInfo strings use null-terminated mode (`SSOString__InitWithSize(buf, cap, 0)` sets lower `cap_flags` bits to 0). The four small SSOStrings (cap=8) are initialized with `cap_flags = 33 = (8<<2)|1`, selecting length-prefixed mode. An empty length-prefixed string is `00 00` (2 bytes) versus `00` (1 byte) for null-terminated — this difference matters for correct stream offset calculation.
+Most MapInfo strings use null-terminated mode (initialization with `cap_flags` low bits 0). The four small SSOStrings (cap=8) are initialized with `cap_flags = 33 = (8<<2)|1`, selecting length-prefixed mode. An empty length-prefixed string is `00 00` (2 bytes) versus `00` (1 byte) for null-terminated — this difference matters for correct stream offset calculation.
 
 ### Stream Layout — Core Fields (version 39)
 
-Read by `MapInfo__ReadCoreFields`. Items marked `(cond)` are only present when the condition is true.
+Items marked `(cond)` are only present when the condition is true.
 
 ```
 #    Size  Field                Gate         Notes
@@ -882,7 +855,7 @@ Read by `MapInfo__ReadCoreFields`. Items marked `(cond)` are only present when t
 
 ### Stream Layout — Player Entry (version 39)
 
-Read by `MapInfo__ReadPlayerEntry`. No padding between fields in the stream (the 3-byte gap between controller and race in the in-memory struct is alignment padding, not serialized).
+No padding between fields in the stream (the 3-byte gap between controller and race in the in-memory struct is alignment padding, not serialized).
 
 ```
 #    Size  Field           Gate      Notes
@@ -904,25 +877,24 @@ Read by `MapInfo__ReadPlayerEntry`. No padding between fields in the stream (the
 
 ### Stream Layout — Top-Level
 
-Read by `MapInfo__Read`.
 
 ```
 #    Size  Field            Notes
 ──────────────────────────────────────────────────
  1   4B    magic            0x4D617049 ("MapI"); checked, not stored
  2   4B    version          0..39; stored at MapInfo+0x00
- 3   var   core_fields      MapInfo__ReadCoreFields (see above);
-                              NOTE: version 0 skips ReadCoreFields entirely —
+ 3   var   core_fields      core fields (see above);
+                              NOTE: version 0 skips the core fields entirely —
                               jumps directly to player_count
  4   4B    player_count     int32; max 16
  5   var   players[]        player_count × PlayerEntry (see above)
- 6   var   variant_block    v≥7: MapInfo__ReadVariantBlock (see below)
- 7   var   lighting_camera  v≥0x21: MapInfo__ReadLightingCamera (see below)
+ 6   var   variant_block    v≥7: variant block (see below)
+ 7   var   lighting_camera  v≥0x21: lighting/camera block (see below)
 ```
 
 ### Stream Layout — Variant Block (within #6)
 
-Read by `MapInfo__ReadVariantBlock`, only when version >= 7.
+Only present when version >= 7.
 
 ```
 #    Size  Field            Notes
@@ -939,7 +911,7 @@ Read by `MapInfo__ReadVariantBlock`, only when version >= 7.
 
 ### Stream Layout — Lighting/Camera Block (within #7)
 
-Read by `MapInfo__ReadLightingCamera`, only when version >= 0x21 (33).
+Only present when version >= 0x21 (33).
 
 ```
 #    Size  Field             Notes
@@ -967,7 +939,7 @@ An external community-sourced `MapInfo` struct (from sc2reader/s2protocol-era to
 | `u32 unknown2` | locale_mode | ✓ | 0..2 |
 | `u32 unknown3` | difficulty_level | ✓ | 0..2 (v≥0x0B) |
 | `char theme[]` | fog_mask_style | **Misnamed** | SSOString "None"/"Dark"/"Black"; fog mask, not theme |
-| `char planet[]` | map_description | **Partially correct** | SSOString; community name "planet"/"tileset" matches typical content (default "Aiur" etc.) but Blizzard's NNet protocol calls this `m_description` — it is a free-form label string, NOT a CTerrain catalog key. The actual tileset is configured in t3Terrain.xml. "Aiur" is the hardcoded default from `MapInfo__InitCoreFields` matching the default Protoss tileset by naming convention, not catalog lookup |
+| `char planet[]` | map_description | **Partially correct** | SSOString; community name "planet"/"tileset" matches typical content (default "Aiur" etc.) but Blizzard's NNet protocol calls this `m_description` — it is a free-form label string, NOT a CTerrain catalog key. The actual tileset is configured in t3Terrain.xml. "Aiur" is the hardcoded default from the core-field initializer matching the default Protoss tileset by naming convention, not catalog lookup |
 | `u32 boundary×4` | playable_bounds | ✓ | 4× int32 (left, bottom, right, top) |
 | `u32 unknown4` | base_height | **Misidentified** | int32 fixed-point (float × 4096), not raw uint32 |
 | `u32 unknown5` | loading_screen_type | ✓ | 0=Melee, 1=Custom (v≥0x0E) |
@@ -984,7 +956,7 @@ An external community-sourced `MapInfo` struct (from sc2reader/s2protocol-era to
 
 ### External Preview Fields — Correction
 
-Some community parsers describe two preview type+path pairs (`small_preview_type`/`small_preview_path` and `large_preview_type`/`large_preview_path`). The binary has **only one** `preview_image_type` (core+0x130, v≥0x16) with a conditional path. `minimap_image_path` (v≥0x1C) and `hover_image_path` (v≥0x25) are unconditional strings with **no preceding type DWORD** — confirmed from `MapInfo__SerializeCoreFields`.
+Some community parsers describe two preview type+path pairs (`small_preview_type`/`small_preview_path` and `large_preview_type`/`large_preview_path`). The binary has **only one** `preview_image_type` (core+0x130, v≥0x16) with a conditional path. `minimap_image_path` (v≥0x1C) and `hover_image_path` (v≥0x25) are unconditional strings with **no preceding type DWORD** — confirmed from the serializer.
 
 ### External Variant Block Fields — Correction
 
@@ -1000,46 +972,17 @@ The external player struct is fundamentally incorrect in several ways:
 4. **Field order is wrong** — `playerColor` (= `color_index`) does not immediately follow `owner`; variable-length strings (ai_name) intervene.
 5. **`start_point` field location** — some parsers list `start_point: uint32 (0=random)` at an incorrect position. The actual start location field is at PlayerEntry+0x174 (`start_loc`, DWORD, v≥6). This field is a location point index, not a handicap percentage. No handicap field exists anywhere in the 432-byte PlayerEntry struct. The field was previously mislabeled `handicap` in some community tools.
 
-## Read Pipeline
+## Read and Write Order
 
-```
-MapInfo__OpenAndRead
-  ├─ MapInfo__SetupPath
-  ├─ ModPath__OpenArchive
-  └─ MapInfo__Read
-       ├─ Read magic (0x4D617049) + version
-       ├─ MapInfo__SerializeCoreFields
-       ├─ Read player_count → for each:
-       │    └─ MapInfo__SerializePlayerEntry
-       ├─ MapInfo__SerializeVariantBlock — v>=7
-       ├─ MapInfo__SerializeLightingCamera — v>=33
-       └─ MapInfo__SyncNames
-```
+The reader checks the magic, reads the version, reads the core fields (version 0 skips them and goes straight to `player_count`), then `player_count` player entries, then the variant block (v>=7) and the lighting/camera block (v>=33). Finally a name-synchronization pass runs (see above).
 
-## Write Pipeline (Editor only)
+The SC2 Editor additionally writes MapInfo. The serialize routines are bidirectional: the stream context carries a mode flag (0=read, 3=write) and each routine checks it to decide direction. The writer always outputs version **39** (0x27), in the same order as the reader.
 
-The SC2 Editor includes a full write path that the game client lacks. The core serialize functions (`MapInfo__SerializeCoreFields`, `MapInfo__SerializePlayerEntry`, etc.) are **bidirectional** — the stream context carries a mode flag (0=read, 3=write) and each function checks the mode to decide direction. The writer always outputs version **39** (0x27).
+Editor tools also read MapInfo to validate an archive, to extract the width/height multiplied by 0x1000 as world-space dimensions, and to compare/merge maps (three MapInfos compared, optionally written back).
 
-```
-MapInfo__OpenAndWrite (Editor only)
-  └─ MapInfo__Write (Editor only)
-       ├─ Write magic (0x4D617049) + version (39)
-       ├─ MapInfo__SerializeCoreFields
-       ├─ Write player_count → for each:
-       │    └─ MapInfo__SerializePlayerEntry
-       ├─ MapInfo__SerializeVariantBlock — v>=7
-       └─ MapInfo__SerializeLightingCamera — v>=33
-```
+## Melee Qualification Check
 
-Additional Editor callers of `MapInfo__Read`:
-- `MapInfo__TryReadFromArchive` — opens global archive, reads MapInfo to validate
-- `MapInfo__ReadAndExtractDimensions` — reads MapInfo then extracts width/height × 0x1000 for world-space dimensions
-- Document-open function — tries multiple archive paths
-- `MapInfo__MergeThreeWay` — map comparison/merge (reads 3 MapInfos, compares, optionally writes back)
-
-## CheckNonMeleeConditions
-
-`MapInfo__CheckNonMeleeConditions` returns 1 if the map fails at least one melee qualification check; 0 if fully melee-qualified. Appends `EDSTR_MAPTYPE_REASON_MAPPROPS_*` and `EDSTR_MAPTYPE_REASON_PLAYER*` reason strings to a caller-supplied list when requested. Conditions are checked in order; multiple can fire.
+The Editor's non-melee conditions check returns 1 if the map fails at least one melee qualification check; 0 if fully melee-qualified. Appends localized reason strings (`EDSTR_MAPTYPE_REASON_MAPPROPS_*`, `EDSTR_MAPTYPE_REASON_PLAYER*`) to a caller-supplied list when requested. Conditions are checked in order; multiple can fire.
 
 Map-level checks (7 total):
 
@@ -1059,7 +1002,7 @@ Per-player checks (player loop, stride 432):
 
 ## Init Defaults
 
-`MapInfo__InitCoreFields` initializes core fields at MapInfo+0x08. Notable defaults:
+The core-field initializer sets defaults for the core fields at MapInfo+0x08. Notable defaults:
 
 - `locale_mode` = 1 (LOCALE_SPECIFIC)
 - `map_description` = `"Aiur"`
@@ -1075,8 +1018,8 @@ Per-player checks (player loop, stride 432):
 - Small SSOStrings (cap=8): `loading_bar_name`, `custom_layout_locale_key`, `loading_music_path`, `str_27`
 
 Array resizer defaults:
-- `MapInfo__AuthorArray__Resize` (stride 104): `name` → SSOString(cap=80), `role=0`, `extra1=0`, `extra2=100`
-- `MapInfo__TeamArray__Resize` (stride 96): `name` → SSOString(cap=80), `type=0`
+- Author array resize (stride 104): `name` → SSOString(cap=80), `role=0`, `extra1=0`, `extra2=100`
+- Team array resize (stride 96): `name` → SSOString(cap=80), `type=0`
 
 ## Relationship to Other Systems
 

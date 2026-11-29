@@ -53,7 +53,7 @@ class StreamReader:
 
     def lpstring(self):
         """Length-prefixed string (uint16 length + data). Used for cap=8 SSOStrings
-        where cap_flags & 3 != 0, selecting StreamReader__ReadString's LP mode.
+        where cap_flags & 3 != 0, selecting the stream reader's length-prefixed string mode.
         Empty string = 00 00 (2 bytes). Extended: [uint16 hi][0x00][uint16 lo]."""
         length = struct.unpack_from('<H', self.read(2))[0]
         if length == 0:

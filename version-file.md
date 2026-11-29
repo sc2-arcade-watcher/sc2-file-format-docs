@@ -17,7 +17,7 @@ File sizes: **v0 = 36 bytes**, **v1 = 40 bytes**, **v2 = 44 bytes**.
 | 0x00 | 4 | char[4] | `magic` | Always `cdes` (bytes `63 64 65 73`, u32 `0x73656463`). |
 | 0x04 | 4 | char[4] | `type_tag` | ComponentType FourCC, little-endian (same codes as ComponentList). |
 
-The magic `0x73656463` is validated by `VersionFile__Serialize` — if the magic doesn't match on read, the function returns failure immediately.
+The magic `0x73656463` is validated on read; a mismatch fails the read immediately. If the caller expects a specific type tag, a tag mismatch also fails.
 
 ### Type Tags
 
@@ -37,7 +37,7 @@ Uses the same 15 FourCC codes as ComponentList. The 11 types observed in `.versi
 | Regions | `regi` | `69 67 65 72` | 11 |
 | t3Terrain | `terr` | `72 72 65 74` | 9 |
 
-`VersionFile__ReadFromArchive` maps the FourCC back to a ComponentType index via the same 15-way switch used by ComponentList.
+Readers map the FourCC back to a ComponentType index (0-14) with the same 15-way switch used by ComponentList.
 
 ## Format Version 0 — 36 bytes
 
@@ -93,160 +93,39 @@ Current format since Legacy of the Void (builds 38215+).
 | 0x24 | 4 | u32 | `timestamp` | Unix timestamp |
 | 0x28 | 4 | u32 | `terminal` | Almost always `1` |
 
-## Serialization Order (Code)
+## Serialization Order
 
-`VersionFile__SerializeVersionTuple` writes the format_version then the version fields in a non-sequential order relative to the in-memory struct. The format_version is consumed locally to gate subsequent fields — it is NOT stored in the struct:
+The format_version is written first, then the version fields in an order that differs from the in-memory layout. The format_version is consumed locally to gate subsequent fields and is not stored in the data struct:
 
 ```
 Stream order:          format_version → build → major → minor → [patch if v≥1] → [build2 if v≥2]
 In-memory struct:      [0]=entry_count  [1]=build  [2]=build2  [3]=major  [4]=minor  [5]=patch
 ```
 
-After the version tuple, the serializer writes `entry_count` (struct[0]), then `timestamp` (struct[7]), then the `terminal` field via `VersionFile__SerializeTerminal`. The terminal is validated in range [min, max] (writer uses [0, 1000000]).
+After the version tuple come `entry_count`, then `timestamp`, then the `terminal` field. The terminal is validated against a range [min, max]; the writer uses [0, 1000000]. The writer emits format_version 2. A reader returns success on completion and records the stream position after the terminal.
 
 ## In-Memory Structure
 
-### VersionFileData (32 bytes)
-
 ```c
 struct VersionFileData {              // 32 bytes
-    /* +0x00 */ int  entry_count;      // number of data entries (type-specific)
-    /* +0x04 */ int  build_number;     // SC2 build number
-    /* +0x08 */ int  build_number_2;   // duplicate build (v2 only, else 0)
-    /* +0x0C */ int  major_version;    // version major
-    /* +0x10 */ int  minor_version;    // version minor
-    /* +0x14 */ int  patch_version;    // version patch (v1+ only, else 0)
-    /* +0x18 */ int  bytes_consumed;   // stream position after read (calculated, not from disk)
-    /* +0x1C */ int  timestamp;        // Unix timestamp
+    int  entry_count;      // +0x00 number of data entries (type-specific)
+    int  build_number;     // +0x04 SC2 build number
+    int  build_number_2;   // +0x08 duplicate build (v2 only, else 0)
+    int  major_version;    // +0x0C
+    int  minor_version;    // +0x10
+    int  patch_version;    // +0x14 (v1+ only, else 0)
+    int  bytes_consumed;   // +0x18 stream position after read (calculated, not from disk)
+    int  timestamp;        // +0x1C Unix timestamp
 };
 ```
 
-The `terminal` field is NOT stored in this struct — it is validated and stored at stream object offset +80 by `VersionFile__SerializeTerminal`.
+The `terminal` and `format_version` fields are not stored in this struct: the terminal is validated and kept on the stream object, and the format version only gates the v1/v2 fields.
 
-The `format_version` field is also NOT stored — it is consumed locally by `VersionFile__SerializeVersionTuple` to gate v1/v2 fields.
+## Consumers
 
-## Function Signatures
-
-### Core Serialization
-
-```c
-char __fastcall VersionFile__Serialize(
-    void *stream,           // bidirectional stream (bit 0 of stream[36] = read mode)
-    int type_tag_fourcc,    // expected FourCC type tag (-1 = any)
-    VersionFileData *data,  // in-memory version data (8 x int32)
-    unsigned int max_range, // max value for terminal validation
-    unsigned int min_range, // min value for terminal validation
-    int *out_tag            // receives actual type_tag from disk (or NULL)
-);
-// Reads or writes: magic "cdes", type_tag, version tuple (via SerializeVersionTuple),
-// entry_count, timestamp, terminal (via SerializeTerminal).
-// Sets data->bytes_consumed from stream position after terminal.
-// Returns 1 on success, 0 on magic mismatch or tag mismatch.
-```
-
-```c
-void __fastcall VersionFile__SerializeVersionTuple(
-    void *stream,
-    int *data_plus_1        // pointer to data->build_number (data + 4)
-);
-// Serializes format_version (default=2, not stored), then build, major, minor.
-// If format>=1: patch. If format>=2: build_number_2.
-// Disk order: format_ver, build, major, minor, [patch], [build2].
-```
-
-```c
-bool __fastcall VersionFile__SerializeTerminal(
-    void *stream,
-    unsigned int max_val,   // upper bound for validation
-    unsigned int min_val    // lower bound for validation
-);
-// Reads/writes terminal u32, validates in [min_val, max_val].
-// Stores value at stream+80. Writer uses max=1000000, min=0.
-```
-
-### File-Level Operations
-
-```c
-unsigned int __fastcall VersionFile__ReadFromArchive(
-    void *path_sv,          // string-view to archive path (e.g. "GameData.version")
-    VersionFileData *data,  // receives parsed version data
-    void *archive,          // archive/stream context
-    int *out_type_index     // receives ComponentType enum index (0-14), or NULL
-);
-// Full reader: opens file from archive, calls Serialize to read header,
-// maps type_tag FourCC back to ComponentType index via 15-way switch.
-// Returns 0 on success, error code on failure.
-```
-
-```c
-unsigned int __fastcall VersionFile__WriteToStream(
-    void *stream,
-    void *path_sv           // string-view to output path
-);
-// Writes version data to stream.
-```
-
-```c
-char __fastcall VersionFile__SerializeForComponent(
-    void *component,        // component object (vtable-based)
-    void *stream
-);
-// Wrapper: gets type tag from component vtable[11], range bounds from
-// vtable[12]/vtable[1], calls Serialize with data at component+20.
-```
-
-```c
-char __fastcall VersionFile__SerializeWithTag(
-    void *stream,
-    unsigned int type_tag,  // FourCC type tag
-    VersionFileData *data
-);
-// Thin wrapper: converts type_tag to FourCC via ComponentType__ToFourCC,
-// calls Serialize with range bounds (0, 0) and no output tag.
-```
-
-### Consumers
-
-```c
-unsigned int __fastcall VersionFile__GetMaxTimestamp(
-    int archive_handle,
-    unsigned int *out_max   // receives maximum timestamp
-);
-// Iterates Objects(10)/Regions(11)/Triggers(12) components.
-// For each, builds path "<name>.version", reads the version file,
-// and accumulates the maximum timestamp.
-```
-
-```c
-unsigned int __fastcall VersionFile__ConsolidateThree(void *context);
-// Reads 3 version files (from context offsets 600/8/304), validates
-// all have matching type tags, picks the highest version by comparing
-// build numbers and version tuples, writes the winner back to the
-// output stream.
-```
-
-### Type Conversion
-
-```c
-int __fastcall ComponentType__ToFourCC(int type_index);
-// Maps ComponentType enum index (0-14) to big-endian FourCC integer.
-// Same 15-way switch as ComponentList and VersionFile readers/writers.
-```
+- **Maximum timestamp**: iterates the Objects (10), Regions (11) and Triggers (12) components, builds `<name>.version` for each, reads it, and accumulates the maximum timestamp.
+- **Three-way consolidation**: reads three version files, checks that all have matching type tags, picks the highest version by comparing build numbers and version tuples, and writes the winner back to the output stream.
 
 ## Relationship to ComponentList
 
-The `.version` file system and ComponentList share the same ComponentType FourCC codes and conversion functions. For each `<DataComponent>` entry in the ComponentList, there may be a corresponding `<name>.version` file. The version file path is constructed by:
-
-1. `ComponentType__GetNameString(type_index)` → component name (e.g. `"GameData"`)
-2. `SSOString__AppendExtension(name, 0x1D)` → appends `.version` extension (extension index 29)
-
-## Data Table
-
-```c
-// Array of 3 ComponentType indices used by GetMaxTimestamp:
-int g_VersionFile_TimestampTypes[3] = {
-    10,  // COMP_PLOB (Objects)
-    11,  // COMP_REGI (Regions)
-    12   // COMP_TRIG (Triggers)
-};
-```
+The `.version` file system and [ComponentList](component-list.md) share the same ComponentType FourCC codes and index-to-FourCC conversion (index 0-14 to a big-endian FourCC integer). For each `<DataComponent>` entry in the ComponentList, there may be a corresponding `<name>.version` file. The version file path is the component name (e.g. `"GameData"`) plus the `.version` extension.
