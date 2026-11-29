@@ -1,10 +1,10 @@
 # SC2 File Format Documentation
 
-File format specifications for files stored inside StarCraft II archives (SC2Map, SC2Mod, SC2Campaign, SC2Replay), plus the archive system, VFS layer, network protocols, and engine subsystems.
+File format specifications for files stored inside StarCraft II archives (SC2Map, SC2Mod, SC2Campaign, SC2Replay), plus the archive system, content delivery and depot cache, local APIs and IPC, Galaxy and UI layout references, engine behaviour notes for map makers, and reference scripts.
 
 A partial research publication: findings from reverse engineering of the SC2 client, edited for portability (tooling-specific details such as addresses and internal symbol names are removed). Coverage is selective and grows with interest and available time; no support or release schedule is implied.
 
-> Source: [sc2-ida-mcp-setup @ `97eb11d`](https://github.com/Talv/sc2-ida-mcp-setup/commit/97eb11d5cc7870bb003ca004daad50e042fde54b)
+> Source: sc2-ida-mcp-setup @ `3c3c6b771bb6389ae260a7dee165f61ade5bad9e` (private), commit 1714 of 2026-11-30
 
 ---
 
@@ -14,7 +14,7 @@ This information is shared discreetly and in good faith with the StarCraft II mo
 
 - **Intended use:** These specs exist to help developers build and improve third-party community tools — map editors, parsers, asset extractors, and other modding utilities. They are not intended to facilitate cheating, piracy, or circumvention of game protections.
 - **Credit:** Redistributing or adapting this documentation follows the attribution terms of its [license](#license). If you write your own tool informed by these specs, an acknowledgment is appreciated.
-- **Future updates:** More information may be shared in the future depending on demand and my own interests.
+- **Future updates:** More information may be shared in the future depending on demand and my own interests; see the [Roadmap](#roadmap).
 
 — Talv
 
@@ -24,90 +24,186 @@ This information is shared discreetly and in good faith with the StarCraft II mo
 
 | File | Covers |
 |------|--------|
-| [archive-system.md](archive-system.md) | SC2 archive system: archive types (SC2Map/SC2Mod/SC2Campaign/SC2Replay/SC2Archive), **27-slot sub-archive structure** (Base.SC2Assets, Base.SC2Data, locale assets/data, Teen, Team — with numbered variants up to 999), **22 builtin mod descriptors** (Core through WarCoopData with type_flags), expansion eras (Liberty/Swarm/Void), **dependency ordering** (CDependencyManager load pipeline, locale dependency chains, multi-mod stacking, refresh diff algorithm), **archive priority system** (`100*(db_slot+1) + 10*subtype + tier`), file resolution (4-step priority-sorted lookup), archive lookup cache, locale flags and archive loading, launch/mod-selection CVars, extra mod list, campaign maps, key paths |
-| [mpq-format.md](mpq-format.md) | MPQ archive format as used by SC2: **MPQHeader** struct (magic `0x1A51504D`, versions 0–3+, user-data block), hash and block tables, **SC2-specific divergences** from StormLib (4 differences), **SFile__ArchiveHandle (1048 B)** internal struct, file lookup (`handle_id & 0x3FF`), MPQ vs directory mode behavioral differences, **VFS__ArchiveReader (904 B)** and **VFS__MPQDirReader (944 B)** struct layouts, archive enumeration |
-| [ngdp-casc.md](ngdp-casc.md) | NGDP/CASC content delivery: **`.build.info` file format** (pipe-delimited column schema), CASC build-config manifest (`key = value` format, recognized keys), `NGDP__CDNConfig` and `NGDP__BuildConfigData` struct layouts, `build-fixed-hash` vs `build-replay-hash` versioning semantics, **NGDP__DownloadState enum** (8 states), session_mode state machine, three-phase download queue architecture |
+| [archive-system.md](archive-system.md) | SC2 archive system: archive types (SC2Map/SC2Mod/SC2Campaign/SC2Replay/SC2Archive), **27-slot sub-archive structure** with numbered variants (`<stem>_%03u`), dependency ordering and load pipeline, `-testmod` / `extramods`, **archive priority** (`100*(db_slot+1) + 10*subtype + tier`), file resolution, lookup cache, locale flags, key paths |
+| [mpq-format.md](mpq-format.md) | MPQ archive format as used by SC2: header (magic `0x1A51504D`, versions 0–3+, user-data block), hash and block tables, **SC2-specific divergences** from StormLib, archive handle (header-mirror fields), MPQ vs directory mode, archive enumeration |
+| [ngdp-casc.md](ngdp-casc.md) | NGDP/CASC content delivery: **`.build.info`** schema, build-config manifest keys, CDN config, fixed vs replay build hashes, download-state machine, streaming modes, CDN URL arguments, ranged streaming fetch, on-disk `.idx`, trace/error-report formats |
+| [depot-cache.md](depot-cache.md) | Battle.net depot cache: cache handles and on-disk naming, depot URL construction, `index`, `s2sites`, `ZpmC`, `.unlk` / `ldpt` / `s2ql` resolution |
 
 ## Product & Dependency
 
 | File | Covers |
 |------|--------|
-| [product-system.md](product-system.md) | PathRoot product configuration: product-table dispatch, **25 file extensions** (.SC2Assets/.SC2Data/.SC2Map etc.), **expansion eras** (Liberty/Swarm/Void), **22-entry mod descriptor table** (type_flags bit meanings), extra mod list, locale mod dependency table, campaign base maps, multiplayer mod stacking chain, **3 race FourCCs** (Terr/Prot/Zerg), cursor names, **13 CVar default values** (SC2 vs HotS), VersionInfo struct, **24 cheat codes** |
+| [product-system.md](product-system.md) | Product configuration: **25 file extensions**, expansion eras (Liberty/Swarm/Void), **mod descriptor table** and records, expansion base mods, extra mod list, locale dependencies, campaign base maps, multi-mod chain, race FourCCs, CVar defaults (SC2 vs HotS), version info, single-player cheat codes |
 
 ## Binary Formats
 
 | File | Covers |
 |------|--------|
-| [document-header.md](document-header.md) | DocumentHeader binary format: versioned layout (v0–v8), **DocumentHeader (96 B) / DocHeaderDep (560 B) / DocHeaderLocale (48 B) structs**, build ID sub-format (3 encoding variants), read pipeline, locale resolution (4-level priority), error codes |
-| [mapinfo.md](mapinfo.md) | MapInfo binary format: magic `0x4D617049`, **39 version gates**, core fields (map dimensions, locale strings, bounds, camera limits, fog, publish mode, author entries), **MapInfo__PlayerEntry (432 B) full field map**, **MapInfo__TeamEntry (96 B)**, **VariantBlock** with VarArray32/VarBitSet slot arrays, lighting/camera block (v≥33), integrity hash, **full on-disk stream format**, community struct corrections, read/write pipelines |
-| [version-file.md](version-file.md) | Version file (`.version`) binary format: magic `0x73656463` ("cdes"), **3 format versions** (v0=36B, v1=40B, v2=44B), 11 asset type FourCC tags, **VersionFileData (32 B) struct**, non-sequential serialization order, version consolidation |
+| [document-header.md](document-header.md) | DocumentHeader binary format: versioned layout (v0–v8), header / dependency / locale records, build ID sub-format (3 encodings), locale resolution priority, error codes |
+| [mapinfo.md](mapinfo.md) | MapInfo binary format: magic `0x4D617049`, **39 version gates**, core fields, **player entry (432 B)** and **team entry (96 B)** field maps, variant block, lighting/camera block, integrity hash, full stream format, community corrections |
+| [version-file.md](version-file.md) | `.version` binary format: magic `0x73656463` ("cdes"), 3 format versions, asset-type FourCCs, record layout, serialization order |
+| [s2gs.md](s2gs.md) | Game summary (`.s2gs`) format: match summary, players, score screen, build order, graphs |
+| [dds-lvl0-mips.md](dds-lvl0-mips.md) | DDS mip-level-0 handling for SC2 texture assets |
+| [shader-cache-bin.md](shader-cache-bin.md) | Shader cache files (`userCache.bin` / `baselineCache.bin` / `deltaCache.bin`): header, entries, validation |
 
 ## Terrain Binary Formats
 
 | File | Covers |
 |------|--------|
-| [t3heightmap.md](t3heightmap.md) | t3HeightMap: magic `"HMAP"`, v101, **Header (32 B) / Cell (6 B) structs**, dequantization pipeline, community corrections |
-| [t3water.md](t3water.md) | t3Water: magic `"WATR"`, **7 versions** (v104–v110), **Water Body / Wave Record / Wave Entry structs**, version compatibility matrix |
-| [t3fluffdoodad.md](t3fluffdoodad.md) | t3FluffDoodad: magic `"DLFT"`, **3 version paths**, 12 B entry struct, array descriptor layout |
-| [t3hardtile.md](t3hardtile.md) | t3HardTile: magic `"HRDT"`, v102, **group→tile hierarchy** (Group 120 B / Tile 60 B), UV-scale and normal validation rules |
-| [t3cellflags.md](t3cellflags.md) | t3CellFlags: magic `"LFCT"`, **two eras** (sparse index list v<102 / bulk byte grid v≥102), 24 B header, grid dimensions |
-| [t3vertcol.md](t3vertcol.md) | t3VertCol: magic `"VTCL"`, **v103/v104**, header/entry/dynbuffer structs, version differences |
-| [t3texturemasks.md](t3texturemasks.md) | t3TextureMasks: magic `"MASK"`, **Header (64 B)**, tiled nibble-packed vs raw 16-bit versions, 8 blend layers, 16/32-bit GPU pixel modes, **Descriptor (56 B)**, writer |
-| [t3syncheightmap.md](t3syncheightmap.md) | t3SyncHeightMap: compact uint16 grid (257×257) for multiplayer deterministic sim, secondary_grid, 4-copy buffering |
-| [t3synccliff.md](t3synccliff.md) | t3SyncCliffLevel: uint16→uint8 4-bit cliff-level grid, 16-plane bitmask, fallback derivation from sync heightmap |
-| [t3synctextureinfo.md](t3synctextureinfo.md) | t3SyncTextureInfo: magic `"RTXT"`, up to 64 texture names, per-cell texture index grid |
-| [painted-pathing-layer.md](painted-pathing-layer.md) | PaintedPathingLayer: fixed 512×512 editor-authored pathing paint mask, paint-value → passability-layer mapping |
-| [painted-creep-layer.md](painted-creep-layer.md) | PaintedCreepLayer: fixed 512×512 creep-eligibility mask, paint-value → creep-layer mapping |
+| [t3heightmap.md](t3heightmap.md) | t3HeightMap: magic `"HMAP"`, v101, header (32 B) / cell (6 B), dequantization, community corrections |
+| [t3water.md](t3water.md) | t3Water: magic `"WATR"`, **7 versions** (v104–v110), water body / wave record / wave entry layouts, version matrix |
+| [t3fluffdoodad.md](t3fluffdoodad.md) | t3FluffDoodad: magic `"DLFT"`, 3 version paths, 12 B entry |
+| [t3hardtile.md](t3hardtile.md) | t3HardTile: magic `"HRDT"`, v102, group→tile hierarchy (group 120 B / tile 60 B), UV-scale and normal validation |
+| [t3cellflags.md](t3cellflags.md) | t3CellFlags: magic `"LFCT"`, two eras (sparse index list v<102 / byte grid v≥102), 24 B header |
+| [t3vertcol.md](t3vertcol.md) | t3VertCol: magic `"VTCL"`, v103/v104, header and entry layouts |
+| [t3texturemasks.md](t3texturemasks.md) | t3TextureMasks: magic `"MASK"`, 64 B header, tiled nibble-packed vs raw 16-bit, 8 blend layers, GPU pixel modes, writer |
+| [t3syncheightmap.md](t3syncheightmap.md) | t3SyncHeightMap: compact uint16 grid (257×257) for the deterministic simulation |
+| [t3synccliff.md](t3synccliff.md) | t3SyncCliffLevel: 4-bit cliff-level grid, 16-plane bitmask, fallback derivation from the sync heightmap |
+| [t3synctextureinfo.md](t3synctextureinfo.md) | t3SyncTextureInfo: magic `"RTXT"`, up to 64 texture names, texture-set indexed cell grid |
+| [painted-pathing-layer.md](painted-pathing-layer.md) | PaintedPathingLayer: 512×512 pathing paint mask, paint value → passability layer |
+| [painted-creep-layer.md](painted-creep-layer.md) | PaintedCreepLayer: 512×512 creep-eligibility mask |
 
 ## Structured / XML Formats
 
 | File | Covers |
 |------|--------|
-| [t3terrain-xml.md](t3terrain-xml.md) | t3Terrain.xml terrain descriptor: **18-element XML schema**, **t3HeightMapDesc (~4208 B) struct**, grid dims, texture sets (8×88B), textures (64×48B), **t3Ramp (240 B)**, **t3CliffSet (56 B)**, **t3CliffDoodad (416 B)**, version gates |
-| [document-info.md](document-info.md) | DocumentInfo XML metadata file: `<DocInfo>` schema (ModType, Icon, Dependencies, Screenshots, Preload, PatchNotes, Tutorial), **~1640 B in-memory struct**, combined loader with MapInfo, tile→world-space coordinate conversion |
-| [component-list.md](component-list.md) | ComponentList.SC2Components XML: archive component manifest, **15 ComponentType FourCC codes**, dual tag variants, **ComponentEntry (312 B) struct**, read filter |
+| [t3terrain-xml.md](t3terrain-xml.md) | t3Terrain.xml: element schema, height-map descriptor, texture sets and textures, ramps, cliff sets and doodads, writer order, version gates |
+| [document-info.md](document-info.md) | DocumentInfo XML: `<DocInfo>` schema (ModType, Icon, Dependencies, Screenshots, Preload, PatchNotes, Tutorial), loading with MapInfo, tile→world coordinates |
+| [component-list.md](component-list.md) | ComponentList.SC2Components XML: component manifest, **15 ComponentType FourCCs**, tag variants, entry fields, read filter |
 
 ## Text Formats
 
 | File | Covers |
 |------|--------|
-| [preload-xml.md](preload-xml.md) | Preload.xml asset preload declarations: `<Asset path= Type=/>` raw files and `<Unit/Sound/Actor/Terrain/User id=/>` catalog references |
-| [preload-asset-db.md](preload-asset-db.md) | PreloadAssetDB.txt INI-style asset preload database: `[Section]`/`id=`/`key=val,val` format, **3 section types**, 7 asset reference keys, `##id##` template variables, NGDP streaming integration |
+| [preload-xml.md](preload-xml.md) | Preload.xml: `<Asset path= Type=/>` raw files and `<Unit/Sound/Actor/Terrain/User id=/>` catalog references |
+| [preload-asset-db.md](preload-asset-db.md) | PreloadAssetDB.txt: `[Section]` / `id=` / `key=val,val` format, 3 section types, asset reference keys, `##id##` templates |
 
 ## Terrain Runtime & Engine
 
 | File | Covers |
 |------|--------|
-| [terrain-loading-pipeline.md](terrain-loading-pipeline.md) | Terrain load sequence: **7-file load order** (FourCC/version for each), CPU vs GPU texture-mask path, **CTerrain3 (~4632 B) struct layout**, **TerrainVertex (40 B)** with dequantization semantics, error handling, editor writer |
-| [terrain-runtime-api.md](terrain-runtime-api.md) | Terrain runtime query/modification API: **TerrainPatchCell (112 B) / TerrainZone (264 B) / TerrainRegion (336 B) structs**, 6 height-sample variants, surface/info queries, DDA/Möller-Trumbore raycasting, coordinate conversion, editor height-brush, dirty-region rebuild, OBB geometry helpers |
-| [render-sim-pipeline.md](render-sim-pipeline.md) | Per-frame simulation/render pipeline: **20-stage tick ordering**, `GFX_ErrorCode` enum, three-phase tick model (sim/render/post-render), frame-context stack, FPS throttle/vsync, D3D device-reset MSAA cascade, fog-of-war GPU smoothing pass |
-| [graphics-safety-check.md](graphics-safety-check.md) | Graphics safety/quality validation: **13 quality presets** with CPU/GPU/VRAM capability requirements, GPU tier → texture-quality mapping, VRAM thresholds, CVar integration |
+| [terrain-loading-pipeline.md](terrain-loading-pipeline.md) | Terrain load sequence: **7-file load order**, CPU vs GPU texture-mask path, terrain vertex (40 B) and dequantization, error handling, editor writer |
+| [terrain-runtime-api.md](terrain-runtime-api.md) | Terrain queries: height sampling, raycast (DDA + Möller–Trumbore), coordinate conversion, cliff levels, height brush, terrain regions |
+| [render-sim-pipeline.md](render-sim-pipeline.md) | Per-frame pipeline: **20-stage tick order**, GFX error codes, sim/render/post-render phases, FPS throttle and vsync, device reset, fog-of-war smoothing |
+| [graphics-safety-check.md](graphics-safety-check.md) | Graphics quality validation: **13 presets** with CPU/GPU/VRAM requirements, GPU tier → texture quality, VRAM thresholds |
+
+## Engine Variables
+
+| File | Covers |
+|------|--------|
+| [cvariable-list.md](cvariable-list.md) | Client CVars by category: name, type, default, scope and meaning |
 
 ## Network / BSN Codec
 
 | File | Covers |
 |------|--------|
-| [bsn-bytecode-grammar.md](bsn-bytecode-grammar.md) | BSN bytecode format (bsnc 2.2.13): blob layout, header, **16 type-tag kinds**, ReadIntByKind dispatch table, **per-type descriptor formats** (Void/Bool/Int/Float/Fixed/String/Blob/Array/Struct/Choice/Enum/Flags/BitField/Record/Message/Custom), CodeInfo data table, name recovery, obfuscation layer note, complete grammar summary, validation results |
-| [bsn-codeinfo-types.md](bsn-codeinfo-types.md) | BSN CodeInfo type system: `BSN_Meta_CodeInfo` field catalog, extended fields by category, **per-type decoder behavior** for all 16 types, bit-stream reading algorithm (MSB-first extraction, ReadBlobBits tiers, byte-alignment, return codes) |
+| [bsn-bytecode-grammar.md](bsn-bytecode-grammar.md) | BSN bytecode format (bsnc 2.2.13): blob layout, header, **16 type-tag kinds**, per-type descriptor formats, CodeInfo table, grammar summary |
+| [bsn-codeinfo-types.md](bsn-codeinfo-types.md) | BSN CodeInfo type system: field catalog, per-type decoder behaviour, bit-stream reading (MSB-first, byte alignment, return codes) |
+| [bsn-versioned.md](bsn-versioned.md) | Versioned codec used by depot files (s2mh / s2mi / s2gs / s2qh) |
+| [battlelobby-schema.md](battlelobby-schema.md) | `replay.server.battlelobby` typings and per-build JSON schemas |
 
-## Launcher & IPC
+## Local APIs & IPC
 
 | File | Covers |
 |------|--------|
-| [launcher-ipc.md](launcher-ipc.md) | Battle.net launcher shared-memory IPC: **64 KB named shared-memory protocol**, `LauncherIPC_SharedMemHeader` struct, **8-state IPC state machine**, **5-value LaunchMode enum**, `LauncherIPC_Payload` (16,764 B) with all game launch parameter fields, Game↔Editor shared-memory channel and command dispatch table |
+| [launcher-ipc.md](launcher-ipc.md) | Battle.net launcher shared-memory IPC: 64 KB mapping, header, state machine, LaunchMode, full payload layout, dispatch flags, capability block, run-request keys |
+| [game-editor-ipc.md](game-editor-ipc.md) | Game↔Editor shared-memory channel: mapping names and handshake, wire format, command table, map-launch command line (`-run`, `-reloadcheck`) |
+| [clientapi-http-server.md](clientapi-http-server.md) | `-clientapi` local HTTP server: `/game` JSON schema, `/ui` screen names, binding, SC2API contrast |
+
+## Galaxy & UI
+
+| File | Covers |
+|------|--------|
+| [galaxy-native-catalog.md](galaxy-native-catalog.md) | Galaxy native functions: count, type-signature alphabet, arity/return distributions, categories |
+| [ui-text-tags.md](ui-text-tags.md) | Inline text markup (`<c>`, `<s>`, `<d/>`, `<img/>`, `<n/>`, `<k/>`, `<lang>` …): attributes, evaluation, behaviour ledger |
+| [ui-animation-layer.md](ui-animation-layer.md) | SC2Layout `<Animation>` / `<StateGroup>`: elements, controllers, keys, events, state conditions and actions |
+| [ui-desc-tree-architecture.md](ui-desc-tree-architecture.md) | DescTree: layout path resolution, templates, overrides |
+| [ui-frame-class-catalog.md](ui-frame-class-catalog.md) | Frame classes: registration groups, inheritance, properties and value types, `descType` usage |
+| [ui-frame-type-catalog.md](ui-frame-type-catalog.md) | Layout frame type names and child-frame slots |
 
 ## Core Data Structures
 
 | File | Covers |
 |------|--------|
-| [sso-string.md](sso-string.md) | SSOString container: **3 size variants** (8/32/260 B inline), `size_x4`/`cap_flags`/`data` layout, inline vs heap discriminator, capacity determination, subsystem usage, use-after-free poison-value detector, formatting/append API |
+| [sso-string.md](sso-string.md) | SSOString container: 3 size variants (8/32/260 B inline), `size_x4` / `cap_flags` / data layout, inline vs heap, capacity rules |
 
-## Reference Implementations
+## Modding Evidence
 
 | File | Covers |
 |------|--------|
-| [scripts/mapinfo_parser.py](scripts/mapinfo_parser.py) | Pure-Python MapInfo binary parser: `StreamReader`, version-gated field parsing (v0–v39), integrity-hash verification, SSOString dispatch. Validated against 188 real map files (187/187 hashes match). |
-| [scripts/sc2_launcher_ipc.py](scripts/sc2_launcher_ipc.py) | Windows utility for the Battle.net launcher IPC shared-memory protocol: `SC2LauncherIPC` class, state machine, LaunchMode enum, CLI (`status`/`inject`/`write-uid`/`read-uid`/`check-notify`/`reset`). |
+| [sim-timing-evidence.md](sim-timing-evidence.md) | 19 claim cards on missile stepping, `Wait` and periodic timers, weapon periods, time scale, missile collision, ground movement and pathing (measured on S2C 5.0.15.96921) |
+
+## Reference Implementations
+
+All scripts are MIT-licensed, standard-library Python unless noted.
+
+| File | Covers |
+|------|--------|
+| [scripts/mapinfo_parser.py](scripts/mapinfo_parser.py) | MapInfo binary parser: version-gated fields (v0–v39), integrity-hash check. Validated against 188 map files (187/187 hashes match). |
+| [scripts/sc2_launcher_ipc.py](scripts/sc2_launcher_ipc.py) | Launcher IPC shared-memory utility (Windows): status, launcher-side handshake, UID exchange |
+| [scripts/sc2_editor_ipc.py](scripts/sc2_editor_ipc.py) | Game↔Editor IPC driver (Windows; `selftest` anywhere); mutating commands need `--unsafe` |
+| [scripts/sc2_clientapi.py](scripts/sc2_clientapi.py) | Read-only poller for the `-clientapi` `/game` and `/ui` endpoints |
+| [scripts/s2gs_summary.py](scripts/s2gs_summary.py) | `.s2gs` reader: players, build order, score tabs, graph CSV/PNG (matplotlib optional) |
+| [scripts/bnet_cache.py](scripts/bnet_cache.py) | Depot cache reader: index, verify, show, portraits (Pillow optional), resolve and fetch depot files |
+| [scripts/map_titles.py](scripts/map_titles.py) | Map id → title table from map header (s2mh) handles |
+| [scripts/bsn_versioned.py](scripts/bsn_versioned.py) | Versioned codec decode/encode with the bundled schema `data/bsn-versioned-schema-96921.json` |
+| [scripts/sc2_shader_cache_parse.py](scripts/sc2_shader_cache_parse.py) | Shader cache parser and validator |
+| [data/battlelobby/](data/battlelobby/) | `battlelobby_types.py` and per-build JSON schemas (94137, 96883) |
+
+
+---
+
+## Roadmap
+
+Topics that are researched but not yet published here. *Planned* topics will be published at some point; no schedule is implied. *Available on request* topics are published when someone has a concrete use for them: [open a request](https://github.com/sc2-arcade-watcher/sc2-file-format-docs/issues/new?template=spec-request.yml) naming the topic and what you are building. Need something that is not listed? [Ask what, and what for](https://github.com/sc2-arcade-watcher/sc2-file-format-docs/issues/new?template=info-request.yml).
+
+Account security, anti-cheat and game protections are deliberately not published here, and issues are not the place for them. If your work runs into one of them (a vulnerability report, preservation, research, a tool that hit a protected area), write to talv@sc2arcade.com and say what you are working on; an answer is not guaranteed.
+
+<!-- roadmap:begin -->
+### Planned
+
+| Topic | Covers |
+|-------|--------|
+| UI catalogs (machine-readable) | Frame classes with parents and typed properties, frame types, animation controller types, text tags and entities, as JSON |
+| Galaxy native table (machine-readable) | All 2874 Galaxy natives with index, name, arity, return and parameter types |
+| Battle.net message schemas | BSN namespace type schemas per build (types, fields, enums), Python renderings, and build-to-build diffs |
+| BSN protocol model and tools | Namespaces, type identity, bytecode helpers; offline query and diff tools over the schemas |
+| Battle.net service method registry | Per-service method ids, FourCCs, routing; handler map as JSON; per-build method-name tables, decoder sizes and FourCCs, client send costs |
+| Map publishing protocol | S2Map publish RPC commands, two-phase pipeline, artifact types, Global/S2C wire layouts |
+| Battle.net small services | Message layouts, enums and event types of the smaller Battle.net services (replays, map favorites, news, leagues, tournaments, achievements, ...) |
+| Battle.net cache and region URLs | Cache architecture, NGDP and depot URL forms, region table (extends depot-cache) |
+| Game state machine | GamePlayState enum, transition graph, player table, end-of-game flow |
+| Log output and diagnostic dumps | Log levels, channels and file format; fields of the diagnostic, game-context and game-session dumps |
+| Splat and projector rendering | Shader permutation key, material layer selection, symptom-to-cause guide for map makers |
+| Texture resolution | Texture lookup chain and the missing-texture path (extends dds-lvl0-mips) |
+| SC2API raw client | Request preconditions, error tables and verified quirks (e.g. debug commands that do nothing); identified internal-only commands; a small diagnostic client (protocol files from Blizzard's MIT-licensed s2client-proto) |
+| Editor IPC test-config channel | Why map-load code 1 leaves lobby attributes unset and which channel carries them (extends game-editor-ipc) |
+| Pathing and avoidance | Ground movement loop, avoidance, paused-unit wake behaviour (map-maker facing) |
+| Telemetry | Client telemetry events and transport |
+| Engine runtime internals | Module catalog, static initializers, slab allocator, query console, assert/crash flow |
+| BSN Hard codec and wire layouts | Hard-codec encoding, solved per-method wire layouts, decoder |
+| Simulation timing raw measurements | Measured data behind the timing evidence cards |
+| M3 model loader | How the engine loads M3 models: version handling, accepted structures, validation (for m3addon / m3studio style tools) |
+
+### Available on request
+
+| Topic | Covers |
+|-------|--------|
+| Galaxy VM interpreter | Bytecode format, opcode table, trigger pool; offline bytecode assembler and reader; probe map |
+| Engine variables registry | CVar registry and variable system internals beyond the published CVar list |
+| UI framework internals | Frame-class behaviour, screens, dialogs, input routing, editor overlay |
+| Profile record decoding | Toon profile record layouts and decoder |
+| Simulation and frame loop | Tick order, clocks, missile lifecycle, per-frame pipeline (source of the timing evidence cards) |
+| Input and cursor | Input dispatch modes, device topology, cursor catalog |
+| Graphics device and headless rendering | Render-API enum and selection, unbound-sampler behaviour, sim/render separation |
+| Process start and launch modes | Entry chain, launch modes and CLI, map-load session, menu subsystem manager, Battle.net init order |
+| Camera parameters | Camera parameter index map and dispatch actions |
+| Debug console commands | Command registry and catalog |
+| BSN capture and cache tools | Offline decoders: BSN capture logs, cache file records |
+| Battle.net large services | Ladder, maps, presence, reviews, party, friends, battlepay, club, toons, matchmaker; error strings |
+| Battle.net transport and client runtime | Connection classes, transport, event dispatch, service bring-up |
+| BSN wire obfuscation | Hardcoded client-server wire obfuscation tables and transforms, needed to decode BSN traffic |
+<!-- roadmap:end -->
 
 ---
 
