@@ -79,7 +79,7 @@ Both files declare assets for preloading but at different granularity levels:
 | Content | What to preload | What to preload + all transitive dependencies |
 | Origin | Editor-generated | Build-system-generated |
 
-The combined loader (`Preload__LoadAndStream`) reads Preload.xml first (pass 1), then PreloadAssetDB.txt (pass 2) from every loaded archive. Results are merged before NGDP streaming begins.
+The combined preload loader reads Preload.xml first (pass 1), then PreloadAssetDB.txt (pass 2) from every loaded archive. Results are merged before NGDP streaming begins.
 
 ## Relationship to DocumentInfo `<Preload>`
 
@@ -96,4 +96,4 @@ DocumentInfo preload entries are parsed during document metadata loading (earlie
 
 ## Load Pipeline
 
-See [preload-asset-db.md](preload-asset-db.md) for the full `Preload__LoadAndStream` pipeline documentation.
+See [preload-asset-db.md](preload-asset-db.md) for the full combined preload loader pipeline.

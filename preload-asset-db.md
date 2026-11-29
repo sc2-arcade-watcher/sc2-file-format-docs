@@ -105,34 +105,13 @@ asset=Assets\Textures\mothership_diffuse1.dds
 
 ## Load Pipeline
 
-`Preload__LoadAndStream` processes preload data from all loaded archives:
+The combined preload loader processes preload data from all loaded archives:
 
-```
-Preload__LoadAndStream
-  │
-  ├─ Pass 1: Preload.xml (per archive)
-  │    ├─ ArchiveManager__FindReaderForFile("Preload.xml")
-  │    └─ XML parser with callbacks:
-  │         ├─ element handler
-  │         └─ value handler
-  │
-  ├─ Pass 2: PreloadAssetDB.txt (per archive)
-  │    ├─ ArchiveManager__FindReaderForFile("PreloadAssetDB.txt")
-  │    └─ Text parser — INI-style reader
-  │
-  ├─ Merge & resolve
-  │    └─ Combines Preload.xml and PreloadAssetDB.txt entries
-  │
-  ├─ Progress callback — reports entry count
-  │
-  └─ NGDP streaming (per resolved asset)
-       ├─ Resolve asset type:
-       │    ├─ Type 5 → mod asset resolution
-       │    └─ Type 9 → streaming asset
-       ├─ Construct SSOString260 path from entry
-       └─ NGDP__StreamingCoord__RequestFile — queue download
-            └─ Poll with Sleep(150ms) until complete
-```
+1. **Pass 1 - Preload.xml**, per archive: the archive manager's per-file reader lookup finds `Preload.xml`, and an XML parser with element and value callbacks reads it.
+2. **Pass 2 - PreloadAssetDB.txt**, per archive: located the same way and read by an INI-style text parser.
+3. **Merge and resolve**: entries from both files are combined.
+4. **Progress callback**: reports the entry count.
+5. **NGDP streaming**, per resolved asset: the asset type is resolved (type 5 = mod asset resolution, type 9 = streaming asset), a path is built from the entry, and a download request is queued with the NGDP streaming coordinator, polling (150 ms sleep) until complete.
 
 ### Relationship to Preload.xml
 
@@ -145,30 +124,10 @@ Both files serve the same purpose (declaring preload assets) but in different fo
 
 Both are read from every loaded archive in sequence. Results are merged before NGDP streaming begins.
 
-## Load Pipeline Function Signatures
-
-```c
-void __fastcall Preload__LoadAndStream(
-    void   *context,     // preload context (callbacks at [1],[3],[5])
-    void   *progress,    // progress tracking struct
-    char   *cancel_flag  // set to 1 to abort
-);
-// Combined preload pipeline: reads Preload.xml + PreloadAssetDB.txt from
-// all loaded archives, resolves asset types, issues NGDP download requests.
-```
-
-```c
-void PreloadAssetDB__StaticInit();
-// Registers "PreloadAssetDB.txt" in serialization catalog.
-```
-
-```c
-void PreloadXml__StaticInit();
-// Registers "Preload.xml" in serialization catalog.
-```
+Both file types are registered by name (`PreloadAssetDB.txt`, `Preload.xml`) in the engine's serialization catalog.
 
 ## Relationship to Other Systems
 
 - **DocumentInfo** ([document-info.md](document-info.md)): The `<Preload>` section in DocumentInfo XML declares high-level preload hints (`GameLink:Type;Name`, `AssetFile;Path`, `Bank;Name`). PreloadAssetDB.txt provides the detailed per-entry asset dependency graph that the engine uses for actual pre-fetching.
-- **NGDP Reader**: Resolved assets are streamed via `NGDP__StreamingCoord__RequestFile` — the streaming coordinator queues downloads through the NGDP CDN backend.
-- **VFS Reader**: `ArchiveManager__FindReaderForFile` locates the preload files within loaded archives.
+- **NGDP Reader**: Resolved assets are streamed via the NGDP streaming coordinator's file request routine queues downloads through the NGDP CDN backend.
+- **VFS Reader**: The archive manager's per-file reader lookup locates the preload files within loaded archives.
