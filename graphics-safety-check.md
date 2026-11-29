@@ -1,41 +1,36 @@
 # Graphics Safety Check
 
-> Called from `Game__PostSingleInstanceInit` callback #4 — see [entrypoint-and-activation.md](entrypoint-and-activation.md).
+> Runs as the fourth and last callback of the post-single-instance-init step.
 
 ## Overview
 
-`Graphics__ValidateAndLogSafety` is the fourth and final function invoked by `Game__PostSingleInstanceInit`. Unlike the three preceding diagnostic loggers, this function can **actively modify state** — it may force the graphics quality CVar to a safe default if the current setting exceeds hardware capability.
+The graphics safety check is the fourth and final function invoked by the post-single-instance-init callback. Unlike the three preceding diagnostic loggers, this function can **actively modify state** — it may force the graphics quality CVar to a safe default if the current setting exceeds hardware capability.
 
-```c
-void __fastcall Graphics__ValidateAndLogSafety(
-    LPCRITICAL_SECTION log_cs,   // log output critical section
-    int                col_width  // column alignment = 2 * col_width
-);
-```
+It takes the log output critical section and a column width (log alignment is `2 * col_width`).
 
 ## Quality Preset Calibration
 
 The function is skipped entirely if the GFX device is not yet initialized or if the calibration has already run this session.
 
-On first run, the function iterates through **13 graphics quality presets** stored in `g_GraphicsPresetTable`. For each preset index (0–12), it checks whether the quality value stored in the preset matches the computed maximum quality for that hardware:
+On first run, the function iterates through **13 graphics quality presets** stored in the graphics preset table. For each preset index (0–12), it checks whether the quality value stored in the preset matches the computed maximum quality for that hardware:
 
 ```c
-if (preset->quality_value != Graphics__ComputeMaxQualityForPreset(i, current_quality))
+if (preset->quality_value != ComputeMaxQualityForPreset(i, current_quality))
 ```
 
-`Graphics__ComputeMaxQualityForPreset` walks down from the requested quality level, checking each preset entry's hardware requirements (CPU feature level, CPU MHz) against the system's actual specs. It returns the highest level the hardware can support.
+The per-preset maximum quality calculation walks down from the requested quality level, checking each preset entry's hardware requirements (CPU feature level, CPU MHz) against the system's actual specs. It returns the highest level the hardware can support.
 
 If any preset fails the check, the quality CVar is forced to **5** (the safe default):
 
 ```c
-CVariableT_int__SetValue_inner(&g_CVar_GraphicsQuality, 5, 0, &params);
+set graphics quality level = 5;   // forced safe default
 ```
 
 After calibration completes, a flag is set to prevent re-running in the same session.
 
 ### Preset Table Layout
 
-`g_GraphicsPresetTable` holds 13 entries. Each entry contains:
+The preset table holds 13 entries. Each entry contains:
 - A pointer to a quality config object
 - A quality values array (5 entries, indexed by quality level 0–4)
 - Minimum CPU feature level required
@@ -44,7 +39,7 @@ After calibration completes, a flag is set to prevent re-running in the same ses
 ## Graphics Quality Safety
 
 ```c
-int Graphics__GetGPUCapabilityTier();
+int GetGPUCapabilityTier();
 // Returns GPU tier (0–4) based on:
 // 1. Direct D3D capability query
 // 2. Fallback: VendorID/DeviceID lookup
@@ -52,7 +47,7 @@ int Graphics__GetGPUCapabilityTier();
 // If tier > GPU tier clamp AND VRAM < 2500 MB, clamp to the configured upper limit.
 ```
 
-The current quality tier from `Graphics__GetGPUCapabilityTier` is compared against the active quality level in `g_GraphicsQualityLevel`. If the requested quality exceeds the GPU's capability tier:
+The current quality tier from the GPU capability tier query is compared against the active graphics quality level. If the requested quality exceeds the GPU's capability tier:
 
 - Log: `<Graphics.Quality>  unsafe`
 - Otherwise: `<Graphics.Quality>  safe`
@@ -60,7 +55,7 @@ The current quality tier from `Graphics__GetGPUCapabilityTier` is compared again
 ## Texture Quality Safety
 
 ```c
-bool __fastcall Graphics__GetPresetTextureQuality(
+bool GetPresetTextureQuality(
     unsigned int preset_idx,   // quality preset index
     int         *out_quality   // output: texture quality value
 );
@@ -71,7 +66,7 @@ bool __fastcall Graphics__GetPresetTextureQuality(
 If the function returns false (quality >= 5, unconstrained), the texture quality is reported as `"safe"`. Otherwise, the maximum texture quality for the hardware is computed:
 
 ```c
-int Graphics__ComputeMaxTextureQuality();
+int ComputeMaxTextureQuality();
 // Combines VRAM-based limit with GPU-tier-based limit.
 // Returns min(VRAM_limit, GPU_limit).
 ```
@@ -79,7 +74,7 @@ int Graphics__ComputeMaxTextureQuality();
 ### VRAM Thresholds
 
 ```c
-int Graphics__ComputeMaxTextureQuality_VRAM();
+int ComputeMaxTextureQualityFromVRAM();
 // VRAM thresholds:
 //   > ~768 MiB  → tier 4
 //   > ~384 MiB  → tier 2
@@ -99,10 +94,10 @@ int Graphics__ComputeMaxTextureQuality_VRAM();
 | 3–4 | 3 |
 | 5+ | uncapped (use VRAM limit) |
 
-If the preset's texture quality exceeds `ComputeMaxTextureQuality`:
+If the preset's texture quality exceeds the maximum texture quality:
 - Log: `<Graphics.Texture>  unsafe`
 - Otherwise: `<Graphics.Texture>  safe`
 
 ## CVar Integration
 
-The validated quality result is written to `g_CVar_GraphicsQuality` via `CVariableT_int__SetValue_inner`. This CVar controls the active graphics quality level used throughout the engine. A forced value of **5** represents the safe fallback preset when hardware capability checks fail.
+The validated quality result is written to the graphics quality setting (the preset is named by the `graphicsQuality` CVar, see [cvariable-list.md](cvariable-list.md)). This setting controls the active graphics quality level used throughout the engine. A forced value of **5** represents the safe fallback preset when hardware capability checks fail.

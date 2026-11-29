@@ -65,10 +65,11 @@ Every type descriptor begins with a single **typeTag** byte:
 
 ```
 Bit 7       Bit 6       Bits [5:0]
-simpleBounds  (reserved)   type kind (1-16)
+simpleBounds  obfuscated   type kind (1-16)
 ```
 
 - **Bits [5:0]**: Type kind, values 1 through 16
+- **Bit 6**: The `obfuscated` flag. The type's wire member order is permuted and filler bits are inserted (see §7). Observed only on Struct: in 96921, 1,219 of 9,987 Battlenet types and 488 of 4,038 Battlenet_Client types carry it, and none in NNet_Game, Battlenet_Achievement or NBlizzardAgent. In 94137 the flag agrees with 96921 on all 3,694 shared type names, so it is stable across branches even though the permutations are not. A type with the flag set cannot be encoded without its per-type table.
 - **Bit 7**: The `simpleBounds` flag. Controls two things:
   1. For BoundsField types: whether the range is single-value (set) or explicit min/max (clear)
   2. For composite types (Struct/Choice/Enum): whether fieldCount is implicit (`bound - base + 1`) or explicitly encoded
@@ -218,6 +219,17 @@ TypeId lookup by field index:
 - Simple mode: `typeId = bswap32(codeInfoData[4 * fieldIdx])`
 - Explicit mode: `typeId = bswap32(codeInfoData[fieldCount * stride + 4 * fieldIdx])` where `stride = 1 << (kind >> 1)`
 
+**Output offsets** come from the per-type chain entry in the CodeInfo data table (section 5):
+```
+chain entry -> [structSize:u64] [offset0:u64] [offset1:u64] ... [offsetN-1:u64] [callback pointers ...]
+```
+Offsets are the in-memory member offsets, in declaration (field index) order. Verified on build 96883 (Battlenet namespace):
+- `S2Map::InfoBase` (typeId 4666): `680, 0, 8, 48, 52, 53, 54, 56, 64, 408, ..., 672, 677, 678`, i.e. struct size 680 followed by the 28 member offsets.
+- `S2Map::Info` (4663): `992, 0, 680`.
+- `S2Map::Handle` (934): `8, 0, 4`.
+
+The qwords after the offsets are function pointers, not per-field typeIds; typeIds come from the bytecode (above).
+
 #### 4.5.2 Choice Inline Data
 
 **Simple bounds mode** (bit 7 set — tags are contiguous `base..bound`):
@@ -283,7 +295,7 @@ For each type, `codeInfoData[typeId + 1]` contains either:
 - **N**: `codeInfoNext = &codeInfoData[N]` (index into the table)
 
 The chain data meaning depends on the type:
-- **Struct**: `[fieldCount:u64] [typeId0:u64] [typeId1:u64] ...` — per-field typeIds
+- **Struct**: `[structSize:u64] [offset0:u64] ... [offsetN-1:u64]` — in-memory member offsets in declaration order (section 4.5.1; verified on 96883)
 - **Enum**: `[byteWidth:u64]` — output field size in bytes
 - **Other types**: varies by usage
 

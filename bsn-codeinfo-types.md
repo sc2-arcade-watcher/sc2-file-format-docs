@@ -17,7 +17,7 @@ The CodeInfo context is a runtime struct initialized for each type lookup. It is
 | `typeInfoPtr` | `const u8*` | Bytecode cursor (advances past parsed data) |
 | `dumpInfoPtr` | `const u8*` | Dump info for this type |
 | `codeInfoNext` | `const u64*` | Pointer into codeInfoData table (chain data) |
-| `typeTag` | `u8` | Raw tag: bit7=simpleBounds, bits[5:0]=kind |
+| `typeTag` | `u8` | Raw tag: bit7=simpleBounds, bit6=obfuscated, bits[5:0]=kind |
 
 The base constructor:
 1. Stores `protocol`, `typeId`
@@ -104,7 +104,7 @@ All decoders are dispatched by `BSN::Decoder::Dispatch`, switching on `typeTag &
 3. `GetTagField(codeInfo, tagValue, &tagIndex)` — map tag to field index
    - If not found and `isOpen`: return 4 (unknown variant, graceful)
    - If not found and `!isOpen`: return 1 (error)
-4. Call vtable method to set discriminator in output buffer, get variant pointer
+4. Call the output object's discriminator setter in output buffer, get variant pointer
 5. `GetFieldTypeId(codeInfo, tagIndex, &fieldTypeId)` — look up variant type
 6. `Dispatch(decoder, {protocol, fieldTypeId, variantPtr})` — recursive decode
 
@@ -187,7 +187,7 @@ No-op. No bits read, nothing written.
 ### 4.1 Decoder State
 
 ```
-decoder[0] = vtable pointer (refill callback at vtable+8)
+decoder[0] = callback table pointer (refill callback in its second slot)
 decoder[1] = buffer pointer (const u8*)
 decoder[2] = total bit capacity
 decoder[3] = current bit position
@@ -205,7 +205,7 @@ ReadBitsOffset(decoder, outValue, boundsStruct):
     loop:
         bitPos = decoder[3]
         if bitPos >= decoder[2]:
-            err = decoder->vtable->refill(decoder)   // vtable+8
+            err = decoder->refill(decoder)   // refill callback
             if err: return err
             if still exhausted: return 2              // ERR_UNDERFLOW
 

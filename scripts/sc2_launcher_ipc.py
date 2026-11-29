@@ -90,8 +90,8 @@ class SC2LauncherIPC:
     # -----------------------------------------------------------------------
     FLAG_NET_STRINGS = 0x002  # network session strings present (join/host tokens)
     FLAG_REPLAY_META = 0x008  # replay metadata present at payload+0x1EDC
-    FLAG_SSO_ARG     = 0x080  # SSO argument flag
-    FLAG_SSO_IPC     = 0x100  # SSO IPC flag (also gates capability flag)
+    FLAG_BIT7        = 0x080  # set by the game on dispatch
+    FLAG_BIT8        = 0x100  # set by the game on dispatch; also gates the capability flag
     FLAG_CAPABILITY  = 0x200  # capability flag
 
     # -----------------------------------------------------------------------
@@ -386,8 +386,8 @@ class SC2LauncherIPC:
         flag_parts = []
         if flags & self.FLAG_NET_STRINGS: flag_parts.append("NET_STRINGS")
         if flags & self.FLAG_REPLAY_META: flag_parts.append("REPLAY_META")
-        if flags & self.FLAG_SSO_ARG:     flag_parts.append("SSO_ARG")
-        if flags & self.FLAG_SSO_IPC:     flag_parts.append("SSO_IPC")
+        if flags & self.FLAG_BIT7:        flag_parts.append("BIT7")
+        if flags & self.FLAG_BIT8:        flag_parts.append("BIT8")
         if flags & self.FLAG_CAPABILITY:  flag_parts.append("CAPABILITY")
         flags_str = " | ".join(flag_parts) if flag_parts else "(none)"
         print(f"  flags              [+0x{self.OFF_PAYLOAD_FLAGS:02X}] = 0x{flags:08X}  {flags_str}")
