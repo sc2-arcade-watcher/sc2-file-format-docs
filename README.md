@@ -4,7 +4,7 @@ File format specifications for files stored inside StarCraft II archives (SC2Map
 
 A partial research publication: findings from reverse engineering of the SC2 client, edited for portability (tooling-specific details such as addresses and internal symbol names are removed). Coverage is selective and grows with interest and available time; no support or release schedule is implied.
 
-> Source: sc2-ida-mcp-setup @ `9ba116fc88393f7ca17b30b0ec26fc5686c14f50` (private), commit 1791 of 2026-11-30
+> Source: sc2-ida-mcp-setup @ `9f6afe93acf4b6bd928a220bb5767dbb97194860` (private), commit 1827 of 2026-11-30
 
 ---
 
@@ -84,7 +84,7 @@ This information is shared discreetly and in good faith with the StarCraft II mo
 |------|--------|
 | [terrain-loading-pipeline.md](terrain-loading-pipeline.md) | Terrain load sequence: **7-file load order**, CPU vs GPU texture-mask path, terrain vertex (40 B) and dequantization, error handling, editor writer |
 | [terrain-runtime-api.md](terrain-runtime-api.md) | Terrain queries: height sampling, raycast (DDA + Möller–Trumbore), coordinate conversion, cliff levels, height brush, terrain regions |
-| [render-sim-pipeline.md](render-sim-pipeline.md) | Per-frame pipeline: **20-stage tick order**, GFX error codes, sim/render/post-render phases, FPS throttle and vsync, device reset, fog-of-war smoothing |
+| [render-sim-pipeline.md](render-sim-pipeline.md) | Per-frame pipeline: **20-stage scene/render order**, GFX error codes, visual scene/render/post-render phases, device reset and fog-of-war smoothing; presentation timing is linked separately |
 | [graphics-safety-check.md](graphics-safety-check.md) | Graphics quality validation: **13 presets** with CPU/GPU/VRAM requirements, GPU tier → texture quality, VRAM thresholds |
 | [telemetry.md](telemetry.md) | Client telemetry: context and metric-slot layout, metric ids and producers, timed sections, FPS windows and PerfNotifier reports, memory-statistics record, the Battle.net SDK `poll` / `file` request routes |
 
@@ -139,6 +139,10 @@ This information is shared discreetly and in good faith with the StarCraft II mo
 | File | Covers |
 |------|--------|
 | [engine-overview.md](engine-overview.md) | Engine domains (subsystems), how functions were assigned to them and the measured precision, the dependency graph, and the start-up / per-map load / frame / shutdown order |
+| [frame-and-clocks.md](frame-and-clocks.md) | Frame order and guards, gameplay and display clocks, pause/replay/listen stepping, input modes and queue-service order |
+| [rendering-and-presentation.md](rendering-and-presentation.md) | Render gates, interpolation, present/FPS ring, throttling, slow-operation window and movie-frame rounding |
+| [loading-and-shutdown.md](loading-and-shutdown.md) | Match end versus next-map reset and process quit, numeric states, nested loading pumps and traced cleanup lifetimes |
+| [include/sc2/frame.hpp](include/sc2/frame.hpp) | Generated frame lanes, guarded phases and fixed-point clock constants as C++17 data (MIT) |
 | [include/sc2/lifecycle.hpp](include/sc2/lifecycle.hpp) | The lifecycle tables as `constexpr` C++17 data, ordering guarantees as `static_assert`s (MIT) |
 | [include/sc2/](include/sc2/) | Reference type layouts, one header per domain plus `base.h` and the umbrella `sc2.h`; every size and offset `static_assert`-ed (MIT) |
 | [data/domain-graph-96921.json](data/domain-graph-96921.json) | Domain-to-domain call counts and label precision |
@@ -202,7 +206,7 @@ Account security, anti-cheat and game protections are deliberately not published
 | Engine variables registry | CVar registry and variable system internals beyond the published CVar list |
 | UI framework internals | Frame-class behaviour, screens, dialogs, input routing, editor overlay |
 | Profile record decoding | Toon profile record layouts and decoder |
-| Simulation and frame loop | Tick order, clocks, missile lifecycle, per-frame pipeline (source of the timing evidence cards) |
+| Simulation lifecycle details | Deeper trigger, unit, missile and effect lifecycle beyond the published frame-and-clock reference and timing evidence cards |
 | Input and cursor | Input dispatch modes, device topology, cursor catalog |
 | Graphics device and headless rendering | Render-API enum and selection, unbound-sampler behaviour, sim/render separation |
 | Process start and launch modes | Entry chain, launch modes and CLI, map-load session, menu subsystem manager, Battle.net init order |
