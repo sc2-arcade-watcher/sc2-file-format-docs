@@ -116,8 +116,8 @@ struct NGDPVersionEntry {              // 64 bytes (0x40)
     /* +0x00 */ (object header, 8 bytes)
     /* +0x08 */ uint32_t  ref_count;     // shared ownership count
     /* +0x0C */ uint32_t  _pad;
-    /* +0x10 */ int32_t   info_20;       // copied from version-info header field +0x20 (initialised to -1); meaning unknown
-    /* +0x14 */ int32_t   info_1C;       // copied from version-info header field +0x1C; meaning unknown
+    /* +0x10 */ int32_t   build_number;  // from the version-info header (format version >= 2); -1 = not loaded
+    /* +0x14 */ uint32_t  version_aux;   // the 32-bit value stored next to the build number in the header; meaning unknown
     /* +0x18 */ uint8_t   version_key[16];  // key the version table is searched by (compared in the acquire-by-key lookup)
     /* +0x28 */ uint8_t   active_key[16];   // active content key: the 16-byte key used to fetch the live build config
     /* +0x38 */ void     *version_handle;   // 24-byte handle (ref-counted) pointing at the 136-byte parsed version info

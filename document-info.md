@@ -141,17 +141,17 @@ struct DocumentInfo {                         // ~1640 bytes (0x668)
 
     // --- Editor state ---
     /* +0x1F0 */ int              field_1F0;
-    /* +0x1F8 */ SSOString256     editor_cmd0; // capacity 256, 264 bytes (string block, copied as a unit)
+    /* +0x1F8 */ SSOString256     website_url; // capacity 256, 264 bytes: DocInfo/Website
 
     // --- Session state path ---
-    /* +0x300 */ SSOString260     session_path; // capacity 260, 272 bytes (SessionState entry)
+    /* +0x300 */ SSOString260     icon_path; // capacity 260, 272 bytes: DocInfo/Icon (path entry)
     /* +0x410 */ unsigned int     path_byte_len;
     /* +0x414 */ int64_t          path_dir_ext_cache; // -1,-1 (dir_sep + ext_sep packed)
     /* +0x41C */ int              path_ext_sep;       // -1
 
     // --- Additional fields ---
     /* +0x420 */ int              field_420;
-    /* +0x428 */ SSOString256     editor_cmd1; // capacity 256, 264 bytes (string block, copied as a unit)
+    /* +0x428 */ SSOString256     tutorial_file; // capacity 256, 264 bytes: DocInfo/Tutorial/File
 
     /* +0x530 */ short            field_530;
     /* +0x532 */ short            field_532;
@@ -160,7 +160,7 @@ struct DocumentInfo {                         // ~1640 bytes (0x668)
     /* +0x53C */ int              field_53C;
     /* +0x540 */ int              field_540;
 
-    /* +0x548 */ SSOString256     editor_cmd2; // capacity 256, 264 bytes (string block, copied as a unit)
+    /* +0x548 */ SSOString256     cluster_parent; // capacity 256, 264 bytes: DocInfo/ClusterParent
 
     // --- Dynamic descriptor array ---
     /* +0x650 */ unsigned int     desc_count;
@@ -191,23 +191,23 @@ When the archive loader constructs the struct, fields are initialized to:
 | `locale0`, `locale1` | SSOString80 empty |
 | `description` | SSOString(300), case_flag=1 |
 | `field_1F0` | 0 |
-| `editor_cmd0` | SSOString256 empty |
-| `session_path` | SSOString260 empty |
+| `website_url` | SSOString256 empty |
+| `icon_path` | SSOString260 empty |
 | `path_dir_ext_cache` | -1 (not computed) |
 | `path_ext_sep` | -1 (not computed) |
 | `field_420` | 0 |
-| `editor_cmd1` | SSOString256 empty |
+| `tutorial_file` | SSOString256 empty |
 | `field_530` | 0 |
 | `field_534` | 0 |
 | `field_538..field_53C` | 2 (as int64) |
 | `field_540` | 0 |
-| `editor_cmd2` | SSOString256 empty |
+| `cluster_parent` | SSOString256 empty |
 | `desc_count` | 0 |
 | `desc_capacity` | 0 |
 | `desc_flags` | 64 |
 | `desc_array` | NULL |
 
-A deep copy duplicates 7 SSOStrings, 2 LocaleStrings, 3 SSOString256 string blocks, 1 SessionState entry, the scalar fields, and the dynamic int32 array. Destruction frees the heap buffers of the 7 SSOStrings (at +0x008, +0x060, +0x0B8, +0x1F8, +0x300, +0x428, +0x548) and the array at +0x660.
+A deep copy duplicates 7 SSOStrings, 2 LocaleStrings, 3 SSOString256 strings (website URL, tutorial file, cluster parent), 1 SessionState entry, the scalar fields, and the dynamic int32 array. Destruction frees the heap buffers of the 7 SSOStrings (at +0x008, +0x060, +0x0B8, +0x1F8, +0x300, +0x428, +0x548) and the array at +0x660.
 
 ## Load Pipeline
 
@@ -239,4 +239,4 @@ struct MapDocument {                          // large struct, partial
 - **[document-header.md](document-header.md)**: Both are files within SC2 archives. DocumentHeader is binary; DocumentInfo is structured/XML. DocumentHeader handles dependency chains; DocumentInfo holds document metadata.
 - **[mapinfo.md](mapinfo.md)**: Loaded by the same archive loader. DocumentInfo is read first, then MapInfo. Map dimensions from MapInfo are converted to world-space coordinates.
 - **[sso-string.md](sso-string.md)**: Uses SSOString8 (16B), SSOString256 (264B), SSOString260 (272B), and a custom SSOString300 (312B, capacity 300).
-- **String blocks**: three SSOString256 blocks at +0x1F8, +0x428, +0x548 are copied as a unit when the DocumentInfo is copied (their role is not confirmed; an earlier reading as editor command headers is unverified).
+- **Strings from the XML:** +0x1F8 `Website`, +0x300 `Icon`, +0x428 `Tutorial/File`, +0x548 `ClusterParent`.

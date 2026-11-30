@@ -329,7 +329,7 @@ The game accepts 12 incoming codes: `0, 1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13`. Co
 |------|---------|--------|
 | 0 | Graphics reset | If the window is unfocused, resets the graphics device |
 | 1 | Map load | Loads or reloads the map named in the stream, resolves the test-mod dependencies, and shows and focuses the game window. **Requires `-reloadcheck`.** |
-| 2 | Enumerate instances | Iterates the game instances and returns an enumeration block, filtered by type flags 1, 2 and 5 |
+| 2 | Push scene settings | For every game instance whose type matches the mask (bit 0 → type 1, bit 1 → type 2, bit 2 → type 5) copies the 744-byte scene-settings block into it. The 256 scene entries are part of the wire stream but are not read by the client |
 | 3 | Camera read | Reads the 18 camera parameters (x 4096 fixed-point) and replies with code 4 |
 | 4 | Camera set | Sets camera position and orientation from the 18 parameters |
 | 5 | Scene-object placement | Places doodads and point entities, then reloads the cinematic scene |
@@ -409,5 +409,5 @@ When the `run` CVar changes, the game matches the path extension (`.SC2Map` = la
 | `+135268` | session launch mode = 2 | constant |
 | `+135304` | test-config path (`SSOString260`) | `testconfig` CVar (see the test-config channel note) |
 | `+135576` | path metadata of that string: byte length, then three cached separator positions (-1 when unset) | derived |
-| `+135632` | race (P / T / Z -> 2 / 0 / 1) | `race` CVar |
-| `+135635` | speed (P / T / Z -> 2 / 0 / 1) | `speed` CVar |
+| `+135632` | AI race (P / T / Z -> 2 / 0 / 1; Terran 0, Zerg 1, Protoss 2) | `aiRace` CVar |
+| `+135635` | user race (same mapping; not a game speed) | `userRace` CVar |
