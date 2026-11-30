@@ -2,16 +2,16 @@
 
 Observed on S2C 5.0.15.96921.
 
-How a single client frame advances the simulation and renders. The outer per-frame update routine runs a longer phase pipeline; this document covers the render-and-simulation tick it calls.
+The detailed scene/render pipeline within a client frame. The fixed gameplay step runs earlier in the net tick; see [Frame and clocks](frame-and-clocks.md). Presentation timing and scalar layouts are documented in [Rendering and presentation](rendering-and-presentation.md).
 
 ## Overview
 
-The render-and-simulation tick is the per-frame step that orchestrates both simulation advancement and rendering. The per-frame update calls it, followed by a dead-actor flush, as:
+The scene/render tick advances visual scenes and renders; it does not drive the fixed gameplay step. The per-frame update calls it, followed by a dead-actor flush, as:
 
 ```c
 if (!headless && gameUIReady) {
     // The headless check always returns false in the S2C build
-    RenderAndSimTick(frame_delta, sim_ticks, movieEncoderActive);
+    RenderAndSimTick(frame_delta, sim_delta_ms, movieEncoderActive);
     FlushDeadActorsAfterSimTick();
 }
 ```
@@ -24,7 +24,7 @@ The tick executes a 20-stage sequence each frame:
  1. If the window is minimized -> early exit (no tick)
  2. Graphics device render entry: acquire the GPU lock; exit if the GPU is not ready
       D3D9: reports "not ready" when the device is lost (window in background), so the
-      frame loop spins at thousands of iterations per second.
+      present throttle is skipped; other waits can still pace the outer loop.
       Stub device: always ready.
  3. Headless check -> always false in the S2C build
  4. -listen advance gate:
@@ -40,8 +40,8 @@ The tick executes a 20-stage sequence each frame:
  8. UI render pump; on error it propagates the graphics error code
  9. Fog-of-war GPU smoothing compute pass
 10. Frame context push (80-byte block copied into the per-frame render context)
-11. UI tick-and-render, phase 0 -> SIMULATION STEP only
-      recursive simulation advance (scene, frame_delta_ms, sim_ticks)
+11. UI tick-and-render, phase 0 -> SCENE ADVANCE only
+      recursive simulation advance (scene, frame_delta_ms, sim_delta_ms)
 12. UI tick-and-render, phase 1 -> RENDER STEP
       builds and submits the render list
 13. Scene context pop + profiler hooks
@@ -106,15 +106,15 @@ The UI tick-and-render routine is called three times per frame with a phase argu
 
 | Phase | Purpose | Key Operations |
 |-------|---------|---------------|
-| 0 | Simulation only | recursive simulation advance, physics steps, pending tick list drain, deferred event flush |
+| 0 | Scene advance | recursive visual-scene advance, scene physics, pending tick list drain, deferred event flush |
 | 1 | Render | Child frame traversal, render list finalize and submit |
 | 2 | Post-render | Effect layers, render list submit |
 
 All phases share the common path: frame context push/pop, GPU sync, 16-slot child frame loop, and HUD/overlay/modal frame traversal.
 
-### Phase 0 - Simulation Step
+### Phase 0 - Scene Advance
 
-The simulation phase performs, in order:
+The visual-scene phase performs, in order:
 
 1. Get viewport dimensions
 2. Compute sim-to-render scale factors
@@ -125,9 +125,9 @@ The simulation phase performs, in order:
 7. Post-sim flush
 8. Recursive simulation advance (final step)
 
-### Recursive Simulation Advance
+### Recursive Scene Advance
 
-The final sim advance in phase 0 selects the frame delta based on the scene's flags and runs the per-scene sim step. It lazily allocates and caches a render node for the scene (inheriting color, alpha and visibility state from the parent node when the scene's dirty bit is set), then recurses into child scenes through the intrusive child list.
+The final scene advance in phase 0 selects the frame delta based on the scene's flags and runs the per-scene advance callback. It lazily allocates and caches a render node for the scene (inheriting color, alpha and visibility state from the parent node when the scene's dirty bit is set), then recurses into child scenes through the intrusive child list.
 
 ## Frame Context Stack
 
@@ -148,12 +148,7 @@ The frame context is 80 bytes (20 dwords). Notable dwords: `[14]` flags (bit 28 
 
 The present-and-throttle step performs the D3D present and an optional sleep to hit the configured frame rate target. It always returns `e_gfxOk`, and the frame-end flag is cleared after present.
 
-Throttle logic:
-1. Compute frame time via a monotonic microsecond timer; convert to seconds
-2. Write into a 12-slot circular float ring buffer
-3. FPS estimate derived from the ring buffer; written to the frame-time stats slot
-4. Frame spike detection: if delta > 100 ms and FPS >= 20, compute ms overshoot and accumulate in stats counters
-5. Every 60 seconds: flush FPS stats
+Timing and FPS use a nanosecond timer truncated to 32 bits, then converted to milliseconds. The 12-slot ring spans 11 present intervals, giving `fps = 11000 / (newest_ms - oldest_ms)`. Non-positive spans leave the previous estimate unchanged. Adjacent intervals above 100 ms with FPS >= 20 count as hitches. The full formula, wrap behavior and examples have one owner: [Rendering and presentation](rendering-and-presentation.md#timestamp-ring-and-fps).
 
 **Throttle sleep:**
 ```c
