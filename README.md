@@ -4,7 +4,7 @@ File format specifications for files stored inside StarCraft II archives (SC2Map
 
 A partial research publication: findings from reverse engineering of the SC2 client, edited for portability (tooling-specific details such as addresses and internal symbol names are removed). Coverage is selective and grows with interest and available time; no support or release schedule is implied.
 
-> Source: sc2-ida-mcp-setup @ `3c3c6b771bb6389ae260a7dee165f61ade5bad9e` (private), commit 1714 of 2026-11-30
+> Source: sc2-ida-mcp-setup @ `542788b414bf1df3ec68f7e82e6f1282aa5a4aed` (private), commit 1769 of 2026-11-30
 
 ---
 
@@ -160,6 +160,12 @@ Topics that are researched but not yet published here. *Planned* topics will be 
 Account security, anti-cheat and game protections are deliberately not published here, and issues are not the place for them. If your work runs into one of them (a vulnerability report, preservation, research, a tool that hit a protected area), write to talv@sc2arcade.com and say what you are working on; an answer is not guaranteed.
 
 <!-- roadmap:begin -->
+### Upcoming
+
+| Topic | Covers |
+|-------|--------|
+| Telemetry | Client telemetry events and transport |
+
 ### Planned
 
 | Topic | Covers |
@@ -176,10 +182,9 @@ Account security, anti-cheat and game protections are deliberately not published
 | Log output and diagnostic dumps | Log levels, channels and file format; fields of the diagnostic, game-context and game-session dumps |
 | Splat and projector rendering | Shader permutation key, material layer selection, symptom-to-cause guide for map makers |
 | Texture resolution | Texture lookup chain and the missing-texture path (extends dds-lvl0-mips) |
-| SC2API raw client | Request preconditions, error tables and verified quirks (e.g. debug commands that do nothing); identified internal-only commands; a small diagnostic client (protocol files from Blizzard's MIT-licensed s2client-proto) |
+| SC2API raw client | Request preconditions and error strings per command, verified quirks (DebugGameState gas has no handler, Blizzard/s2client-proto#196), the two internal-only commands (warmstart_game, take_over), a small diagnostic client (protocol files from Blizzard's MIT-licensed s2client-proto) |
 | Editor IPC test-config channel | Why map-load code 1 leaves lobby attributes unset and which channel carries them (extends game-editor-ipc) |
 | Pathing and avoidance | Ground movement loop, avoidance, paused-unit wake behaviour (map-maker facing) |
-| Telemetry | Client telemetry events and transport |
 | Engine runtime internals | Module catalog, static initializers, slab allocator, query console, assert/crash flow |
 | BSN Hard codec and wire layouts | Hard-codec encoding, solved per-method wire layouts, decoder |
 | Simulation timing raw measurements | Measured data behind the timing evidence cards |
