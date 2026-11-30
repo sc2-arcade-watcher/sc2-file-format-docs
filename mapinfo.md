@@ -159,7 +159,7 @@ Offset  Size  Field                Ver    Notes
 //   +0x18 QWORD invert         — 1=checkbox polarity inverted (only entry [6] bit 12)
 // Set by Options tab (the Options tab's dialog-to-core routine)
 // and the Loading tab
-enum __bitmask MapInfoGameOptionsFlags : uint32_t {
+enum MapInfoGameOptionsFlags : uint32_t {   // bit flags
     GAMEOPTS_DISABLE_REPLAY            = 0x00001,  // bit  0 — Disable Replay Recording
     GAMEOPTS_WAIT_FOR_KEY              = 0x00002,  // bit  1 — Wait For Key (Loading tab)
     GAMEOPTS_DISABLE_TRIGGER_PRELOAD   = 0x00004,  // bit  2 — Disable Trigger Preloading

@@ -112,14 +112,15 @@ struct NGDPBuildConfigData {       // 80 bytes
 An object holds the two content keys of the currently active CASC build; a process-wide pointer refers to it.
 
 ```c
-struct NGDPVersionEntry {              // allocation size measured as 56 bytes, but the listed fields extend to +0x40 (unreconciled)
+struct NGDPVersionEntry {              // 64 bytes (0x40)
     /* +0x00 */ (object header, 8 bytes)
-    /* +0x08 */ uint64_t  field_08;      // role TBD
-    /* +0x10 */ uint32_t  build_id;      // integer version ID
-    /* +0x14 */ uint32_t  _pad;
-    /* +0x18 */ __int128  content_key1;  // first content key (compared against the all-zero sentinel)
-    /* +0x28 */ __int128  content_key2;  // active content key (the 16-byte key used to fetch the live build config)
-    /* +0x38 */ uint64_t  vfs_reader;    // installed VFS reader session handle
+    /* +0x08 */ uint32_t  ref_count;     // shared ownership count
+    /* +0x0C */ uint32_t  _pad;
+    /* +0x10 */ int32_t   info_20;       // copied from version-info header field +0x20 (initialised to -1); meaning unknown
+    /* +0x14 */ int32_t   info_1C;       // copied from version-info header field +0x1C; meaning unknown
+    /* +0x18 */ uint8_t   version_key[16];  // key the version table is searched by (compared in the acquire-by-key lookup)
+    /* +0x28 */ uint8_t   active_key[16];   // active content key: the 16-byte key used to fetch the live build config
+    /* +0x38 */ void     *version_handle;   // 24-byte handle (ref-counted) pointing at the 136-byte parsed version info
 };
 ```
 
@@ -141,11 +142,11 @@ The client embeds a minimal key service for CASC/TACT content decryption. It kno
 
 | Field | Value |
 |---|---|
-| Key ID (8 bytes) | `0xD0CAE11366CEEA83` |
-| Key (16 bytes) | `26D1DCE4FFA51E32 20615A8E07614100` |
+| Key name (uint64) | `0xD0CAE11366CEEA83` (request bytes `83 EA CE 66 13 E1 CA D0`) |
+| Key (16 bytes, in order) | `004161078E5A6120321EA5FFE4DCD126` |
 | Service version | 3 |
 
-The service interface has three methods: destructor, `GetKey(key_id, key_id_len, out_key, out_cap)` (copies `min(out_cap, 16)` bytes and returns that count) and `GetVersion()`. The binary stores the key XOR-masked with a repeating `0x92` byte and unmasks it on each call.
+The service interface has three methods: destructor, `GetKey(key_id, key_id_len, out_key, out_cap)` (copies `min(out_cap, 16)` key bytes in the order shown and returns that count) and `GetVersion()`. The binary stores the key XOR-masked with a repeating `0x92` byte and unmasks it on each call.
 
 ## Download State Machine
 
@@ -266,8 +267,7 @@ struct NGDPDownloadRequest {    // 848 bytes, aligned 8
     /* +0x2C8 */ uint64_t          file_offset;        // file offset for range request
     /* +0x2D0 */ uint64_t          file_size;          // expected content size
     /* +0x2D8 */ uint32_t          priority_packed;    // priority word, byte[0] — big-endian int24
-    /* +0x2D9 */ uint8_t           priority_hi;        // priority high byte
-    /* +0x2DA */ uint16_t          priority_lo;        // priority low word
+    //              byte +1 = priority high byte, bytes +2..+3 = priority low word (overlay of priority_packed)
     /* +0x2DC */ uint32_t          _pad_2DC;
     /* +0x2E0 */ uint64_t          reader_ref;         // back-ptr to owning NGDP reader
     /* +0x2E8 */ uint64_t          callback_fn;        // completion callback fn ptr

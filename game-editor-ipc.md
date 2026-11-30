@@ -91,31 +91,33 @@ the "cmd dword" column gives it. Fields are named by role where known and by off
 struct GameEditorCommand {                         // 7,056 bytes
     /* +0x0000 */ int32    command_code;            // -1 = unset; dispatch value (0..13)
     /* +0x0008 */ SSOString260  primary_path;       // map / mod path (272 bytes: 0x0008..0x0117)
-    /* +0x0118 */ uint32  flags_118[3];             // flag bytes at +0x118..0x123
-    /* +0x0124 */ uint8   flags_124[2];             // byte flags
+    /* +0x0118 */ uint32  fixedseed;                // code 1: bool
+    /* +0x011C */ uint32  seedvalue;                // code 1
+    /* +0x0120 */ uint32  testtype;                 // code 1
+    /* +0x0124 */ uint8   difficulty;               // code 1
+    /* +0x0125 */ uint8   speed;                    // code 1
     /* +0x0126 */ uint8   _pad_126[2];
-    /* +0x0128 */ SSOString260  secondary_path;
+    /* +0x0128 */ SSOString260  secondary_path;     // code 1 strings: +0x128 / +0x238 / +0x348
     /* +0x0238 */ SSOString260  third_path;
     /* +0x0348 */ SSOString260  fourth_path;
-    /* +0x0458 */ uint32  field_458;                // scalar
-    /* +0x0460 */ void   *sub_object;               // reference-counted helper object
-    /* +0x0468 */ uint32  field_468;
-    /* +0x046C */ uint64  field_46C;
-    /* +0x0474 */ uint32  field_474;
-    /* +0x0478 */ uint32  field_478;
-    /* +0x047C */ uint8   field_47C[4];
-    /* +0x0480 */ uint8   oword_block[304];         // 19 x 16 bytes (camera / transform data?)
-    /* +0x05B0 */ uint32  dyn_array_count_1;        // dynamic array: 12-byte elements
-    /* +0x05C8 */ void   *dyn_array_data_1;
-    /* +0x05C8 */ uint8   fixed_block_5C8[384];     // 3 x 128-byte blocks
-    /* +0x0748 */ uint32  field_748;                // terrain type or similar
-    /* +0x074C */ uint8   memmove_block[0xC00];     // 3,072 bytes raw data (heightmap?)
-    /* +0x1350 */ uint8   oword_block2[96];         // 6 x 16 bytes
-    /* +0x13A8 */ sub_obj display_state;            // viewport / display sub-object
-    /* +0x1498 */ uint32  dyn_array_count_3;        // dynamic array: 84-byte elements (code 5, array B)
-    /* +0x14A8 */ uint32  dyn_array_count_4;        // dynamic array: 20-byte elements (code 5, array C)
-    /* +0x14B8 */ uint32  field_14B8;
-    /* +0x14C0 */ SSOString256  url_or_config;      // 256-char string
+    /* +0x0458 */ uint32  scene_mask;               // code 2: which parts of the scene block are set
+    /* +0x0460 */ uint8   scene_settings[744];      // code 2: scene / lighting settings (3 x 48 B, 4 x 96 B, bools, floats)
+    /* +0x0748 */ uint32  scene_entry_count;        // code 2
+    /* +0x074C */ uint8   scene_entries[0xC00];     // code 2: 256 x {int32 id (-1 = unused); uint32; uint32}; meaning unknown
+    /* +0x134C */ uint8   _pad_134C[4];
+    /* +0x1350 */ int32   cursor_delta;             // codes 3 / 4
+    /* +0x1354 */ uint32  look_active;              // codes 3 / 4
+    /* +0x1358 */ float   position[2];              // codes 3 / 4
+    /* +0x1360 */ float   camera_params[18];        // codes 3 / 4 (table below)
+    /* +0x13A8 */ uint8   input_struct[0x90];       // code 5: dword; SSOString80 at +8; count at +96 with 128-byte items; count at +120 with 104-byte items
+    /* +0x1438 */ uint32  array_b_count;            // code 5: array B, 84-byte elements
+    /* +0x1448 */ void   *array_b_data;
+    /* +0x1450 */ uint32  array_c_count;            // code 5: array C, 20-byte elements
+    /* +0x1460 */ void   *array_c_data;
+    /* +0x1468 */ uint32  code7_op;                 // code 7
+    /* +0x1470 */ SSOString260  code7_path;         // code 7
+    /* +0x1578 */ uint32  code7_count;              // code 7
+    /* +0x1588 */ void   *code7_items;              // code 7: 288-byte items
     /* +0x1590 */ ReverbSlotWire reverb;            // 88 B: codes 11 / 13 reverb body (not camera bounds)
     /* +0x15E8 */ SSOString128  field_15E8;
     /* +0x1670 */ int32   field_1670;               // default: -1
@@ -131,7 +133,8 @@ child frames of the editor panel):
 ```c
 struct CUIEditorLayer {            // 1,632 bytes, partial
     /* +0x022C */ uint32 flags;            // bit0 session open, bit1 panel notified
-    /* +0x02F0 */ uint8  prop_model[384];
+    /* +0x02D8 */ void  *hover_frame;      // frame under the cursor
+    /* +0x02F0 */ void  *info_tooltip;     // tooltip frame showing the hovered frame's info
     /* +0x0388 */ void  *editor_panel;
     /* +0x0490 */ void  *frame_tree_view;
     /* +0x0498 */ void  *desc_tree_view;
@@ -388,7 +391,7 @@ struct CVariable {                 // 0x48 bytes base header
     /* +0x30 */ void        *pOnChange;
     /* +0x38 */ uint32       regFlags;        // 1 = register in the registry
     /* +0x3C */ uint32       _pad_3c;
-    /* +0x40 */ uint64       _reserved_40;
+    /* +0x40 */ uint64       observerListHead;  // head of the change-observer list
     // typed derived objects continue past the base: +0x48 getter, +0x50 serialize, +0x58 parse, +0x60 value
 };
 ```
@@ -404,5 +407,7 @@ When the `run` CVar changes, the game matches the path extension (`.SC2Map` = la
 | `+135256` | flags dword (b0 set, b2 headless, b3 speed set, b4 fixedseed, b8 replay, b0x11 ...) | assorted |
 | `+135264` | seed value | `seedvalue` CVar (if `fixedseed`) |
 | `+135268` | session launch mode = 2 | constant |
+| `+135304` | test-config path (`SSOString260`) | `testconfig` CVar (see the test-config channel note) |
+| `+135576` | path metadata of that string: byte length, then three cached separator positions (-1 when unset) | derived |
 | `+135632` | race (P / T / Z -> 2 / 0 / 1) | `race` CVar |
 | `+135635` | speed (P / T / Z -> 2 / 0 / 1) | `speed` CVar |

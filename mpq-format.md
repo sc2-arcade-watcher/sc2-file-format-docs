@@ -372,7 +372,7 @@ struct CFileHandleMPQDir {                   // 328 bytes (0x148)
     /* +0x141 */ char             _pad[7];
 };
 
-enum __bitmask CFileOpenFlags : uint32_t {
+enum CFileOpenFlags : uint32_t {   // bit flags
     CFILE_WRITE           = 0x01,  // write mode -> create file
     CFILE_WRITE_SECONDARY = 0x02,  // secondary write flag -> sets Storm flag 0x04
     CFILE_READ_MODIFIER   = 0x04,  // read flag modifier -> storm_flags |= 1

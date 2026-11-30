@@ -88,8 +88,9 @@ struct PathRoot {                                              // 1232 bytes (0x
   /* +0x0F0 */ char*    protocol_name;                         // "starcraft"
   /* +0x0F8 */ char*    url_protocol;                          // "URL:StarCraft Protocol"
   /* +0x100 */ char*    locale_index;                          // "Index.SC2Locale"
-  /* +0x10C */ uint32_t field_10C;                             // 0
-  /* +0x110 */ uint32_t field_110;                             // 20
+  /* +0x108 */ uint8_t  cvar_default_camerafollow;             // set by the init routine (CVar "camerafollow")
+  /* +0x10C */ uint32_t cvar_default_controlgroupmode;         // set by the init routine (CVar "controlgroupmode")
+  /* +0x110 */ uint32_t cvar_default_mousescrollspeed;         // 20 (CVar "mousescrollspeed")
   /* +0x118 */ char**   base_mod_paths;                        // {"Mods/Liberty.SC2Mod","Mods/Swarm.SC2Mod","Mods/Void.SC2Mod"}
   /* +0x120 */ uint32_t base_mod_count;                        // 3
   /* +0x128 */ char**   extra_mod_paths;                       // {"Mods/Liberty.SC2Mod","Mods/War3.SC2Mod","Campaigns/Liberty.SC2Campaign"}
@@ -101,10 +102,13 @@ struct PathRoot {                                              // 1232 bytes (0x
   /* +0x13C */ float    cvar_default_soundeffectsvolume;       // 0.8 (CVar "soundeffectsvolume")
   /* +0x140 */ float    cvar_default_soundambiencevolume;      // 0.8 (CVar "soundambiencevolume")
 
+  /* +0x144 */ uint32_t cvar_default_displayunitstatus;        // set by the init routine (CVar "displayunitstatus")
+
   // --- UI Status Strings & Product Descriptors ---
+  /* +0x148 */ void*    unit_status_extra;                     // -> Unit Status Expansion Header
   /* +0x150 */ char**   unit_status_table;                     // -> Unit Status Strings
-  /* +0x158 */ void*    unit_status_extra;                     // -> Unit Status Expansion Header
-  /* +0x15C */ uint16_t field_15C;                             // 256
+  /* +0x158 */ uint32_t unit_status_count;                     // 5
+  /* +0x15C */ uint16_t field_15C;                             // 256 (low byte = voicechat default, false)
   /* +0x160 */ uint32_t product_fourcc_short;                  // 0x5332 = "S2" (little-endian)
   /* +0x168 */ char*    editor_display_name;                   // "StarCraft II Editor"
   /* +0x170 */ char*    retail_name;                           // "StarCraft II Retail"
@@ -124,11 +128,12 @@ struct PathRoot {                                              // 1232 bytes (0x
   /* +0x1C1 */ uint8_t  version_minor;                         // 0
   /* +0x1C2 */ uint8_t  version_patch;                         // 15
   /* +0x1C8 */ char*    short_name;                            // "SC2"
-  /* +0x1D0 */ char*    editor_short_name;                     // "SC2Editor"
-  /* +0x1D8 */ char*    docs_url;                              // "http://www.blizzard.com/SC2Docs/"
-  /* +0x1E8 */ char*    editor_display;                        // "StarCraft II"
-  /* +0x1F0 */ char*    editor_id;                             // "StarCraft II"
-  /* +0x1F8 */ char*    docs_url_2;                            // "http://www.blizzard.com/SC2Docs/"
+  /* +0x1D0 */ uint32_t cvar_default_RejoinSaveInterval;       // 0 (CVar "RejoinSaveInterval")
+  /* +0x1D8 */ char*    s2_tag;                                // "S2"
+  /* +0x1E0 */ char*    s2_strings_xml;                        // "S2Strings.xml"
+  /* +0x1E8 */ char*    editor_short_name;                     // "SC2Editor"
+  /* +0x1F0 */ char*    editor_display;                        // "StarCraft II"
+  /* +0x1F8 */ char*    docs_url;                              // "http://www.blizzard.com/SC2Docs/"
 
   // --- Additional File Extensions (Editor) ---
   /* +0x200 */ char*    ext_components;                        // ".SC2Components"
