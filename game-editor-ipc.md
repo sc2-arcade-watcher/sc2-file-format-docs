@@ -353,6 +353,18 @@ The game also writes commands into the Game mapping for the editor:
 
 Codes 6 and 9 exist only outbound; code 7 is bidirectional. A tool-driven map load does not produce code 6 (the game requires the editor's single-instance event to be present), so confirm a load by its side effect (loading screen or error dialog).
 
+## Request timing within a frame
+
+Observed on S2C 5.0.15.96921. The editor command dispatcher reads at most one command per frame update,
+subject to its first-frame guard. It runs after the net tick, subsystem ticks, input dispatch, rendering and
+configuration-variable flush, and before launcher response processing (including run commands).
+
+This establishes dispatch order, not a command-delivery deadline, buffered-queue capacity, response snapshot time,
+or the frame in which a command's effects finish. In particular, at-most-one command per frame does not guarantee
+that a burst is buffered or delivered in that many frames. Effects depend on the individual command handler.
+
+See [Frame and clocks](frame-and-clocks.md#5-when-requests-take-effect) for the complete servicing projection.
+
 ## Map-launch CLI
 
 The editor starts a test document in one of two ways, depending on whether a game process is already running (probed with a named event derived from the game executable path): if it is running, the editor sends **code 1** over IPC; otherwise it **spawns the game** with a command line:

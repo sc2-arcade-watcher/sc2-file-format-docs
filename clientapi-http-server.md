@@ -36,6 +36,20 @@ produced the JSON body. The game thread services pending requests once per frame
 - a response reflects state as of the current frame;
 - the response is `HTTP/1.1 200 OK` with `Content-Type: application/json`.
 
+## Request timing within a frame
+
+Observed on S2C 5.0.15.96921. The two local endpoints are serviced at different points of the frame update:
+
+| Queue | Service point |
+|---|---|
+| `/game` | After the early SC2API frame-advance phase and before the net tick |
+| `/ui` | During subsystem ticks, after the net tick and before input dispatch and rendering |
+
+The net tick may run zero or more gameplay steps. Queue-service order does not establish response snapshot time,
+handler completion, or a fixed difference in game-loop number between endpoint responses. A handler may queue work.
+
+See [Frame and clocks](frame-and-clocks.md#5-when-requests-take-effect) for the other servicing phases.
+
 ## Endpoint lifetime
 
 | Endpoint | Becomes available |
