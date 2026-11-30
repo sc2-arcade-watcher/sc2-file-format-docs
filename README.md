@@ -4,7 +4,7 @@ File format specifications for files stored inside StarCraft II archives (SC2Map
 
 A partial research publication: findings from reverse engineering of the SC2 client, edited for portability (tooling-specific details such as addresses and internal symbol names are removed). Coverage is selective and grows with interest and available time; no support or release schedule is implied.
 
-> Source: sc2-ida-mcp-setup @ `acd588585e272f1bf67fb003969a3114d7963183` (private), commit 1776 of 2026-11-30
+> Source: sc2-ida-mcp-setup @ `9ba116fc88393f7ca17b30b0ec26fc5686c14f50` (private), commit 1791 of 2026-11-30
 
 ---
 
@@ -133,6 +133,15 @@ This information is shared discreetly and in good faith with the StarCraft II mo
 | File | Covers |
 |------|--------|
 | [sim-timing-evidence.md](sim-timing-evidence.md) | 19 claim cards on missile stepping, `Wait` and periodic timers, weapon periods, time scale, missile collision, ground movement and pathing (measured on S2C 5.0.15.96921) |
+
+## Engine Overview
+
+| File | Covers |
+|------|--------|
+| [engine-overview.md](engine-overview.md) | Engine domains (subsystems), how functions were assigned to them and the measured precision, the dependency graph, and the start-up / per-map load / frame / shutdown order |
+| [include/sc2/lifecycle.hpp](include/sc2/lifecycle.hpp) | The lifecycle tables as `constexpr` C++17 data, ordering guarantees as `static_assert`s (MIT) |
+| [include/sc2/](include/sc2/) | Reference type layouts, one header per domain plus `base.h` and the umbrella `sc2.h`; every size and offset `static_assert`-ed (MIT) |
+| [data/domain-graph-96921.json](data/domain-graph-96921.json) | Domain-to-domain call counts and label precision |
 
 ## Reference Implementations
 
