@@ -107,19 +107,19 @@ inline constexpr Phase kFrame[] = {
     {Stage::frame, Domain::engine, "frame begin", ""},
     {Stage::frame, Domain::input, "input statistics update", ""},
     {Stage::frame, Domain::editor_ipc, "SC2API frame advance", ""},
-    {Stage::frame, Domain::graphics, "graphics device tick", ""},
+    {Stage::frame, Domain::graphics, "graphics device tick", "only if a graphics device exists"},
     {Stage::frame, Domain::editor_ipc, "ClientAPI game queue", ""},
-    {Stage::frame, Domain::audio, "audio engine tick", "once the in-game UI exists"},
+    {Stage::frame, Domain::audio, "audio engine tick", "only if audio is ready (set with the in-game UI)"},
     {Stage::frame, Domain::engine, "notification lists", ""},
-    {Stage::frame, Domain::battlenet, "Battle.net pump", "only with a Battle.net session"},
-    {Stage::frame, Domain::simulation, "net-session tick runs the fixed simulation step", "one simulation step per 4096 units of its step accumulator (the game clock itself advances 256 fixed-point units per step); the stepping loop stops after 500 ms of wall-clock time"},
-    {Stage::frame, Domain::simulation, "simulation step: triggers, units, AI, triggers, destroy queue", ""},
+    {Stage::frame, Domain::battlenet, "Battle.net pump", "only if a Battle.net session exists"},
+    {Stage::frame, Domain::simulation, "net-session tick runs the fixed simulation step", "only if a net session exists; one simulation step per 4096 units of its step accumulator (the game clock itself advances 256 fixed-point units per step); the stepping loop stops after 500 ms of wall-clock time"},
+    {Stage::frame, Domain::simulation, "gameplay step, zero or more per frame inside the net tick: triggers, units, AI, triggers, destroy queue", "only if in game, a step is due and ready work exists (not paused unless a single step is pending); within the 500 ms budget"},
     {Stage::frame, Domain::simulation, "game-state advance", ""},
     {Stage::frame, Domain::ui, "subsystem ticks (ClientAPI UI queue)", ""},
-    {Stage::frame, Domain::editor_ipc, "launcher session tick", ""},
-    {Stage::frame, Domain::input, "input dispatch to UI, simulation and game", ""},
+    {Stage::frame, Domain::editor_ipc, "launcher session tick", "only if the battle UI exists"},
+    {Stage::frame, Domain::input, "input dispatch: UI and simulation modes always, game mode conditionally", "game mode runs only with no net session or outside the in-game net state"},
     {Stage::frame, Domain::audio, "sound pending operations", ""},
-    {Stage::frame, Domain::graphics, "render and present", "only while the in-game UI is ready (briefly closed during the VRAM preload)"},
+    {Stage::frame, Domain::graphics, "render and present", "only if the in-game UI is ready; briefly skipped while textures are preloaded"},
     {Stage::frame, Domain::data, "configuration variable flush", ""},
     {Stage::frame, Domain::editor_ipc, "editor command dispatch", ""},
     {Stage::frame, Domain::editor_ipc, "launcher responses and notifications", ""},
@@ -174,8 +174,8 @@ static_assert(detail::position(kMapLoad, "placed objects loaded") < detail::posi
               "placed objects loaded before map script compiled; library init and InitMap run");
 static_assert(detail::position(kFrame, "net-session tick runs the fixed simulation step") < detail::position(kFrame, "render and present"),
               "net-session tick runs the fixed simulation step before render and present");
-static_assert(detail::position(kFrame, "input statistics update") < detail::position(kFrame, "input dispatch to UI, simulation and game"),
-              "input statistics update before input dispatch to UI, simulation and game");
+static_assert(detail::position(kFrame, "input statistics update") < detail::position(kFrame, "input dispatch: UI and simulation modes always, game mode conditionally"),
+              "input statistics update before input dispatch: UI and simulation modes always, game mode conditionally");
 static_assert(detail::position(kTeardown, "dependency entries unloaded in reverse (catalogs)") < detail::position(kTeardown, "graphics device shutdown"),
               "dependency entries unloaded in reverse (catalogs) before graphics device shutdown");
 static_assert(detail::position(kTeardown, "graphics device shutdown") < detail::position(kTeardown, "configuration registry flushed; ClientAPI server stopped"),

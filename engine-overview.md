@@ -154,19 +154,19 @@ Steps in the order the client runs them. The same tables are in `lifecycle.hpp`.
 | 1 | engine | frame begin |  |
 | 2 | input | input statistics update |  |
 | 3 | editor_ipc | SC2API frame advance |  |
-| 4 | graphics | graphics device tick |  |
+| 4 | graphics | graphics device tick | only if a graphics device exists |
 | 5 | editor_ipc | ClientAPI game queue |  |
-| 6 | audio | audio engine tick | once the in-game UI exists |
+| 6 | audio | audio engine tick | only if audio is ready (set with the in-game UI) |
 | 7 | engine | notification lists |  |
-| 8 | battlenet | Battle.net pump | only with a Battle.net session |
-| 9 | simulation | net-session tick runs the fixed simulation step | one simulation step per 4096 units of its step accumulator (the game clock itself advances 256 fixed-point units per step); the stepping loop stops after 500 ms of wall-clock time |
-| 10 | simulation | simulation step: triggers, units, AI, triggers, destroy queue |  |
+| 8 | battlenet | Battle.net pump | only if a Battle.net session exists |
+| 9 | simulation | net-session tick runs the fixed simulation step | only if a net session exists; one simulation step per 4096 units of its step accumulator (the game clock itself advances 256 fixed-point units per step); the stepping loop stops after 500 ms of wall-clock time |
+| 10 | simulation | gameplay step, zero or more per frame inside the net tick: triggers, units, AI, triggers, destroy queue | only if in game, a step is due and ready work exists (not paused unless a single step is pending); within the 500 ms budget |
 | 11 | simulation | game-state advance |  |
 | 12 | ui | subsystem ticks (ClientAPI UI queue) |  |
-| 13 | editor_ipc | launcher session tick |  |
-| 14 | input | input dispatch to UI, simulation and game |  |
+| 13 | editor_ipc | launcher session tick | only if the battle UI exists |
+| 14 | input | input dispatch: UI and simulation modes always, game mode conditionally | game mode runs only with no net session or outside the in-game net state |
 | 15 | audio | sound pending operations |  |
-| 16 | graphics | render and present | only while the in-game UI is ready (briefly closed during the VRAM preload) |
+| 16 | graphics | render and present | only if the in-game UI is ready; briefly skipped while textures are preloaded |
 | 17 | data | configuration variable flush |  |
 | 18 | editor_ipc | editor command dispatch |  |
 | 19 | editor_ipc | launcher responses and notifications |  |
