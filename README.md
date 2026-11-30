@@ -4,7 +4,7 @@ File format specifications for files stored inside StarCraft II archives (SC2Map
 
 A partial research publication: findings from reverse engineering of the SC2 client, edited for portability (tooling-specific details such as addresses and internal symbol names are removed). Coverage is selective and grows with interest and available time; no support or release schedule is implied.
 
-> Source: sc2-ida-mcp-setup @ `542788b414bf1df3ec68f7e82e6f1282aa5a4aed` (private), commit 1769 of 2026-11-30
+> Source: sc2-ida-mcp-setup @ `ab39f0320d302ac09d297bfcff83ee75cc338319` (private), commit 1771 of 2026-11-30
 
 ---
 
@@ -86,6 +86,7 @@ This information is shared discreetly and in good faith with the StarCraft II mo
 | [terrain-runtime-api.md](terrain-runtime-api.md) | Terrain queries: height sampling, raycast (DDA + Möller–Trumbore), coordinate conversion, cliff levels, height brush, terrain regions |
 | [render-sim-pipeline.md](render-sim-pipeline.md) | Per-frame pipeline: **20-stage tick order**, GFX error codes, sim/render/post-render phases, FPS throttle and vsync, device reset, fog-of-war smoothing |
 | [graphics-safety-check.md](graphics-safety-check.md) | Graphics quality validation: **13 presets** with CPU/GPU/VRAM requirements, GPU tier → texture quality, VRAM thresholds |
+| [telemetry.md](telemetry.md) | Client telemetry: context and metric-slot layout, metric ids and producers, timed sections, FPS windows and PerfNotifier reports, memory-statistics record, the Battle.net SDK `poll` / `file` request routes |
 
 ## Engine Variables
 
@@ -160,12 +161,6 @@ Topics that are researched but not yet published here. *Planned* topics will be 
 Account security, anti-cheat and game protections are deliberately not published here, and issues are not the place for them. If your work runs into one of them (a vulnerability report, preservation, research, a tool that hit a protected area), write to talv@sc2arcade.com and say what you are working on; an answer is not guaranteed.
 
 <!-- roadmap:begin -->
-### Upcoming
-
-| Topic | Covers |
-|-------|--------|
-| Telemetry | Client telemetry events and transport |
-
 ### Planned
 
 | Topic | Covers |
