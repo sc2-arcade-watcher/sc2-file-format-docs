@@ -20,8 +20,11 @@ stock marisa loads all three MARs; key ids and restored keys agree with this doc
 round trip (`tobytes()`) is identical. Building from the key lists alone with marisa's default settings (equal weights, `num_tries` from the
 config word) reproduces MAR0 and MAR1 byte for byte, and MAR2 except 2 bytes that hold only unused (padding) bits past the last
 packed entry of level 2's `extras_` (stored `0x68 0x0E`, built `0x08 0x00`: uninitialised padding in the writer). So the default build is
-identical except 2 padding bits, and the MARs were written by marisa-trie with default settings. Tested on SC2 builds 76052–98745 and HotS builds
-83004–89754; see [mndx-evidence.md](mndx-evidence.md).
+identical except 2 padding bits, and the MARs were written by marisa-trie with default settings. The reverse direction holds too: the
+client's own MAR loader and exact lookup accept stock-marisa tries of 3 and 5 levels built from synthetic keys
+(`scripts/mar_fixture_gen.py`); every key (1 500 each) returns marisa's key id and 42 / 42 non-keys miss (live, SC2 client 5.0.15.96921).
+Tested on SC2 builds 76052–98745 and HotS builds 83004–89754: marisa loads all 81 roots, and its default build matches 79 apart from
+unused bits. In the other two (HotS 2.55.3), MAR2 has the same labels with siblings in a different order. See [mndx-evidence.md](mndx-evidence.md).
 
 Points compared with upstream (`lib/marisa/grimoire/trie/louds-trie.cc`, `include/marisa/base.h`, `lib/marisa/grimoire/vector/rank-index.h`, master 2026-11-30) and the client:
 
