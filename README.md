@@ -4,7 +4,7 @@ File format specifications for files stored inside StarCraft II archives (SC2Map
 
 A partial research publication: findings from reverse engineering of the SC2 client, edited for portability (tooling-specific details such as addresses and internal symbol names are removed). Coverage is selective and grows with interest and available time; no support or release schedule is implied.
 
-> Source: sc2-ida-mcp-setup @ `9f6afe93acf4b6bd928a220bb5767dbb97194860` (private), commit 1827 of 2026-11-30
+> Source: sc2-ida-mcp-setup @ `0859b2806fe555eaecb7633fe0ca93f0c9927ddd` (private), commit 1928 of 2026-12-01
 
 ---
 
@@ -28,6 +28,9 @@ This information is shared discreetly and in good faith with the StarCraft II mo
 | [mpq-format.md](mpq-format.md) | MPQ archive format as used by SC2: header (magic `0x1A51504D`, versions 0–3+, user-data block), hash and block tables, **SC2-specific divergences** from StormLib, archive handle (header-mirror fields), MPQ vs directory mode, archive enumeration |
 | [ngdp-casc.md](ngdp-casc.md) | NGDP/CASC content delivery: **`.build.info`** schema, build-config manifest keys, CDN config, fixed vs replay build hashes, download-state machine, streaming modes, CDN URL arguments, ranged streaming fetch, on-disk `.idx`, trace/error-report formats |
 | [depot-cache.md](depot-cache.md) | Battle.net depot cache: cache handles and on-disk naming, depot URL construction, `index`, `s2sites`, `ZpmC`, `.unlk` / `ldpt` / `s2ql` resolution |
+| [mndx-root.md](mndx-root.md) | MNDX root (the SC2 / Heroes CASC root manifest): header, MAR table, 24 B records (package index, **6-bit download tier**, last-in-group), groups, nested packages, game path normalization (260 B truncation, one trailing separator), package-list order, measured counts |
+| [mar-database.md](mar-database.md) | MAR name databases: **marisa-trie 0.2 `LoudsTrie` serializations with a `MAR\0` header** (verified with the stock library), stream grammar, marisa / CascLib name crosswalk, exact lookup and reversed next-trie matching, rank / select, rules for building a MAR |
+| [mndx-evidence.md](mndx-evidence.md) | Historic test matrix: every MNDX root still obtainable (SC2 76052–98745, Heroes 83004–89754), checked by two independent readers and stock marisa-trie |
 
 ## Product & Dependency
 
@@ -158,6 +161,11 @@ All scripts are MIT-licensed, standard-library Python unless noted.
 | [scripts/sc2_editor_ipc.py](scripts/sc2_editor_ipc.py) | Game↔Editor IPC driver (Windows; `selftest` anywhere); mutating commands need `--unsafe` |
 | [scripts/sc2_clientapi.py](scripts/sc2_clientapi.py) | Read-only poller for the `-clientapi` `/game` and `/ui` endpoints |
 | [scripts/s2gs_summary.py](scripts/s2gs_summary.py) | `.s2gs` reader: players, build order, score tabs, graph CSV/PNG (matplotlib optional) |
+| [scripts/mar_stream.py](scripts/mar_stream.py) | MAR stream parser from the grammar alone; requires byte-exact consumption of every MAR in an MNDX root |
+| [scripts/mar_index_check.py](scripts/mar_index_check.py) | Rebuilds every rank / select index of every MAR bit vector and compares with the stored arrays |
+| [scripts/mar_ref.py](scripts/mar_ref.py) | Reference MNDX reader: enumerates every MAR, runs the client's exact lookup on every key, expands records; compares two roots or a listing |
+| [scripts/mar_marisa_check.py](scripts/mar_marisa_check.py) | Loads MNDX MARs into stock marisa-trie (header swapped): ids, restored keys, byte round trip, default-build comparison (needs `marisa-trie`) |
+| [scripts/mar_fixture_gen.py](scripts/mar_fixture_gen.py) | Synthetic multi-level MAR fixtures (no Blizzard data) built with stock marisa-trie, fixed seed (needs `marisa-trie`) |
 | [scripts/bnet_cache.py](scripts/bnet_cache.py) | Depot cache reader: index, verify, show, portraits (Pillow optional), resolve and fetch depot files |
 | [scripts/map_titles.py](scripts/map_titles.py) | Map id → title table from map header (s2mh) handles |
 | [scripts/bsn_versioned.py](scripts/bsn_versioned.py) | Versioned codec decode/encode with the bundled schema `data/bsn-versioned-schema-96921.json` |

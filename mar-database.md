@@ -1,0 +1,317 @@
+# MAR database (the trie inside an MNDX root)
+
+The three name tables of an SC2 MNDX root (packages, package-relative files, full names) are each stored as a **MAR**: a
+compressed trie database the client uses in place from the root blob. This document is the on-disk stream format as the client
+reads it; the container (header, MAR table, records) is in [mndx-root.md](mndx-root.md), the surrounding archive system in
+[ngdp-casc.md](ngdp-casc.md). Observed on StarCraft II data build 98745 (client 5.0.15.96921).
+
+**Status: stream format complete and verified.** `scripts/mar_stream.py`, written from the rules below only,
+consumes all three 98745 MARs byte-exact. Evidence: [mndx-evidence.md](mndx-evidence.md). C = seen in the client's code, D = seen in data, I = inferred.
+
+## Identification: a marisa-trie 0.2 LOUDS trie
+
+MAR streams are marisa-trie 0.2 `LoudsTrie` serializations with the 16-byte header `We love Marisa.\0` replaced by `MAR\0`. CascLib
+reverse-engineered a working reader for this structure (`TFileNameDatabase`); we are not aware of an earlier public identification of the
+format as marisa-trie. marisa-trie (`s-yata/marisa-trie`) is BSD-2-Clause or LGPL-2.1-or-later. This document uses marisa's names; the crosswalk
+below gives CascLib's.
+
+**Library check (D, 98745, stock marisa-trie 1.4.2, `scripts/mar_marisa_check.py`).** With the header swapped back,
+stock marisa loads all three MARs; key ids and restored keys agree with this document's reader for all 872 178 keys; the byte
+round trip (`tobytes()`) is identical. Building from the key lists alone with marisa's default settings (equal weights, `num_tries` from the
+config word) reproduces MAR0 and MAR1 byte for byte, and MAR2 except 2 bytes that hold only unused (padding) bits past the last
+packed entry of level 2's `extras_` (stored `0x68 0x0E`, built `0x08 0x00`: uninitialised padding in the writer). So the default build is
+identical except 2 padding bits, and the MARs were written by marisa-trie with default settings. Tested on SC2 builds 76052–98745 and HotS builds
+83004–89754; see [mndx-evidence.md](mndx-evidence.md).
+
+Points compared with upstream (`lib/marisa/grimoire/trie/louds-trie.cc`, `include/marisa/base.h`, `lib/marisa/grimoire/vector/rank-index.h`, master 2026-11-30) and the client:
+
+| Point | marisa | Match |
+|---|---|---|
+| Stream order | `LoudsTrie::map_` / `read_`: `louds_`, `terminal_flags_`, `link_flags_`, `bases_`, `extras_`, `tail_`, `next_trie_` iff `link_flags_.num_1s() != 0 && tail_.empty()`, `cache_`, `num_l1_nodes_` (u32), config flags (u32) | identical |
+| Bit vectors | `BitVector`: units, size, num_1s, ranks, select0s, select1s | identical |
+| Tail | `tail_` = `buf_` + `end_flags_`; end flags empty in text-tail mode | identical |
+| Cache | `Cache`: parent, child, link / weight; slot `(node ^ node << 5 ^ label) & mask` | identical |
+| Child-trie walk | stops at `node_id <= num_l1_nodes_` | identical |
+| Config word, defaults 3 / 512 / 4096 / 0x20000 | `MARISA_NUM_TRIES_MASK` 0x7F, cache 0xF80 (`NORMAL` 0x200), tail 0xF000 (`TEXT` 0x1000), order 0xF0000 (`WEIGHT` 0x20000); `num_tries = next_trie->num_tries() + 1` | identical (5, 4, 3, 2, 1 down the chain) |
+| Rank base value (12 B) | `RankIndex`: `abs_` + `rel_lo_` / `rel_hi_` (rel1..rel7 = 7, 8, 8, 9, 9, 9, 9 bits) | identical |
+| Single-character cache entry `0xFFFFFFxx` | `MARISA_INVALID_EXTRA` (`UINT32_MAX >> 8`) in the link's high 24 bits | identical |
+
+Consequences: the lookup, enumeration and reverse-lookup algorithms are marisa's (`find_child`, `match_`, `restore_`,
+`predictive_search`); next tries are marisa's reversed tries, walked from a leaf up to `num_l1_nodes_`.
+
+### Name crosswalk
+
+| marisa | CascLib | Meaning |
+|---|---|---|
+| `louds_` (`BitVector`) | `collision_table` (`TSparseArray`) | LOUDS bit sequence of the trie shape |
+| `terminal_flags_` (`BitVector`) | `file_name_indexes` (`TSparseArray`) | node is the end of a key; `rank1` = the key's id (item id). Top-level databases only; empty in next tries |
+| `link_flags_` (`BitVector`) | `collision_hibits_indexes` (`TSparseArray`) | node's label is a link (next-trie node or tail offset) instead of one byte |
+| `bases_` (`Vector<UInt8>`) | `lobits_table` | per node: the label byte, or the low 8 bits of the link |
+| `extras_` (`FlatVector`) | `hibits_table` | per link node (indexed by `rank1(link_flags_)`): high bits of the link (`bits_per_entry`, mask, count) |
+| `tail_` (`buf_` + `end_flags_`) | `path_fragments` (fragment bytes + `path_marks`) | label strings of the last level |
+| `next_trie_` | child database | trie holding the (reversed) link strings of this level |
+| `cache_` (12-B `Cache` entries) | hash table (12-B entries, `hash_table_mask`) | direct-mapped edge cache |
+| `num_l1_nodes_` | `field_214` | child count of the root; stop rule of next-trie walks |
+| config flags (u32) | `Struct10` (`TStruct10`) | `num_tries`, cache size, tail mode, node order |
+| `RankIndex` (12 B) | base value | rank block: `abs_` + packed `rel_` |
+| `BitVector` | `TSparseArray` | bits plus rank/select index |
+
+### In-memory view (C, offsets of the client's loaded database)
+
+```c
+struct MarDatabase {                   /* 1144 B; marisa names */
+  /* +0x000 */ uint8_t  louds_[208];                 /* BitVector: +16 units, +56 size, +80 ranks, +128 select index */
+  /* +0x0D0 */ uint8_t  terminal_flags_[208];        /* BitVector; +264 = item count (num_1s) */
+  /* +0x1A0 */ uint8_t  link_flags_[208];            /* BitVector */
+  /* +0x270 */ uint8_t  bases_[48];                  /* byte array, data at +640, count at +648 */
+  /* +0x2A0 */ uint8_t  extras_[72];                 /* flat vector: +688 data, +720 bits per entry (<= 32), +728 mask, +736 count */
+  /* +0x2E8 */ uint8_t  tail_[256];                  /* NUL- or bit-terminated fragments (end flags at +0x348) */
+  /* +0x3E8 */ struct MarDatabase *next_trie_;       /* nested database for long fragments, loaded recursively */
+  /* +0x3F0 */ uint8_t  cache_[48];                  /* 12-B entries {parent, child, link}; data +1024, count +1032 */
+  /* +0x420 */ uint64_t cache_mask;                  /* count - 1 */
+  /* +0x428 */ uint64_t num_l1_nodes_;
+  /* +0x430 */ uint8_t  config[24];                  /* decoded config word: {u64 num_tries (default 3); u32 cache 512; u32 tail 4096; u32 order 0x20000} */
+  /* +0x448 */ uint8_t  reader_state[48];            /* client-internal byte-stream state */
+};
+```
+
+Load checks (C): the cache byte count is a multiple of 12, 8-byte alignment padding is consumed; the config word must have
+`mask & 0xFFF00000 == 0` and its fields in the allowed sets (`0xF80` ∈ {0, 128 … 2048}, `0xF000` ∈ {0, 4096, 8192},
+`0xF0000` ∈ {0, 0x10000, 0x20000}), else error 5.
+
+## Conventions
+
+Little-endian. Every variable-length block is a `u64` byte count, the bytes, then zero padding to the next 8-byte boundary
+(`(-n) & 7` bytes). The client keeps every block as a **view** into the MAR buffer (the array's "borrowed" flag is set), so the buffer
+must outlive the database.
+
+```c
+/* block<T>: an array of T on disk */
+struct MarBlock {
+  uint64_t byte_count;           /* must be a multiple of sizeof(T), else error 10 */
+  uint8_t  data[byte_count];
+  uint8_t  pad[(-byte_count) & 7];
+};
+```
+
+## Grammar
+
+CascLib names in parentheses.
+
+```text
+mar_file        := "MAR\0" trie
+trie            := bit_vector     louds_                (collision_table)
+                   bit_vector     terminal_flags_       (file_name_indexes)
+                   bit_vector     link_flags_           (collision_hibits_indexes)
+                   block<u8>      bases_                (lobits_table)
+                   block<u32>     extras_.units         (hibits data)
+                   u32            extras_.value_size    (bits per entry, <= 32, else error 10)
+                   u32            extras_.mask
+                   u64            extras_.size          (entry count)
+                   tail
+                   [trie          next_trie_]           iff link_flags_.num_1s != 0 and tail.buf is empty
+                   block<cache_entry> cache_            (12-byte entries, else error 10; count <= 0x1555555555555555, else 7)
+                   u32            num_l1_nodes_         (field_214)
+                   u32            config_word           (Struct10)
+tail            := block<u8>      buf_                  (path_fragments)
+                   bit_vector     end_flags_            (path_marks)
+bit_vector      := block<u32>     units                 (item bits)
+                   u32            size                  (total_item_count)
+                   u32            num_1s                (valid_item_count, <= size, else error 10)
+                   block<rank_index> ranks              (12-byte entries, else error 10)
+                   block<u32>     select0s
+                   block<u32>     select1s
+```
+
+```c
+struct MarHashEntry {           /* 12 B (C); marisa Cache */
+  /* +0x00 */ uint32_t parent_node;
+  /* +0x04 */ uint32_t child_node;
+  /* +0x08 */ uint32_t link;        /* 0xFFFFFFxx = single character xx; else a link (next-trie node id or tail offset) (C) */
+};
+struct MarBaseValue {           /* 12 B, one per 512 bits; marisa RankIndex (C) */
+  /* +0x00 */ uint32_t base;        /* ones before this 512-bit block */
+  /* +0x04 */ uint32_t packed[2];   /* ones before 64-bit sub-block k of the block, k = 1..7:
+                                       rel1 = p0 & 0x7F, rel2 = p0 >> 7 & 0xFF, rel3 = p0 >> 15 & 0xFF, rel4 = p0 >> 23,
+                                       rel5 = p1 & 0x1FF, rel6 = p1 >> 9 & 0x1FF, rel7 = p1 >> 18 & 0x1FF */
+};
+```
+
+**Next tries.** When the label strings of a trie are themselves stored as a trie, its tail is empty and a
+complete nested `trie` follows the tail (recursive; C). In 98745 the full-name MAR (kind 2) has a next trie that has a
+next trie of its own (D).
+
+**Config word.** The loader rejects bits `0xFFF00000` and checks the fields `0x7F`, `0xF80` ∈ {0, 128 … 2048},
+`0xF000` ∈ {0, 4096, 8192}, `0xF0000` ∈ {0, 0x10000, 0x20000} (error 5), with defaults 3 / 512 / 4096 / 0x20000. 98745 uses
+`135169` (MAR0, MAR1), `135173` (MAR2) and `135172` (its first next trie) (D).
+
+**Errors** (returned by the MAR loader, C): 1 no buffer, 2 null buffer with a non-zero size, 9 read past the end, 5 bad config word, 6 new next trie equals the old one, 7 table too large, 8 next-trie allocation
+failed, 10 malformed (size not a multiple, count out of range, bad `MAR\0` signature).
+
+## Lookup and next-trie matching (C)
+
+Exact lookup, as the client runs it. Names are marisa's. `q` = the
+normalized query, `pos` = bytes of `q` consumed, `link(id)` = `bases_[id] | (extras_[rank1(link_flags_, id)] & mask) << 8`
+(`bits_per_entry` bits from the packed `u32` array, an entry may straddle two words).
+
+```c
+/* = LoudsTrie::lookup, the client's exact lookup */
+bool lookup(db, q) {
+  node = 0; pos = 0;
+  while (pos < len(q))
+    if (!find_child(db, &node, q, &pos)) return false;
+  if (!terminal_flags_[node]) return false;
+  item = rank1(terminal_flags_, node);           /* the name's id: MAR1 item = group index */
+  return true;
+}
+
+/* = LoudsTrie::find_child (one edge) */
+bool find_child(db, *node, q, *pos) {
+  e = &cache_[(*node ^ *node << 5 ^ q[*pos]) & cache_mask];
+  if (e->parent_node == *node) {                 /* cache hit */
+    if ((e->link & 0xFFFFFF00) == 0xFFFFFF00) (*pos)++;   /* label not re-checked */
+    else if (!match(db, e->link, q, pos)) return false;
+    *node = e->child_node;
+    return true;
+  }
+  lp = select0(louds_, *node) + 1;               /* first child's LOUDS bit */
+  if (!louds_[lp]) return false;                 /* leaf */
+  *node = lp - *node - 1;                        /* first child's node id */
+  for (;; lp++, (*node)++) {                     /* siblings: louds_ bits stay 1 */
+    if (link_flags_[*node]) {
+      start = *pos;
+      if (match(db, link(*node), q, pos)) return true;
+      if (*pos != start) return false;           /* partial match: no other sibling can match */
+    } else if (bases_[*node] == q[*pos]) { (*pos)++; return true; }
+    if (!louds_[lp + 1]) return false;
+  }
+}
+
+/* dispatch on the trie's mode */
+bool match(db, link, q, pos) {
+  return db->next_trie_ ? match_next(db->next_trie_, link, q, pos)
+                        : tail_match(&db->tail_, link, q, pos);
+}
+
+/* = LoudsTrie::match_ on the next trie.
+   The next trie stores fragments REVERSED: walking from `id` up to the root spells the fragment forwards. */
+bool match_next(nt, id, q, pos) {
+  for (;;) {
+    e = &nt->cache_[id & nt->cache_mask];        /* keyed by node id alone */
+    if (e->child_node == id) {
+      if ((e->link & 0xFFFFFF00) == 0xFFFFFF00) { if ((uint8_t)e->link != q[*pos]) return false; (*pos)++; }
+      else if (!match(nt, e->link, q, pos)) return false;
+      id = e->parent_node;
+      if (id == 0) return true;                  /* reached the root */
+    } else {
+      if (nt->link_flags_[id]) { if (!match(nt, link_of(nt, id), q, pos)) return false; }
+      else { if (nt->bases_[id] != q[*pos]) return false; (*pos)++; }
+      if (id <= nt->num_l1_nodes_) return true;  /* a child of the root, fragment complete */
+      id = select1(nt->louds_, id) - id - 1;     /* parent */
+      if (*pos >= len(q)) return false;
+      continue;
+    }
+    if (*pos >= len(q)) return false;
+  }
+}
+
+/* = Tail::match */
+bool tail_match(t, off, q, pos) {
+  if (t->buf_[off] != q[*pos]) return false;
+  if (t->end_flags_.size == 0)                   /* text tail (98745): fragment ends at a NUL */
+    for (;;) { (*pos)++; off++; if (!t->buf_[off]) return true;
+               if (*pos >= len(q) || t->buf_[off] != q[*pos]) return false; }
+  for (;;) {                                     /* binary tail: end_flags_ marks the last byte */
+    (*pos)++; if (t->end_flags_[off++]) return true;
+    if (*pos >= len(q) || t->buf_[off] != q[*pos]) return false;
+  }
+}
+```
+
+Rank and select (C). `rank1(bits, i)` = ones in bits `[0, i)`:
+
+```c
+r = ranks[i >> 9].base + rel[(i >> 6) & 7];                /* rel[0] = 0 */
+if (i & 0x20) r += popcount32(units[(i >> 5) - 1]);        /* the 64-bit sub-block's first word */
+r += popcount32(units[i >> 5] & ((1u << (i & 31)) - 1));
+```
+
+`select0` / `select1` return the position of the n-th 0 / 1 bit and use the stored select indexes only to speed up the search. They are
+pure functions of `units`, so a reader may compute them any way (binary search over `rank1`) and ignore the select blocks; a writer must
+emit them in marisa's layout for the client (the select-block layout is marisa's; not read from the client's code). `rank0(i) = i - rank1(i)`.
+
+**Checked (D):** `scripts/mar_ref.py` implements this pseudocode as written and looks up every key of
+the 98745 root (872 178 keys; MAR2 through all 5 levels, cache included): each returns its own item id.
+
+Rules that a reader or writer must keep (C):
+
+- **Reversed next tries.** A link into a next trie is a node id there, not a key id. Matching walks that node towards the
+  root until `id <= num_l1_nodes_` (or a cache hit lands on parent 0); each step consumes the node's label or its own link,
+  recursively. MAR2 is the only multi-level MAR in 98745. Exact lookup there is byte-exact on the stored form (package path
+  lowercase, the rest in original case): all 666 850 names hit their own item id and round-trip (D, independent reader). A reader that
+  stops before taking the parent step loses its place when the query ends inside a link chain.
+- **Two cache keys.** `find_child` keys the cache by `(parent, label)`; `match_` keys it by the node id alone and compares
+  `child_node`. The same 12-byte table serves both roles depending on the trie's level.
+- **Single-character cache hits are not label-checked** in `find_child`. That is sound only when no two labels of one parent
+  share a slot, which holds for a cache of at least 256 entries (the slot keeps the label's low 8 bits). Top-level caches in
+  98745 have 256, 512 and 2 048 entries (D); a builder must not emit a smaller top-level cache.
+- **No backtracking.** Siblings are tried in LOUDS order; a link that consumes part of the query and then fails ends the
+  lookup. Sibling fragments never share a first byte, so this is exact.
+
+## Building a MAR
+
+What a writer must produce for the 96921 client. C = from the loader / lookup code, D = holds in all databases of the 98745
+root, I = marisa's builder, not read from the client.
+
+- **Bit vectors** (D, `scripts/mar_index_check.py`: all 17 vectors of 98745 rebuilt equal). Words: whole 64-bit
+  units. Base values: one per 512 bits plus a final entry whose `base` is the total ones; `rel1..7` = ones before each 64-bit
+  sub-block of the block, sub-blocks past the end carry the running count. `select1s` / `select0s`: the bit index of ones /
+  zeros number 0, 512, 1024 …, then the bit count. Which select arrays are present: top-level `louds_` both, next-trie `louds_`
+  `select1s` only, `terminal_flags_` `select1s` only, `link_flags_` and the tail end flags none. The client reads `select0` of the
+  top-level `louds_` (`find_child`) and `select1` of `louds_` (parent step, `match_`) (C).
+- **Config word** = `0x21000 | num_tries` at every level in 98745 (normal cache, text tail, weight order; D). The loader also
+  accepts label order `0x10000` and binary tail `0x2000` (C); the lookup functions above never read the order field (C).
+- **`num_tries`** = levels from this one down (5 … 1 in MAR2). A level has a next trie iff `link_flags_` has ones and the tail is
+  empty (C, the stream rule); the deepest level keeps its fragments in the tail. marisa sends the link strings of a level to the
+  next trie reversed when `num_tries > 1`, else to the tail (I).
+- **`num_l1_nodes_`**: the root's child count (I; 98745: 3, 19, 3 at top level, 65–72 in MAR2's next tries, D). Only
+  next tries use it, as the `match_` stop rule (C); a wrong value there breaks every lookup through that level.
+- **Cache**: a power of two (`mask = n - 1`, C), at least 256 entries at top level (rule above). Every slot must hold a real edge
+  `{parent, child, link}` with `link` = the child's full link or `0xFFFFFF00 | label`, or an entry that cannot match. An all-zero
+  slot is a real hazard: `find_child` at the root (node 0) would take it. In 98745 every slot holds a distinct real edge (0
+  all-zero, D); a safe filler is `{0xFFFFFFFF, 0, 0}` (no node is `0xFFFFFFFF`, no queried id is 0; I from the compares).
+  Which edge wins a slot does not affect correctness; marisa keeps the heaviest (I).
+- **Item ids are not free**: an item id is `rank1(terminal_flags_, node)` (C), so the trie's shape and sibling order
+  fix it. The container must follow: record package bits = MAR0 item ids, group *i* = MAR1 item *i* (C, see [mndx-root.md](mndx-root.md)).
+  A builder that reorders names must renumber packages and reorder record groups to match.
+- **Names**: no key may contain a NUL byte (text tail) or end in `/` (the client strips one trailing separator from every
+  query, so such a key is unreachable; C for the strip, found by a builder stress test).
+- **Minimal fixture**: one level (`num_tries` 1), text tail, no next trie, label or weight order, cache of 256 meets every rule
+  above. An independent builder rebuilt the whole 98745 root this way (md5 `7e94e3ebe586620d787e904793074bfb`, 22 534 496 B):
+  `mar_stream.py` exact, `mar_index_check.py` equal, `mar_ref.py` 0 lookup mismatches and record / name sets equal to the
+  original (D). Still open: the client loading it. `scripts/mar_fixture_gen.py` generates synthetic multi-level fixtures.
+
+## Measured (98745, D)
+
+| MAR kind | Size | `terminal_flags_` size / `num_1s` | `bases_` bytes | `extras_` bits per entry / entries | `tail_` bytes | `cache_` entries | Next trie |
+|---|---|---|---|---|---|---|---|
+| 0 packages | 26 148 | 7 787 / 5 561 | 7 786 | 5 / 6 122 | 6 332 | 256 | no |
+| 1 file paths | 1 826 252 | 312 120 / 199 767 | 312 119 | 12 / 282 977 | 891 440 | 512 | no |
+| 2 full names | 3 034 340 | 1 029 163 / 666 850 | 1 029 162 | 8 / 941 883 | 0 | 2 048 | 4 nested (5 levels) |
+
+Full-name MAR levels (98745, D): config word, `bases_` bytes, `cache_` entries, `tail_` bytes per level —
+L0 135173, 1 029 162, 2 048, 0; L1 135172, 65 303, 128, 0; L2 135171, 37 076, 64, 0; L3 135170, 20 295, 32, 0;
+L4 135169, 12 814, 32, 119 898 (only the deepest level stores fragments inline).
+
+**Invariants** (D: all 8 databases of the 98745 root, root and next-trie levels; the first was also checked by
+an independent builder): `bases_` byte count `= link_flags_.size = louds_.num_1s`;
+`louds_.size = 2 × (bases_ byte count + 1)`; `link_flags_.num_1s = extras_.size`; cache entries a power of
+two (`cache_mask = entries - 1`); `end_flags_` empty (size 0, `num_1s` 0) everywhere. Only in top-level databases (which have a populated `terminal_flags_`):
+`bases_` byte count `= terminal_flags_.size - 1`; next tries have an empty `terminal_flags_`.
+
+`terminal_flags_.num_1s` is the database's item count (the names it holds).
+
+**Checked against the game client (D):** the in-memory databases of the stock S2C install's own root (build 96921; 675 259 records,
+199 019 groups) give coherent values in every field of the layout above. The invariants held where they were read; every array was borrowed. That root's
+full-name MAR chains four next tries, and the config word's low field (`& 0x7F`) reads
+5, 4, 3, 2, 1 down the chain and 1 in MAR0 / MAR1: the number of trie levels from that point down (I).
