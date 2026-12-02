@@ -115,4 +115,5 @@ lines. No record's package index lacks a MAR0 name. Source: a per-record dump fr
 record table (0 mismatches in CKey, size, package, tier) and the extractor listing (equal name sets).
 
 Tools: `scripts/mar_stream.py` (stream reader), `scripts/mar_index_check.py` (bit-vector index rebuild check), `scripts/mar_ref.py` (reference lookup),
-`scripts/mar_marisa_check.py` (stock marisa-trie check), `scripts/mar_fixture_gen.py` (synthetic multi-level fixture generator).
+`scripts/mar_marisa_check.py` (stock marisa-trie check), `scripts/mar_fixture_gen.py` (synthetic multi-level fixture generator),
+`scripts/mndx_fixture_gen.py` (synthetic MNDX root in the layout above; its default root passes all four readers above).

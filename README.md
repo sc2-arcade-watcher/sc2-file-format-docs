@@ -4,7 +4,7 @@ File format specifications for files stored inside StarCraft II archives (SC2Map
 
 A partial research publication: findings from reverse engineering of the SC2 client, edited for portability (tooling-specific details such as addresses and internal symbol names are removed). Coverage is selective and grows with interest and available time; no support or release schedule is implied.
 
-> Source: sc2-ida-mcp-setup @ `3d4a174e94de91bd4c644c43c761f69b09611127` (private), commit 1961 of 2026-12-02
+> Source: sc2-ida-mcp-setup @ `3b3263282a326f735cbd0a75639613d8bb23fcff` (private), commit 1962 of 2026-12-02
 
 ---
 
@@ -166,6 +166,7 @@ All scripts are MIT-licensed, standard-library Python unless noted.
 | [scripts/mar_ref.py](scripts/mar_ref.py) | Reference MNDX reader: enumerates every MAR, runs the client's exact lookup on every key, expands records; compares two roots or a listing |
 | [scripts/mar_marisa_check.py](scripts/mar_marisa_check.py) | Loads MNDX MARs into stock marisa-trie (header swapped): ids, restored keys, byte round trip, default-build comparison (needs `marisa-trie`) |
 | [scripts/mar_fixture_gen.py](scripts/mar_fixture_gen.py) | Synthetic multi-level MAR fixtures (no Blizzard data) built with stock marisa-trie, fixed seed (needs `marisa-trie`) |
+| [scripts/mndx_fixture_gen.py](scripts/mndx_fixture_gen.py) | Synthetic MNDX root (no Blizzard data) from a small JSON description, MARs built with stock marisa-trie; writes a manifest with the CKey, item ids and records (needs `marisa-trie`) |
 | [scripts/bnet_cache.py](scripts/bnet_cache.py) | Depot cache reader: index, verify, show, portraits (Pillow optional), resolve and fetch depot files |
 | [scripts/map_titles.py](scripts/map_titles.py) | Map id → title table from map header (s2mh) handles |
 | [scripts/bsn_versioned.py](scripts/bsn_versioned.py) | Versioned codec decode/encode with the bundled schema `data/bsn-versioned-schema-96921.json` |
