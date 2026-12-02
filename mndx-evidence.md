@@ -8,7 +8,7 @@ Sources: 115 build configurations from a local mirror of the public CDN and from
 
 Not obtained: 7 build configurations whose root is held only inside CDN archives not present locally; no older root was found. On 2026-12-02 the public CDN served 356 of these roots by EKey and refused 23 (StarCraft II 22, Heroes of the Storm 1); a copy of each is linked in the table (original BLTE, named by EKey; a single private server that may not keep them indefinitely or at that address). The other 4 were fetched from the CDN on 2026-12-01 and are not in the mirror. Header versions 0 / 1 and other MAR configuration words do not occur, so they are covered by synthetic fixtures only (`scripts/mar_fixture_gen.py`).
 
-Attribution: a build configuration names its product; a root found only by the scan is attributed to a game by the mirror directory, and its version comes from a build list entry with the same root key or, marked †, the same build number. Version source counts: build_id 177, config 108, root_key 87, none 11.
+Attribution: a build configuration names its product; a root found only by the scan is attributed to a game by the mirror directory, and its version comes from a build list entry with the same root key or, marked †, the same build number. Version source counts: build_id 177, root_key 124, config 71, none 11.
 
 ## Summary
 
@@ -163,48 +163,48 @@ Header (version, format): (2, 2) × 383. MAR configuration words (MAR0, MAR1, MA
 | StarCraft II | 93333 | 5.0.14.93333 | 674688 | 5561 | 198453 | 665531 | pass | pass | load + stock build | yes |
 | StarCraft II | 94137 | 5.0.14.94137 | 674819 | 5561 | 198584 | 665662 | pass | pass | load + stock build | yes |
 | StarCraft II | 94342 | 5.0.15.94342 | 674822 | 5561 | 198587 | 665665 | pass | pass | load + stock build | yes |
-| StarCraft II | 95033 |  | 674817 | 5561 | 198582 | 665660 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/1f/b0/1fb0f8c79b9348895dcc45a50050912d) |
+| StarCraft II | 95033 | 5.0.15.95033 | 674817 | 5561 | 198582 | 665660 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/1f/b0/1fb0f8c79b9348895dcc45a50050912d) |
 | StarCraft II | 95122 | 5.0.15.95122 | 674822 | 5561 | 198587 | 665665 | pass | pass | load + stock build | yes |
-| StarCraft II | 95133 |  | 674817 | 5561 | 198582 | 665660 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/02/7f/027f76bd6d84feadf4592bfc918336f1) |
-| StarCraft II | 95143 |  | 674948 | 5561 | 198713 | 665791 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/70/7f/707fb27abe78d8f8734830efd7a634a9) |
+| StarCraft II | 95133 | 5.0.15.95133 | 674817 | 5561 | 198582 | 665660 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/02/7f/027f76bd6d84feadf4592bfc918336f1) |
+| StarCraft II | 95143 | 5.0.15.95143 | 674948 | 5561 | 198713 | 665791 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/70/7f/707fb27abe78d8f8734830efd7a634a9) |
 | StarCraft II | 95162 | 5.0.15.95162 | 674953 | 5561 | 198718 | 665796 | pass | pass | load + stock build | yes |
 | StarCraft II | 95197 | 5.0.15.95197 | 674950 | 5561 | 198715 | 665793 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/9c/be/9cbe6376794f9ab4d6af513d64b3ca7a) |
-| StarCraft II | 95198 |  | 674948 | 5561 | 198713 | 665791 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/55/d4/55d4ddcb0477dd31b7738f59a9ce1a3f) |
+| StarCraft II | 95198 | 5.0.15.95198 | 674948 | 5561 | 198713 | 665791 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/55/d4/55d4ddcb0477dd31b7738f59a9ce1a3f) |
 | StarCraft II | 95248 | 5.0.15.95248 | 674950 | 5561 | 198715 | 665793 | pass | pass | load + stock build | yes |
-| StarCraft II | 95256 |  | 674948 | 5561 | 198713 | 665791 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/d5/1f/d51fc056407c36d3d9b527971e13f4c7) |
-| StarCraft II | 95276 |  | 675079 | 5561 | 198844 | 665922 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/e6/da/e6da7cada628e6405bcc4b4f7a63d0b3) |
+| StarCraft II | 95256 | 5.0.15.95256 | 674948 | 5561 | 198713 | 665791 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/d5/1f/d51fc056407c36d3d9b527971e13f4c7) |
+| StarCraft II | 95276 | 5.0.15.95276 | 675079 | 5561 | 198844 | 665922 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/e6/da/e6da7cada628e6405bcc4b4f7a63d0b3) |
 | StarCraft II | 95299 | 5.0.15.95299 | 675081 | 5561 | 198846 | 665924 | pass | pass | load + stock build | yes |
-| StarCraft II | 95323 |  | 675079 | 5561 | 198844 | 665922 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/f5/d3/f5d3af71c68797df2bc83f34c28c7073) |
-| StarCraft II | 95354 |  | 675210 | 5561 | 198975 | 666053 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/98/25/98257db088afe746ec90eb38625430d9) |
-| StarCraft II | 95372 |  | 675210 | 5561 | 198975 | 666053 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/61/e0/61e0fe0f2451ee1ee9833f00c95e465c) |
-| StarCraft II | 95385 |  | 675210 | 5561 | 198975 | 666053 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/be/6f/be6fcdca5fb4a6425f6cadf6d0f46956) |
-| StarCraft II | 95398 |  | 675210 | 5561 | 198975 | 666053 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/86/de/86def2edabf82fc19112f681c0094ee7) |
-| StarCraft II | 95405 |  | 675210 | 5561 | 198975 | 666053 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/68/8e/688e6e068d76eec6ad21d1131f7e6a78) |
-| StarCraft II | 95435 |  | 675215 | 5561 | 198975 | 666058 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/ee/29/ee29fe62ade7a790c8057ee8e0786f57) |
-| StarCraft II | 95556 |  | 675215 | 5561 | 198975 | 666058 | pass | pass | load + stock build | yes |
-| StarCraft II | 95621 |  | 675219 | 5561 | 198979 | 666062 | pass | pass | load + stock build | yes |
-| StarCraft II | 95687 |  | 675221 | 5561 | 198981 | 666064 | pass | pass | load + stock build | yes |
-| StarCraft II | 95740 |  | 675223 | 5561 | 198983 | 666066 | pass | pass | load + stock build | yes |
-| StarCraft II | 95841 |  | 675217 | 5561 | 198977 | 666060 | pass | pass | load + stock build | yes |
-| StarCraft II | 96163 |  | 675235 | 5561 | 198995 | 666078 | pass | pass | load + stock build | yes |
-| StarCraft II | 96238 |  | 675237 | 5561 | 199002 | 666080 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/58/a5/58a5f329978dcdcc2b148cb5d625c751) |
-| StarCraft II | 96314 |  | 675250 | 5561 | 199011 | 666093 | pass | pass | load + stock build | yes |
-| StarCraft II | 96516 |  | 675252 | 5561 | 199013 | 666095 | pass | pass | load + stock build | yes |
-| StarCraft II | 96592 |  | 675350 | 5561 | 199110 | 666193 | pass | pass | load + stock build | yes |
-| StarCraft II | 96826 |  | 675352 | 5561 | 199112 | 666195 | pass | pass | load + stock build | yes |
-| StarCraft II | 96883 |  | 675352 | 5561 | 199112 | 666195 | pass | pass | load + stock build | yes |
-| StarCraft II | 96921 |  | 675259 | 5561 | 199019 | 666102 | pass | pass | load + stock build | yes |
-| StarCraft II | 97172 |  | 675093 | 5561 | 198853 | 665936 | pass | pass | load + stock build | yes (fetched 2026-12-01) |
-| StarCraft II | 97337 |  | 675224 | 5561 | 198984 | 666067 | pass | pass | load + stock build | yes (fetched 2026-12-01) |
-| StarCraft II | 97364 |  | 675483 | 5561 | 199243 | 666326 | pass | pass | load + stock build | yes |
-| StarCraft II | 97425 |  | 675614 | 5561 | 199374 | 666457 | pass | pass | load + stock build | yes |
-| StarCraft II | 97563 |  | 675745 | 5561 | 199505 | 666588 | pass | pass | load + stock build | yes |
-| StarCraft II | 97579 |  | 675268 | 5561 | 199029 | 666111 | pass | pass | load + stock build | yes (fetched 2026-12-01) |
-| StarCraft II | 98274 |  | 675355 | 5561 | 199115 | 666198 | pass | pass | load + stock build | yes |
-| StarCraft II | 98310 |  | 675876 | 5561 | 199636 | 666719 | pass | pass | load + stock build | yes |
-| StarCraft II | 98311 |  | 675271 | 5561 | 199032 | 666114 | pass | pass | load + stock build | yes |
-| StarCraft II | 98370 |  | 675270 | 5561 | 199031 | 666113 | pass | pass | load + stock build | yes |
-| StarCraft II | 98745 |  | 676007 | 5561 | 199767 | 666850 | pass | pass | load + stock build | yes |
+| StarCraft II | 95323 | 5.0.15.95323 | 675079 | 5561 | 198844 | 665922 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/f5/d3/f5d3af71c68797df2bc83f34c28c7073) |
+| StarCraft II | 95354 | 5.0.15.95354 | 675210 | 5561 | 198975 | 666053 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/98/25/98257db088afe746ec90eb38625430d9) |
+| StarCraft II | 95372 | 5.0.15.95372 | 675210 | 5561 | 198975 | 666053 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/61/e0/61e0fe0f2451ee1ee9833f00c95e465c) |
+| StarCraft II | 95385 | 5.0.15.95385 | 675210 | 5561 | 198975 | 666053 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/be/6f/be6fcdca5fb4a6425f6cadf6d0f46956) |
+| StarCraft II | 95398 | 5.0.15.95398 | 675210 | 5561 | 198975 | 666053 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/86/de/86def2edabf82fc19112f681c0094ee7) |
+| StarCraft II | 95405 | 5.0.15.95405 | 675210 | 5561 | 198975 | 666053 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/68/8e/688e6e068d76eec6ad21d1131f7e6a78) |
+| StarCraft II | 95435 | 5.0.15.95435 | 675215 | 5561 | 198975 | 666058 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/ee/29/ee29fe62ade7a790c8057ee8e0786f57) |
+| StarCraft II | 95556 | 5.0.15.95556 | 675215 | 5561 | 198975 | 666058 | pass | pass | load + stock build | yes |
+| StarCraft II | 95621 | 5.0.15.95621 | 675219 | 5561 | 198979 | 666062 | pass | pass | load + stock build | yes |
+| StarCraft II | 95687 | 5.0.15.95687 | 675221 | 5561 | 198981 | 666064 | pass | pass | load + stock build | yes |
+| StarCraft II | 95740 | 5.0.15.95740 | 675223 | 5561 | 198983 | 666066 | pass | pass | load + stock build | yes |
+| StarCraft II | 95841 | 5.0.15.95841 | 675217 | 5561 | 198977 | 666060 | pass | pass | load + stock build | yes |
+| StarCraft II | 96163 | 5.0.15.96163 | 675235 | 5561 | 198995 | 666078 | pass | pass | load + stock build | yes |
+| StarCraft II | 96238 | 5.0.15.96238 | 675237 | 5561 | 199002 | 666080 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/58/a5/58a5f329978dcdcc2b148cb5d625c751) |
+| StarCraft II | 96314 | 5.0.15.96314 | 675250 | 5561 | 199011 | 666093 | pass | pass | load + stock build | yes |
+| StarCraft II | 96516 | 5.0.15.96516 | 675252 | 5561 | 199013 | 666095 | pass | pass | load + stock build | yes |
+| StarCraft II | 96592 | 5.0.15.96592 | 675350 | 5561 | 199110 | 666193 | pass | pass | load + stock build | yes |
+| StarCraft II | 96826 | 5.0.15.96826 | 675352 | 5561 | 199112 | 666195 | pass | pass | load + stock build | yes |
+| StarCraft II | 96883 | 5.0.15.96883 | 675352 | 5561 | 199112 | 666195 | pass | pass | load + stock build | yes |
+| StarCraft II | 96921 | 5.0.15.96921 | 675259 | 5561 | 199019 | 666102 | pass | pass | load + stock build | yes |
+| StarCraft II | 97172 | 5.0.16.97172 | 675093 | 5561 | 198853 | 665936 | pass | pass | load + stock build | yes (fetched 2026-12-01) |
+| StarCraft II | 97337 | 5.0.16.97337 | 675224 | 5561 | 198984 | 666067 | pass | pass | load + stock build | yes (fetched 2026-12-01) |
+| StarCraft II | 97364 | 5.0.16.97364 | 675483 | 5561 | 199243 | 666326 | pass | pass | load + stock build | yes |
+| StarCraft II | 97425 | 5.0.16.97425 | 675614 | 5561 | 199374 | 666457 | pass | pass | load + stock build | yes |
+| StarCraft II | 97563 | 5.0.16.97563 | 675745 | 5561 | 199505 | 666588 | pass | pass | load + stock build | yes |
+| StarCraft II | 97579 | 5.0.16.97579 | 675268 | 5561 | 199029 | 666111 | pass | pass | load + stock build | yes (fetched 2026-12-01) |
+| StarCraft II | 98274 | 5.0.17.98274 | 675355 | 5561 | 199115 | 666198 | pass | pass | load + stock build | yes |
+| StarCraft II | 98310 | 5.0.17.98310 | 675876 | 5561 | 199636 | 666719 | pass | pass | load + stock build | yes |
+| StarCraft II | 98311 | 5.0.17.98311 | 675271 | 5561 | 199032 | 666114 | pass | pass | load + stock build | yes |
+| StarCraft II | 98370 | 5.0.17.98370 | 675270 | 5561 | 199031 | 666113 | pass | pass | load + stock build | yes |
+| StarCraft II | 98745 | 5.0.17.98745 | 676007 | 5561 | 199767 | 666850 | pass | pass | load + stock build | yes |
 | Heroes of the Storm | 39153 | 15.0.39153 † | 452948 | 156 | 85339 | 452529 | pass | pass | load + stock build | yes |
 | Heroes of the Storm | 39271 | 15.1.39271 † | 453009 | 158 | 85400 | 452590 | pass | – | – | yes |
 | Heroes of the Storm | 39445 | 15.2.39445 † | 453136 | 158 | 85522 | 452717 | pass | – | – | yes |
