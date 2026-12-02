@@ -88,6 +88,15 @@ the reading archive's package index supplies CKey, size and tier; **locale is th
   package with a record in the file's group wins; no match means not found, with no further fallback. Observed on a stock S2C install (enUS, a campaign mod loaded): most-derived
   mod first, Core last (VoidMulti → Void → Swarm → Liberty → Core), and within a mod Teen assets → `<locale>` data → `<locale>` assets → base data → base assets;
   the list grew at runtime when another package was mounted.
+- **How the list is built (C, checked D).** Each mounted mod gets a load slot (a map's dependencies deps-first, so Core lowest, the
+  most-derived mod highest; extra / test mods after them). For each mod the client tries nine sub-archives (the mod itself three times,
+  `Base.<product>Assets`, `Base.<product>Data`, `<locale>.<product>Assets`, `<locale>.<product>Data`, `Teen.<product>Assets`,
+  `Team.<product>Assets`) and opens one for every package path present in MAR0. Readers are ordered by
+  `priority = 100 × (slot + 1) + 10 × sub-archive type + layer`, highest first, which gives the order above: later mods first, and within a mod
+  Team > Teen > `<locale>` data > `<locale>` assets > base data > base assets. Only *enabled* readers enter the list: Teen packages follow the
+  client's parental-controls "Teen" setting (off by default, except for the Korean region when unset), and a Team package was opened but not
+  enabled in either session observed, so when Team is used is not known. Check: from the root's MAR0, the mod order and the locale, this rule
+  reproduces a live 18-entry list exactly (package indexes and order); a second live session with Teen off listed only base and locale packages.
 - **Tier (C).** Bits 24–29 are one tier value (0..63), not independent flags. The one consumer compares it with a threshold: below the threshold
   the file is queued for download, at or above it the remote-file path runs. The pass that lists `Versions.WinArchive` uses a threshold of −1 (every tier
   qualifies). The value is copied into the open file handle, but no reader of it was found (I). In
