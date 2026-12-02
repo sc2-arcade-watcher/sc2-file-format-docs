@@ -61,7 +61,8 @@ and rank / select on bit vectors.
 **Contents** (D, 98745). MAR0 = package paths, lowercase
 (`mods/core.sc2mod/base.sc2data`; packages nest, e.g. `…/ttychus05.sc2map` and `…/ttychus05.sc2map/enus.sc2data`). MAR1 = file
 paths relative to a package, lowercase, `/`. MAR2 = full names `<package path, lowercase>/<rest in original case>`; the client uses
-MAR2 for folder enumeration, CascLib for its file list. MAR2 is its own
+MAR2 for folder enumeration (input: a MAR0 package; output: the files under `<package>/`, nested packages included, names relative to the package, in
+marisa predictive-search order: on three folders of the 98745 root, 7 943 names, the 96921 client's iterator and stock marisa-trie gave the same sequence, D), CascLib for its file list. MAR2 is its own
 namespace: a record maps to (package index, MAR1 item), not to a MAR2 item, and MAR2 has fewer names than there are records.
 
 ## Path normalization (client)
