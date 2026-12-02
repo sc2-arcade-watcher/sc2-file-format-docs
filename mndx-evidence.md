@@ -4,7 +4,7 @@ Evidence for [mndx-root.md](mndx-root.md) and [mar-database.md](mar-database.md)
 
 ## Availability
 
-Build configurations examined: 115 from a local CDN mirror plus the public CDN. Roots obtained: 81 build configurations (81 distinct product / build pairs tested below). Not obtainable: 27 configurations whose encoding table is no longer served (SC2 4.5 – 4.11), 7 whose root is held only in archives not present locally, every SC2 build configuration before 4.5 and almost all Heroes of the Storm configurations (no longer on the CDN). Older layouts (header version 0 / 1, other configuration words) are therefore covered by synthetic fixtures only (`scripts/mar_fixture_gen.py`).
+Build configurations examined: 115 from a local CDN mirror plus the public CDN. Roots obtained: 81 build configurations (81 distinct product / build pairs tested below). Not obtainable: 27 configurations whose encoding table is no longer served (s2 4.5.1.67344–4.11.4.78285 (26), s2 5.0.11.90779), 7 whose root is held only in archives not present locally, every SC2 build configuration before 4.5 and almost all Heroes of the Storm configurations (no longer on the CDN). Older layouts (header version 0 / 1, other configuration words) are therefore covered by synthetic fixtures only (`scripts/mar_fixture_gen.py`).
 
 ## Summary
 
