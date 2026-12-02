@@ -232,3 +232,5 @@ Account security, anti-cheat and game protections are deliberately not published
 ## License
 
 Unless otherwise noted, original documentation and reference data are licensed under [CC BY 4.0](LICENSE). Original source code, reusable code examples and type declarations, and machine-readable schemas are licensed under [MIT](LICENSE-MIT), including when embedded in the documentation. Third-party material retains its own rights and notices.
+
+This project is not affiliated with or endorsed by Blizzard Entertainment. StarCraft, Heroes of the Storm and Battle.net are trademarks of Blizzard Entertainment, Inc. Game files, and names, paths, hashes and build numbers quoted from them, belong to their owners and are not covered by these licences; externally hosted files linked from these pages are not part of this repository.
