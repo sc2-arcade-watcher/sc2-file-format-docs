@@ -64,17 +64,82 @@ files.
   - **high = a game-wide sequence number**, shared by all players and increasing in time; it orders one player's list
     but is not 0, 1, 2, ... per player (a ranked 1V1: slot 0 has 4, 10, 18, ..., slot 1 has 0, 3, 5, ...). It has
     gaps even across all players (contiguous in 14 of 97 multi-builder games with no capped list), so it also counts
-    events that are not stored. Contiguous per player only in single-builder games (7 of 560 lists).
+    events that are not stored. Contiguous per player only in single-builder games (7 of 560 lists). The counter
+    advances only when a record is stored (below), so the gaps come from records lost after recording. One cause is
+    the chunk replacement under **Lost samples** below.
   - The client shows the time truncated: `m_time >> 12`, so 53215 shows as 0:12.
   - Reproduced against the client's own score screen for one vs-A.I. game (0:42 long): build order, Performance,
     Score Summary, Units and the Resource Collection Rate graph all match.
 - **At most 64 entries per player, the first 64** (154 of 560 lists have exactly 64, none more; a 1,551 s co-op game
-  has its last entries at 556 s and 631 s). The cap is applied upstream of the sample writer, which only chunks.
+  has its last entries at 556 s and 631 s). **CONFIRMED in client code:** the cap is applied when a record is stored.
+  - The unit and upgrade append functions return without storing once the player's list holds 64 records.
+  - The list is per player and shared by all event types. Each 40-byte record is
+    `{u64 unit link, u64 upgrade link, u32, u32, u32 supply used Q12, u32 supply made Q12, u32 game time Q12, u32 sequence}`.
+  - The game-wide sequence counter advances only on a stored record. A dropped record takes no number.
+  - At end of game the lists are grouped into a per-event-type table, which the writer reads.
+  - **What records an entry.** The engine's order and ability classes call the two append functions:
+
+    | Event | Recorded by |
+    |---|---|
+    | Structure placed (construction starts) | `COrderBuild` / `COrderBuildItem` |
+    | Unit trained | `COrderTrain`, when the order finishes |
+    | Unit warped in | `CAbilWarpTrain`, when the warp-in starts |
+    | Morph finished | `COrderMorph`; also reached from the trigger native `UnitCreate` |
+    | Merged unit created | `COrderMerge` |
+    | Magazine item armed | `COrderArmMagazine`, when the order finishes |
+    | Upgrade researched | `COrderResearch`, when the order finishes (the only upgrade source) |
+
+    - A structure is recorded when it is placed and a unit when it finishes. INFERRED, not traced: a structure cancelled
+      after placement stays in the list.
+    - Worker rows (Probe / SCV / Drone) are the ones that pass 32 in the corpus check below.
+    - Which `UnitCreate` calls reach the morph path is not traced.
 - **Writer (CONFIRMED in client code).** For one event type it walks 16 per-player record lists and writes, per
   record `r`: `m_value = r[6] >> 12` (supply used), `m_time` = the game time scaled by the speed factor (section 6),
   pair low u16 = `min(r[7] >> 12, player max supply)` (supply made, so 200 at most), pair high u16 = `r[9]` (the
-  game-wide sequence number above). At most 32 samples per row per call; the end-of-game results are sent in chunks
-  of 10 instances.
+  game-wide sequence number above). At most 32 samples per row per call; it returns a resume cursor, and the
+  end-of-game results are sent in chunks of 10 instances.
+- **Lost samples: a resumed chunk replaces the first (CONFIRMED in client code).**
+  - **Writer.** Each writer call pushes a *new* instance with the same key. That instance holds rows for all 16 players,
+    filled from one shared cursor.
+  - **Resume.** When a player has more than 32 records of one event type, the writer stops at 32. The chunk is sent
+    to the client's Battle.net layer as its own end-of-game request. Only the final request carries the player
+    results. The next writer call pushes a second instance with the same key, holding the samples from index 32 on.
+  - **Replace.** The Battle.net layer inserts every request into one result map that it keeps across requests. Inserting
+    a key that is already present frees that instance's rows and copies the new rows in. The final request flattens
+    the map and sends each handle **once**.
+  - **Result.**
+    - The player who passed 32 keeps only the tail (samples 33 onward).
+    - Players with 32 or fewer records of that type lose it entirely.
+    - The player's build-order list ends 32 short.
+    - The lost entries are not in the file, so no reader can recover them.
+  - **Corpus check.** In 50 player lists in 39 of 390 summaries (2020–2026), the row of a usually-early unit starts
+    at supply 33 or more. Such a unit is one whose median first sample, over at least 20 rows, is at supply 14 or below.
+    47 of those 50 lists hold exactly 32 entries, which is the 64 cap minus 32. Example, a ranked PvP, slot 0:
+    supply climbs from 14 to 25 with no Probe entry, and the only Probe samples (8) start at 3:44 at supply 51.
+    No (handle, player) row anywhere has more than 32 samples.
+- **Repeated handles in the file.** The client merges nothing when it reads a summary either. The decoder passes every
+  instance through the same insert, so a later instance with the same handle replaces the earlier one (last wins)
+  before the score-screen list is built (section 4).
+  - Current summaries never repeat a handle (0 of 390), because the client dedupes before sending.
+  - **Era.** The five sc2reader fixtures (ggtracker/sc2reader@382b19359d9031ffbc1efe3cda211c8a91fabd09 `test_s2gs/`) and
+    the summaries above:
+
+    | File | `m_endTime` | Repeated EVENT handles | Samples hidden by last-wins |
+    |---|---|---|---|
+    | `summary.s2gs` | 2012-04-18 | 2 | 64 |
+    | `s2gs1.s2gs` | 2012-07-22 | 1 | 32 |
+    | `hots1.s2gs` | 2013-01-26 | 1 | 32 |
+    | `hots2.s2gs` | 2013-01-31 | 1 | 32 |
+    | `lotv.s2gs` | 2019-06-24 | 0 | 0 |
+    | 390 summaries | 2020-06-24 – 2026-11-12 | 0 | 0 |
+
+    - Every hidden count is a multiple of 32, the chunk cut.
+    - The pipeline switched from keeping the chunks to sending each handle once between 2013-01-31 and 2019-06-24.
+      No 2013–2019 summaries were available to narrow that window.
+  - `s2gs1.s2gs` (issue #7) has `{999, 16777328}` twice, with 32 samples and then 1. This is the same chunk cut,
+    kept unmerged. From reading its code, the 96921 client would show 1 entry for that unit (not yet checked
+    in-game). `scripts/s2gs_summary.py` replaces in the same way, so it matches what the client shows, not the build
+    that was played.
 - **Event keys:** `{999, 0x01000000 | unit catalog index}` and `{999, 0x02000000 | upgrade catalog index}`. Every
   EVENT definition in the corpus has one of these two prefixes (148,537 unit + 101,427 upgrade definitions over 352
   summaries).
@@ -199,8 +264,10 @@ python scripts/s2gs_summary.py --history records/*_1049_*.bin --fetch
   (352 summaries). Row 50: co-op, 139; row 52: 228 summaries; both vary freely. Their catalog names cannot be derived
   offline: the row id is the runtime score-catalog index (see "Event keys"), and that order is neither load order,
   `ScoreValueData.xml` file order nor alphabetical (checked against the 78 tagged rows).
-- **The 64-entry build-order cap** and the source of the sequence counter `r[9]` (section 1) are upstream of the
-  sample writer, in the per-player record lists; not traced.
+- **The 64-entry build-order cap** and the sequence counter `r[9]` (section 1): both traced to where a record is
+  stored. Still open:
+  - when the server-side pipeline stopped keeping repeated handles (between 2013-01-31 and 2019-06-24);
+  - a live check that a game with more than 32 of one unit in the first 64 entries loses the samples as described.
 
 ## 4. Client reader (96921)
 
@@ -208,9 +275,10 @@ How SC2 decodes a summary and how the score screen reads it.
 
 **Decode.** The client decodes the roots in order with one versioned decoder: (1) 3508 `Summary::Data`; (2) 3297
 definitions; (3) 3326 players; (4) 3324 instances x N. It keeps the players, the definitions and a hash table of
-instances keyed by the two ids of the instance handle, flattens the instances into one list, and sends a copy to the
-game side. It then builds the visual-file table and a string-store request from `m_workingSet`. The live
-end-of-game path fills the same result map from the end-of-game message. Decode failures report one of four error
+instances keyed by the two ids of the instance handle; a repeated handle replaces the earlier instance ("Repeated
+handles", section 1). It flattens the instances into one list and sends a copy to the game side. It then builds the
+visual-file table and a string-store request from `m_workingSet`. The live end-of-game path fills the same result map,
+one end-of-game request per chunk ("Lost samples", section 1). Decode failures report one of four error
 codes (3413, 3414, 3415, 3417).
 
 **String refs.** A ref `{m_fileIndex, m_id}` is looked up as `{slot byte, u16 id}`. The string store requests each
@@ -256,7 +324,8 @@ struct GameResultHolder {            // partial, build 96921
 ```
 
 - A stat's value is the last sample of its instance; the leaderboard sorts `{player, last value}`.
-- Build-order tiles: one per sample; value = `m_value`, time = `m_time >> 12`, plus the optional pair.
+- Build-order tiles: one per sample; value = `m_value`, time = `m_time >> 12`, plus the optional pair. Tiles are
+  sorted by sequence number, then time, then value.
 - Graphs: x = `m_time` raw (float), y = value; axis labels step 30.
 
 **Time unit (CONFIRMED in client code).**
