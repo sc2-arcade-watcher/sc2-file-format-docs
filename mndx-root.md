@@ -13,8 +13,9 @@ Little-endian.
 ```c
 struct MndxHeader {                    /* 48 B for version 2, 40 B for version 1 */
   /* +0x00 */ char     magic[4];         /* "MNDX"; else error 0x2001002C (C) */
-  /* +0x04 */ uint32_t header_version;   /* the client accepts <= 2, including 0; CascLib requires 1..2 (C) */
-  /* +0x08 */ uint32_t format_version;   /* the client requires != 0, no upper bound, no other use (C); 2 in 98745 (D) */
+  /* +0x04 */ uint32_t header_version;   /* the client accepts <= 2, including 0 (C); CascLib does not check it */
+  /* +0x08 */ uint32_t format_version;   /* the client requires != 0, no upper bound, no other use (C);
+                                            CascLib requires 1..2; 2 in 98745 (D) */
   /* +0x0C */ uint32_t build_id;         /* version 2 only; the client zeroes both for version < 2 (C) */
   /* +0x10 */ uint32_t build_id2;        /* stored, not compared (C); both = data build, 98745 (D) */
   /* +0x14 */ uint32_t mar_table_offset;
@@ -39,6 +40,17 @@ struct MndxRecord {                    /* 24 B */
   /* +0x14 */ uint32_t content_size;     /* decoded size; never 0 (D) */
 };
 ```
+
+**Header versions (C).** The client reads the header in three pieces: 12 bytes (magic, `header_version`, `format_version`),
+then 8 bytes of build ids **only when `header_version` >= 2**, then 28 bytes (the seven dwords from `mar_table_offset` to
+`record_size`). `header_version` 0, 1 and 2 are accepted (an unsigned `<= 2` test), and 0 is handled exactly like 1.
+`format_version` is checked on its own: any non-zero value passes. A failure of either check returns `0x2001000F`. So a
+version 0 / 1 header is 40 B with no build ids, and every later field moves up 8 bytes: `mar_table_offset` +0x0C, `mar_count`
++0x10, `mar_entry_size` +0x14, `record_table_offset` +0x18, `record_count` +0x1C, `group_count` +0x20, `record_size` +0x24.
+The MAR table and the record table are then read at their absolute offsets, so header size does not move them.
+- CascLib (`CascRootFile_MNDX.cpp`) never checks `header_version`. It requires `format_version` 1..2 and reads build ids only
+  when `header_version` == 2. So it parses a header version of 3 or more as a 40-B header and rejects a `format_version` above
+  2; the client does the reverse on both.
 
 Parse errors (C): `0x20010017` read failed, `0x2001002B` short read, `0x20010015` bad format (counts, sizes, unknown `kind`,
 MAR load failure, group mismatch), `0x2001000F` bad version, `0x2001002C` bad magic.
