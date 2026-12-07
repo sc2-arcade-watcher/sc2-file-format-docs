@@ -78,7 +78,7 @@ struct CVariable {                       // 72 bytes
     // ...
 };
 
-struct CVariableT_string {               // 144 bytes
+struct CVariableT_string {               // 136 bytes (0x88)
     // ... CVariable base (72 bytes) ...
     /* +0x60 */ SSOString8 defaultValue; // SSO string (16 bytes)
     /* +0x70 */ SSOString8 currentValue; // SSO string (16 bytes)
