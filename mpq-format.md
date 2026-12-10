@@ -353,22 +353,26 @@ Asset sub-archives can be split into numbered variants (`<stem>_%03u.<ext>`); na
 Opening a file through the archive framework dispatches on the reader type: NGDP readers allocate the 400-byte NGDP file handle (see [archive-system.md](archive-system.md)), all other readers allocate the 328-byte MPQ/DIR file handle. Both share a common 308-byte prefix:
 
 ```c
-struct CFileHandleBase {                     // 308 bytes (abstract)
-    /* +0x000 */ (object header, 8 bytes)    // interface methods pure except the destructor
-    /* +0x008 */ void            *owner_out;  // caller's output handle pointer
-    /* +0x010 */ SSOString260     path;        // archive-relative path (272 B)
-    /* +0x120 */ uint32_t         path_byte_len;
-    /* +0x124 */ int32_t          path_dot_pos;
-    /* +0x128 */ int32_t          path_field_128;
-    /* +0x12C */ int32_t          path_field_12C;
-    /* +0x130 */ int32_t          open_flags;  // see CFileOpenFlags
+struct CFileHandleBase {                // 308 bytes (0x134)
+    /* +0x000 */ (object header, 8 bytes)
+    /* +0x008 */ void *           owner_out;
+    /* +0x010 */ SSOString260     path;
+    /* +0x120 */ PathMeta16       path_meta;
+    /* +0x130 */ int32_t          open_flags;
 };
 
-struct CFileHandleMPQDir {                   // 328 bytes (0x148)
-    // --- CFileHandleBase prefix (0x000..0x133) ---
+struct CFileHandleMPQDir {              // 328 bytes (0x148)
+    /* +0x000 */ (object header, 8 bytes)
+    /* +0x008 */ void *           owner_out;
+    /* +0x010 */ char             path[272];
+    /* +0x120 */ uint32_t         path_byte_len;
+    /* +0x124 */ int32_t          path_dir_end;
+    /* +0x128 */ int32_t          path_file_start;
+    /* +0x12C */ int32_t          path_ext_start;
+    /* +0x130 */ CFileOpenFlags   open_flags;
     /* +0x134 */ int32_t          _pad;
-    /* +0x138 */ int64_t          sfile_handle; // Storm file handle from CreateFile/FindFiles
-    /* +0x140 */ char             is_writable;  // 1 if archive supports write (DIR mode)
+    /* +0x138 */ int64_t          sfile_handle;
+    /* +0x140 */ char             is_writable;
     /* +0x141 */ char             _pad[7];
 };
 
@@ -381,6 +385,8 @@ enum CFileOpenFlags : uint32_t {   // bit flags
     CFILE_EXTENDED        = 0x20,  // sets Storm flag 0x8000
 };
 ```
+
+The base declares the path metadata as one 16-byte `PathMeta16 path_meta` at `+0x120`: the path byte length (`+0x120`) followed by three cached ints (`+0x124`, `+0x128`, `+0x12C`). The three ints are a lazy path-meta cache over the path string, copied from the open's path view and filled on demand; -1 means "not computed". `+0x124` (`path_dir_end`) is the end of the root prefix (`X:`, `X:\`, or `\\server\share\`) and is 0 for an ordinary relative path; it is not a directory-separator position. `+0x128` (`path_file_start`) is the index where the filename starts. `+0x12C` (`path_ext_start`) is the index of the extension dot, or the path length if there is no extension. The derived MPQ/DIR and NGDP handle layouts show the same bytes as separate ints (`path_byte_len`, `path_dir_end`, `path_file_start`, `path_ext_start`) and copy them verbatim.
 
 The MPQ/DIR file handle interface:
 

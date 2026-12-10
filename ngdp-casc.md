@@ -456,3 +456,9 @@ Residency is tracked in the CASC data directory, not in a separate download cach
 - **Live updates** go to `SC2Data/data/shmem` and reach the `.idx` files through a bucket-commit step (trigger unresolved).
 - The container keeps LRU bookkeeping (`lru_status`, `lru_shard_N`, `num-shards`, `table-size`, `large-file-size`; statuses `CE_NOT_RESIDENT`, `CE_INSUFFICIENT_CAPACITY`, `CE_DISK_FULL`); what caps it and evicts is unresolved.
 - The executable does no background backfill.
+
+---
+
+## File Handle
+
+When an archive open resolves to the NGDP backend, the file-open path constructs a 400-byte per-open read handle; its layout, interface slots and read path are in [archive-system.md](archive-system.md). The handle keeps no path-lookup state: the (package, path) to content resolution has already happened, and the open copies the resolved content reference (content key, content size, tier) whole into the handle and acquires an NNGDP session handle. Reads go through the streaming store described above (see Streaming Fetch Protocol) unless the content is already resident in memory.

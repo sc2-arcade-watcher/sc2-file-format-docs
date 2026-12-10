@@ -553,37 +553,54 @@ struct NGDPEntry {                           // 920 bytes
 
 The base reader layout (904 bytes) is described in [mpq-format.md](mpq-format.md#reader-base-class). Actual data delivery for NGDP content goes through the NGDP streaming coordinator.
 
-Per-file handles for NGDP content are 400 bytes and share the 308-byte file-handle prefix with the MPQ/DIR handle (see [mpq-format.md](mpq-format.md#file-handles)):
+Per-file handles for NGDP content are 400 bytes and share the 308-byte file-handle prefix with the MPQ/DIR handle (see [mpq-format.md](mpq-format.md#file-handles)). Layout (authoritative for the NGDP read handle):
+
+The per-open read handle embeds one content reference (`NGDPMndxContentRef`) copied whole from the MNDX root lookup (see [mndx-root.md](mndx-root.md)): the 16-byte content key, the content size and the tier.
 
 ```c
-struct CFileHandleNGDP {                     // 400 bytes (0x190)
+struct NGDPMndxContentRef {             // 32 bytes (0x20)
+    /* +0x000 */ uint8_t          ckey[16];
+    /* +0x010 */ uint64_t         content_size;
+    /* +0x018 */ uint8_t          tier;
+    /* +0x019 */ uint8_t          _pad[7];
+};
+```
+
+The handle itself:
+
+```c
+struct CFileHandleNGDP {                // 400 bytes (0x190)
     /* +0x000 */ (object header, 8 bytes)
-    /* +0x008 */ void            *owner_out;
-    /* +0x010 */ SSOString260     path;        // 272 B
+    /* +0x008 */ void *           owner_out;
+    /* +0x010 */ char             path[272];
     /* +0x120 */ uint32_t         path_byte_len;
-    /* +0x124 */ int32_t          path_dot_pos;
-    /* +0x128 */ int32_t          path_field_128;
-    /* +0x12C */ int32_t          path_field_12C;
-    /* +0x130 */ int32_t          open_flags;
+    /* +0x124 */ int32_t          path_dir_end;
+    /* +0x128 */ int32_t          path_file_start;
+    /* +0x12C */ int32_t          path_ext_start;
+    /* +0x130 */ CFileOpenFlags   open_flags;
     /* +0x134 */ int32_t          _pad;
-    /* +0x138 */ int64_t          sfile_handle; // 0 — not used for NGDP
-    /* +0x140 */ char             ngdp_state[16]; // CDN content state
-    /* +0x150 */ int64_t          ngdp_entry;  // NGDP file entry pointer
-    /* +0x158 */ char             download_state; // -1 (0xFF) = not started
-    /* +0x159 */ char             _pad[7];
-    /* +0x160 */ int64_t          download_request; // download request object pointer
-    /* +0x168 */ int64_t          stream_handle;
-    /* +0x170 */ int64_t          stream_context;
-    /* +0x178 */ int32_t          download_priority; // -1 = unset
+    /* +0x138 */ void *           package_ref;
+    /* +0x140 */ NGDPMndxContentRef content_ref;
+    /* +0x160 */ int64_t          ngdp_handle;
+    /* +0x168 */ uint64_t         session_content_size;
+    /* +0x170 */ uint64_t         read_pos;
+    /* +0x178 */ int32_t          last_page_idx;
     /* +0x17C */ int32_t          _pad;
-    /* +0x180 */ int64_t          ngdp_session; // NGDP session handle
-    /* +0x188 */ char             auto_download; // (flags & 0x4000) == 0
-    /* +0x189 */ char             ngdp_ready;    // 0 initially
+    /* +0x180 */ uint8_t *        mem_data;
+    /* +0x188 */ uint8_t          auto_download;
+    /* +0x189 */ uint8_t          no_cache_hint;
     /* +0x18A */ char             _pad[6];
 };
 ```
 
-The file-handle interface has 11 slots; the NGDP handle implements them as: `Dtor`, `GetLength`, `ReadImpl(buf, size*, flags, ...)`, `GetPosition`, `Seek`, `Write` (a stub that sets position = size), `GetPath`, `Close`, `GetDownloadProgress`, `GetStreamInfo(query)` (0 = content size, 1 = stream handle) and `GetContentState` (copies the 16-byte `ngdp_state`). The MPQ/DIR handle's slots are listed in [mpq-format.md](mpq-format.md#file-handles).
+The path metadata of the shared base (`PathMeta16 path_meta`, 16 bytes at `+0x120`, see [mpq-format.md](mpq-format.md#file-handles)) appears in this handle as `path_byte_len` and three cached ints, copied verbatim from the open's path view. They are a lazy path-meta cache over the path string (-1 means "not computed"): `path_dir_end` (`+0x124`) is the end of the root prefix (`X:`, `X:\`, `\\server\share\`), 0 for an ordinary relative path; `path_file_start` (`+0x128`) is the filename start index; `path_ext_start` (`+0x12C`) is the extension-dot index, or the path length if there is no extension. `auto_download` is seeded from `!(open_flags & 0x4000)` and cleared by the open; it is a prefetch flag.
+
+**Open.** The open step fills `content_ref` from the MNDX root lookup, acquires a refcounted NNGDP session handle (`ngdp_handle`) and reads a second, session-sourced size into `session_content_size` (a separate source from `content_ref.content_size`).
+
+**Read path.** The read is clamped to `content_ref.content_size` given `read_pos`; at end of content it returns 0. If `mem_data` is set the read is a `memmove` from `mem_data + read_pos` (resident content); on the streaming path observed here `mem_data` is always 0, so the read goes to the NGDP streaming store (see [ngdp-casc.md](ngdp-casc.md)) using `ngdp_handle`. `read_pos` advances and `read_pos >> 14` (16 KB page) is cached in `last_page_idx`. `no_cache_hint` is persistent: set by read-flag bit 0 and, at open, by a `.ogg` or `.wav` path. The per-read hint passed to the streaming read is `no_cache_hint`, or, for a non-`.dds` path only, true when the read stays within the current 16 KB page; a `.dds` path suppresses that same-page shortcut. The streaming read maps the hint to request flag `0x80`.
+
+
+The file-handle interface has 11 slots; the NGDP overrides diverge from the generic slot names, so read them by behaviour: `Dtor` (releases `ngdp_handle` and `package_ref`, frees the path block), `GetLength` (returns the constant 2, the NGDP type tag, not a length), `ReadImpl(buf, size*, flags, ...)` (see Read path above), `GetPosition` (returns `read_pos`), `Seek` (sets `read_pos`), `Write` (sets `read_pos = content_ref.content_size`, a seek-to-end, not a write), `GetPath` (returns 0, a stub), `Close` (copies and normalises the path; not a close), `GetDownloadProgress` (returns a field of the package object at `package_ref + 0x10`, not download progress), `GetStreamInfo(query)` (size accessor: 0 = `content_ref.content_size`, 1 = `session_content_size`, otherwise 0) and `GetContentState(out)` (copies the 16-byte content key `content_ref.ckey` out and returns 1). The MPQ/DIR handle's slots are listed in [mpq-format.md](mpq-format.md#file-handles).
 
 ### Reader Selection Logic
 
