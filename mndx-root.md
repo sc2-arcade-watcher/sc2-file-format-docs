@@ -48,10 +48,12 @@ then 8 bytes of build ids **only when `header_version` >= 2**, then 28 bytes (th
 version 0 / 1 header is 40 B with no build ids, and every later field moves up 8 bytes: `mar_table_offset` +0x0C, `mar_count`
 +0x10, `mar_entry_size` +0x14, `record_table_offset` +0x18, `record_count` +0x1C, `group_count` +0x20, `record_size` +0x24.
 The MAR table and the record table are then read at their absolute offsets, so header size does not move them.
-- **Live-confirmed (2026-12-07, D):** the 96921 client parses and boots on a v1 root (40-byte header) written with WhiteoutLib,
-  with the MAR table read from the v1 offset and the same lookups as the v2 original; header version 0 is accepted and treated as
-  1; version 3 and `format_version` 0 are rejected with `0x2001000F`; a root whose MARs are not 8-aligned in the file loads
-  unchanged.
+- **Live-confirmed (2026-12-07 and 2026-12-10, D):** the 96921 client **parses** a v1 root (40-byte header) written with
+  WhiteoutLib — MAR table read from the v1 offset, same lookups as the v2 original; header version 0 is accepted and treated as
+  1; version 3 and `format_version` 0 are rejected with `0x2001000F`; a root whose MARs are not 8-aligned in the file parses
+  unchanged. It does **not boot** on a v1 root: a v1 header has no build ids, so the in-memory data build is 0, and in stock
+  `-listen` build-equality mode the client's startup build-parity check rejects it (`e_errorIdDamagedRepairable`, data build 0
+  vs the exe build). An earlier reading of this as a successful v1 boot was over-read from a load-time snapshot.
 - CascLib (`CascRootFile_MNDX.cpp`) never checks `header_version`. It requires `format_version` 1..2 and reads build ids only
   when `header_version` == 2. So it parses a header version of 3 or more as a 40-B header and rejects a `format_version` above
   2; the client does the reverse on both.
