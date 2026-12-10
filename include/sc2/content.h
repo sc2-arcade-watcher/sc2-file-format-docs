@@ -2,7 +2,7 @@
 // Reference type declarations for StarCraft II build 96921 (generated; do not edit).
 // Layouts are exact: packed, gaps spelled out, every size and member offset checked by static_assert.
 // Pointers and handles are 64-bit; this header describes the x86-64 client.
-// Domain: content (42 definitions).
+// Domain: content (61 definitions).
 #pragma once
 #include "base.h"
 #include "engine.h"
@@ -103,10 +103,10 @@ static_assert(offsetof(CDependencyManager, load_notif) == 0x38, "CDependencyMana
 // domain: content
 struct CFileHandleBase {  // 308 bytes (0x134)
     uint8_t object_header[8];  // object header
-    void * owner_out;  // caller's output handle pointer
-    SSOString260 path;  // archive-relative path (272 B)
+    void * owner_out;
+    SSOString260 path;
     PathMeta16 path_meta;
-    int32_t open_flags;  // see CFileOpenFlags
+    int32_t open_flags;
 };
 static_assert(sizeof(CFileHandleBase) == 308, "CFileHandleBase");
 static_assert(offsetof(CFileHandleBase, object_header) == 0x0, "CFileHandleBase.object_header");
@@ -453,6 +453,124 @@ static_assert(offsetof(ExpansionBaseMod, path) == 0x0, "ExpansionBaseMod.path");
 static_assert(offsetof(ExpansionBaseMod, skip_check) == 0x8, "ExpansionBaseMod.skip_check");
 
 // domain: content
+struct BlteChunkEntry {  // 24 bytes (0x18)
+    uint8_t compressed_size_be[4];
+    uint8_t decompressed_size_be[4];
+    uint8_t md5[16];
+};
+static_assert(sizeof(BlteChunkEntry) == 24, "BlteChunkEntry");
+static_assert(offsetof(BlteChunkEntry, compressed_size_be) == 0x0, "BlteChunkEntry.compressed_size_be");
+static_assert(offsetof(BlteChunkEntry, decompressed_size_be) == 0x4, "BlteChunkEntry.decompressed_size_be");
+static_assert(offsetof(BlteChunkEntry, md5) == 0x8, "BlteChunkEntry.md5");
+
+// domain: content
+struct BlteHeader {  // 12 bytes (0xC)
+    uint32_t magic;
+    uint8_t header_size_be[4];
+    uint8_t table_format;
+    uint8_t chunk_count_be[3];
+};
+static_assert(sizeof(BlteHeader) == 12, "BlteHeader");
+static_assert(offsetof(BlteHeader, magic) == 0x0, "BlteHeader.magic");
+static_assert(offsetof(BlteHeader, header_size_be) == 0x4, "BlteHeader.header_size_be");
+static_assert(offsetof(BlteHeader, table_format) == 0x8, "BlteHeader.table_format");
+static_assert(offsetof(BlteHeader, chunk_count_be) == 0x9, "BlteHeader.chunk_count_be");
+
+// domain: content
+struct EncodingCEKeyEntryHead {  // 6 bytes (0x6)
+    uint8_t ekey_count;
+    uint8_t content_size_be[5];
+};
+static_assert(sizeof(EncodingCEKeyEntryHead) == 6, "EncodingCEKeyEntryHead");
+static_assert(offsetof(EncodingCEKeyEntryHead, ekey_count) == 0x0, "EncodingCEKeyEntryHead.ekey_count");
+static_assert(offsetof(EncodingCEKeyEntryHead, content_size_be) == 0x1, "EncodingCEKeyEntryHead.content_size_be");
+
+// domain: content
+struct EncodingEKeySpecEntry {  // 25 bytes (0x19)
+    uint8_t ekey[16];
+    uint8_t espec_index_be[4];
+    uint8_t enc_size_be[5];
+};
+static_assert(sizeof(EncodingEKeySpecEntry) == 25, "EncodingEKeySpecEntry");
+static_assert(offsetof(EncodingEKeySpecEntry, ekey) == 0x0, "EncodingEKeySpecEntry.ekey");
+static_assert(offsetof(EncodingEKeySpecEntry, espec_index_be) == 0x10, "EncodingEKeySpecEntry.espec_index_be");
+static_assert(offsetof(EncodingEKeySpecEntry, enc_size_be) == 0x14, "EncodingEKeySpecEntry.enc_size_be");
+
+// domain: content
+struct EncodingHeader {  // 22 bytes (0x16)
+    char magic[2];
+    uint8_t version;
+    uint8_t ckey_size;
+    uint8_t ekey_size;
+    uint8_t ce_page_kb_be[2];
+    uint8_t e_page_kb_be[2];
+    uint8_t ce_page_count_be[4];
+    uint8_t e_page_count_be[4];
+    uint8_t reserved;
+    uint8_t espec_size_be[4];
+};
+static_assert(sizeof(EncodingHeader) == 22, "EncodingHeader");
+static_assert(offsetof(EncodingHeader, magic) == 0x0, "EncodingHeader.magic");
+static_assert(offsetof(EncodingHeader, version) == 0x2, "EncodingHeader.version");
+static_assert(offsetof(EncodingHeader, ckey_size) == 0x3, "EncodingHeader.ckey_size");
+static_assert(offsetof(EncodingHeader, ekey_size) == 0x4, "EncodingHeader.ekey_size");
+static_assert(offsetof(EncodingHeader, ce_page_kb_be) == 0x5, "EncodingHeader.ce_page_kb_be");
+static_assert(offsetof(EncodingHeader, e_page_kb_be) == 0x7, "EncodingHeader.e_page_kb_be");
+static_assert(offsetof(EncodingHeader, ce_page_count_be) == 0x9, "EncodingHeader.ce_page_count_be");
+static_assert(offsetof(EncodingHeader, e_page_count_be) == 0xD, "EncodingHeader.e_page_count_be");
+static_assert(offsetof(EncodingHeader, reserved) == 0x11, "EncodingHeader.reserved");
+static_assert(offsetof(EncodingHeader, espec_size_be) == 0x12, "EncodingHeader.espec_size_be");
+
+// domain: content
+struct EncodingPageIndexEntry {  // 32 bytes (0x20)
+    uint8_t first_key[16];
+    uint8_t page_md5[16];
+};
+static_assert(sizeof(EncodingPageIndexEntry) == 32, "EncodingPageIndexEntry");
+static_assert(offsetof(EncodingPageIndexEntry, first_key) == 0x0, "EncodingPageIndexEntry.first_key");
+static_assert(offsetof(EncodingPageIndexEntry, page_md5) == 0x10, "EncodingPageIndexEntry.page_md5");
+
+// domain: content
+struct MndxHeader {  // 48 bytes (0x30)
+    char magic[4];
+    uint32_t header_version;
+    uint32_t format_version;
+    uint32_t build_id;
+    uint32_t build_id2;
+    uint32_t mar_table_offset;
+    uint32_t mar_count;
+    uint32_t mar_entry_size;
+    uint32_t record_table_offset;
+    uint32_t record_count;
+    uint32_t group_count;
+    uint32_t record_size;
+};
+static_assert(sizeof(MndxHeader) == 48, "MndxHeader");
+static_assert(offsetof(MndxHeader, magic) == 0x0, "MndxHeader.magic");
+static_assert(offsetof(MndxHeader, header_version) == 0x4, "MndxHeader.header_version");
+static_assert(offsetof(MndxHeader, format_version) == 0x8, "MndxHeader.format_version");
+static_assert(offsetof(MndxHeader, build_id) == 0xC, "MndxHeader.build_id");
+static_assert(offsetof(MndxHeader, build_id2) == 0x10, "MndxHeader.build_id2");
+static_assert(offsetof(MndxHeader, mar_table_offset) == 0x14, "MndxHeader.mar_table_offset");
+static_assert(offsetof(MndxHeader, mar_count) == 0x18, "MndxHeader.mar_count");
+static_assert(offsetof(MndxHeader, mar_entry_size) == 0x1C, "MndxHeader.mar_entry_size");
+static_assert(offsetof(MndxHeader, record_table_offset) == 0x20, "MndxHeader.record_table_offset");
+static_assert(offsetof(MndxHeader, record_count) == 0x24, "MndxHeader.record_count");
+static_assert(offsetof(MndxHeader, group_count) == 0x28, "MndxHeader.group_count");
+static_assert(offsetof(MndxHeader, record_size) == 0x2C, "MndxHeader.record_size");
+
+// domain: content
+struct MndxMarEntry {  // 20 bytes (0x14)
+    uint32_t kind;
+    uint64_t size;
+    uint64_t offset;
+};
+static_assert(sizeof(MndxMarEntry) == 20, "MndxMarEntry");
+static_assert(offsetof(MndxMarEntry, kind) == 0x0, "MndxMarEntry.kind");
+static_assert(offsetof(MndxMarEntry, size) == 0x4, "MndxMarEntry.size");
+static_assert(offsetof(MndxMarEntry, offset) == 0xC, "MndxMarEntry.offset");
+
+// domain: content
 struct LocaleModEntry {  // 40 bytes (0x28)
     const char * mod;  // this mod's path
     const char * parent_0;  // dependency chain (NULL-terminated)
@@ -797,6 +915,132 @@ static_assert(offsetof(NGDPInitGlobals, _pad_3E) == 0x3E, "NGDPInitGlobals._pad_
 static_assert(offsetof(NGDPInitGlobals, field_40) == 0x40, "NGDPInitGlobals.field_40");
 static_assert(offsetof(NGDPInitGlobals, field_44) == 0x44, "NGDPInitGlobals.field_44");
 static_assert(offsetof(NGDPInitGlobals, field_48) == 0x48, "NGDPInitGlobals.field_48");
+
+// domain: content
+struct MarBaseValue {  // 12 bytes (0xC)
+    uint32_t base;
+    uint32_t packed[2];
+};
+static_assert(sizeof(MarBaseValue) == 12, "MarBaseValue");
+static_assert(offsetof(MarBaseValue, base) == 0x0, "MarBaseValue.base");
+static_assert(offsetof(MarBaseValue, packed) == 0x4, "MarBaseValue.packed");
+
+// domain: content
+struct MarConfig {  // 24 bytes (0x18)
+    uint64_t num_tries;
+    uint32_t cache_level;
+    uint32_t tail_mode;
+    uint32_t node_order;
+    uint32_t _pad_14;
+};
+static_assert(sizeof(MarConfig) == 24, "MarConfig");
+static_assert(offsetof(MarConfig, num_tries) == 0x0, "MarConfig.num_tries");
+static_assert(offsetof(MarConfig, cache_level) == 0x8, "MarConfig.cache_level");
+static_assert(offsetof(MarConfig, tail_mode) == 0xC, "MarConfig.tail_mode");
+static_assert(offsetof(MarConfig, node_order) == 0x10, "MarConfig.node_order");
+static_assert(offsetof(MarConfig, _pad_14) == 0x14, "MarConfig._pad_14");
+
+// domain: content
+struct MarDatabase {  // 1144 bytes (0x478)
+    NGDPMarSparseArray collision_table;
+    NGDPMarSparseArray file_name_indexes;
+    NGDPMarSparseArray collision_hibits_indexes;
+    NGDPMarByteArray lobits_table;
+    NGDPMarBitEntryArray hibits_table;
+    NGDPMarPathFragTable path_fragments;
+    MarDatabase * child_db;
+    NGDPMarHashArray hash_table;
+    uint64_t hash_table_mask;
+    uint64_t num_l1_nodes;
+    MarConfig config;
+    NGDPMarMapView map_view;
+};
+static_assert(sizeof(MarDatabase) == 1144, "MarDatabase");
+static_assert(offsetof(MarDatabase, collision_table) == 0x0, "MarDatabase.collision_table");
+static_assert(offsetof(MarDatabase, file_name_indexes) == 0xD0, "MarDatabase.file_name_indexes");
+static_assert(offsetof(MarDatabase, collision_hibits_indexes) == 0x1A0, "MarDatabase.collision_hibits_indexes");
+static_assert(offsetof(MarDatabase, lobits_table) == 0x270, "MarDatabase.lobits_table");
+static_assert(offsetof(MarDatabase, hibits_table) == 0x2A0, "MarDatabase.hibits_table");
+static_assert(offsetof(MarDatabase, path_fragments) == 0x2E8, "MarDatabase.path_fragments");
+static_assert(offsetof(MarDatabase, child_db) == 0x3E8, "MarDatabase.child_db");
+static_assert(offsetof(MarDatabase, hash_table) == 0x3F0, "MarDatabase.hash_table");
+static_assert(offsetof(MarDatabase, hash_table_mask) == 0x420, "MarDatabase.hash_table_mask");
+static_assert(offsetof(MarDatabase, num_l1_nodes) == 0x428, "MarDatabase.num_l1_nodes");
+static_assert(offsetof(MarDatabase, config) == 0x430, "MarDatabase.config");
+static_assert(offsetof(MarDatabase, map_view) == 0x448, "MarDatabase.map_view");
+
+// domain: content
+struct MarHashEntry {  // 12 bytes (0xC)
+    uint32_t parent_node;
+    uint32_t child_node;
+    uint32_t link;
+};
+static_assert(sizeof(MarHashEntry) == 12, "MarHashEntry");
+static_assert(offsetof(MarHashEntry, parent_node) == 0x0, "MarHashEntry.parent_node");
+static_assert(offsetof(MarHashEntry, child_node) == 0x4, "MarHashEntry.child_node");
+static_assert(offsetof(MarHashEntry, link) == 0x8, "MarHashEntry.link");
+
+// domain: content
+struct MarSearchHistory {  // 20 bytes (0x14)
+    uint32_t node_id;
+    uint32_t louds_pos;
+    uint32_t key_pos;
+    uint32_t link_id;
+    uint32_t key_id;
+};
+static_assert(sizeof(MarSearchHistory) == 20, "MarSearchHistory");
+static_assert(offsetof(MarSearchHistory, node_id) == 0x0, "MarSearchHistory.node_id");
+static_assert(offsetof(MarSearchHistory, louds_pos) == 0x4, "MarSearchHistory.louds_pos");
+static_assert(offsetof(MarSearchHistory, key_pos) == 0x8, "MarSearchHistory.key_pos");
+static_assert(offsetof(MarSearchHistory, link_id) == 0xC, "MarSearchHistory.link_id");
+static_assert(offsetof(MarSearchHistory, key_id) == 0x10, "MarSearchHistory.key_id");
+
+// domain: content
+struct NGDPMndxContentRef {  // 32 bytes (0x20)
+    uint8_t ckey[16];
+    uint64_t content_size;
+    uint8_t tier;
+    uint8_t _pad_19[7];
+};
+static_assert(sizeof(NGDPMndxContentRef) == 32, "NGDPMndxContentRef");
+static_assert(offsetof(NGDPMndxContentRef, ckey) == 0x0, "NGDPMndxContentRef.ckey");
+static_assert(offsetof(NGDPMndxContentRef, content_size) == 0x10, "NGDPMndxContentRef.content_size");
+static_assert(offsetof(NGDPMndxContentRef, tier) == 0x18, "NGDPMndxContentRef.tier");
+static_assert(offsetof(NGDPMndxContentRef, _pad_19) == 0x19, "NGDPMndxContentRef._pad_19");
+
+// domain: content
+struct MndxRecord {  // 24 bytes (0x18)
+    uint32_t package_index : 24;
+    uint32_t tier : 6;
+    uint32_t unused : 1;
+    uint32_t last_in_group : 1;
+    uint8_t ckey[16];
+    uint32_t content_size;
+};
+static_assert(sizeof(MndxRecord) == 24, "MndxRecord");
+static_assert(offsetof(MndxRecord, ckey) == 0x4, "MndxRecord.ckey");
+static_assert(offsetof(MndxRecord, content_size) == 0x14, "MndxRecord.content_size");
+
+// domain: content
+struct NGDPVersionEntry {  // 64 bytes (0x40)
+    uint8_t object_header[8];  // object header
+    uint32_t refcount;  // shared ownership count
+    uint32_t _pad_C;
+    uint32_t data_build_id;  // from the version-info header (format version >= 2); -1 = not loaded
+    uint32_t build_id;  // the 32-bit value stored next to the build number in the header; meaning unknown
+    uint8_t content_hash[16];  // key the version table is searched by (compared in the acquire-by-key lookup)
+    uint8_t root_key[16];  // active content key: the 16-byte key used to fetch the live build config
+    NGDPVersionHandle * handle;  // 24-byte handle (ref-counted) pointing at the 136-byte parsed version info
+};
+static_assert(sizeof(NGDPVersionEntry) == 64, "NGDPVersionEntry");
+static_assert(offsetof(NGDPVersionEntry, object_header) == 0x0, "NGDPVersionEntry.object_header");
+static_assert(offsetof(NGDPVersionEntry, refcount) == 0x8, "NGDPVersionEntry.refcount");
+static_assert(offsetof(NGDPVersionEntry, _pad_C) == 0xC, "NGDPVersionEntry._pad_C");
+static_assert(offsetof(NGDPVersionEntry, data_build_id) == 0x10, "NGDPVersionEntry.data_build_id");
+static_assert(offsetof(NGDPVersionEntry, build_id) == 0x14, "NGDPVersionEntry.build_id");
+static_assert(offsetof(NGDPVersionEntry, content_hash) == 0x18, "NGDPVersionEntry.content_hash");
+static_assert(offsetof(NGDPVersionEntry, root_key) == 0x28, "NGDPVersionEntry.root_key");
+static_assert(offsetof(NGDPVersionEntry, handle) == 0x38, "NGDPVersionEntry.handle");
 
 // domain: content
 struct PathRoot {  // 1232 bytes (0x4D0)
@@ -1429,13 +1673,13 @@ struct CFileHandleMPQDir {  // 328 bytes (0x148)
     void * owner_out;  // 5.
     char path[272];  // 6.
     uint32_t path_byte_len;  // 7.
-    int32_t path_dot_pos;  // 8.
-    int32_t path_field_128;  // 9.
-    int32_t path_field_12C;  // 10.
+    int32_t path_dir_end;  // 8.
+    int32_t path_file_start;  // 9.
+    int32_t path_ext_start;  // 10.
     CFileOpenFlags open_flags;  // 11.
     int32_t _pad_134;  // 12.
-    int64_t sfile_handle;  // Storm file handle from CreateFile/FindFiles
-    char is_writable;  // 1 if archive supports write (DIR mode)
+    int64_t sfile_handle;  // 13.
+    char is_writable;  // 14.
     char _pad_141[7];  // 15.
 };
 static_assert(sizeof(CFileHandleMPQDir) == 328, "CFileHandleMPQDir");
@@ -1443,9 +1687,9 @@ static_assert(offsetof(CFileHandleMPQDir, object_header) == 0x0, "CFileHandleMPQ
 static_assert(offsetof(CFileHandleMPQDir, owner_out) == 0x8, "CFileHandleMPQDir.owner_out");
 static_assert(offsetof(CFileHandleMPQDir, path) == 0x10, "CFileHandleMPQDir.path");
 static_assert(offsetof(CFileHandleMPQDir, path_byte_len) == 0x120, "CFileHandleMPQDir.path_byte_len");
-static_assert(offsetof(CFileHandleMPQDir, path_dot_pos) == 0x124, "CFileHandleMPQDir.path_dot_pos");
-static_assert(offsetof(CFileHandleMPQDir, path_field_128) == 0x128, "CFileHandleMPQDir.path_field_128");
-static_assert(offsetof(CFileHandleMPQDir, path_field_12C) == 0x12C, "CFileHandleMPQDir.path_field_12C");
+static_assert(offsetof(CFileHandleMPQDir, path_dir_end) == 0x124, "CFileHandleMPQDir.path_dir_end");
+static_assert(offsetof(CFileHandleMPQDir, path_file_start) == 0x128, "CFileHandleMPQDir.path_file_start");
+static_assert(offsetof(CFileHandleMPQDir, path_ext_start) == 0x12C, "CFileHandleMPQDir.path_ext_start");
 static_assert(offsetof(CFileHandleMPQDir, open_flags) == 0x130, "CFileHandleMPQDir.open_flags");
 static_assert(offsetof(CFileHandleMPQDir, _pad_134) == 0x134, "CFileHandleMPQDir._pad_134");
 static_assert(offsetof(CFileHandleMPQDir, sfile_handle) == 0x138, "CFileHandleMPQDir.sfile_handle");
@@ -1454,53 +1698,47 @@ static_assert(offsetof(CFileHandleMPQDir, _pad_141) == 0x141, "CFileHandleMPQDir
 
 // domain: content
 struct CFileHandleNGDP {  // 400 bytes (0x190)
-    uint8_t object_header[8];  // object header: 4.
-    void * owner_out;  // 5.
-    char path[272];  // 272 B
-    uint32_t path_byte_len;  // 7.
-    int32_t path_dot_pos;  // 8.
-    int32_t path_field_128;  // 9.
-    int32_t path_field_12C;  // 10.
-    CFileOpenFlags open_flags;  // 11.
-    int32_t _pad_134;  // 12.
-    int64_t sfile_handle;  // 0 — not used for NGDP
-    char ngdp_state[16];  // CDN content state
-    int64_t ngdp_entry;  // NGDP file entry pointer
-    char download_state;  // -1 (0xFF) = not started
-    char _pad_159[7];  // 17.
-    int64_t download_request;  // download request object pointer
-    int64_t stream_handle;  // 19.
-    int64_t stream_context;  // 20.
-    int32_t download_priority;  // -1 = unset
-    int32_t _pad_17C;  // 22.
-    int64_t ngdp_session;  // NGDP session handle
-    char auto_download;  // (flags & 0x4000) == 0
-    char ngdp_ready;  // 0 initially
-    char _pad_18A[6];  // 26.
+    uint8_t object_header[8];  // object header
+    void * owner_out;
+    char path[272];
+    uint32_t path_byte_len;
+    int32_t path_dir_end;
+    int32_t path_file_start;
+    int32_t path_ext_start;
+    CFileOpenFlags open_flags;
+    int32_t _pad_134;
+    void * package_ref;
+    NGDPMndxContentRef content_ref;
+    int64_t ngdp_handle;
+    uint64_t session_content_size;
+    uint64_t read_pos;
+    int32_t last_page_idx;
+    int32_t _pad_17C;
+    uint8_t * mem_data;
+    uint8_t auto_download;
+    uint8_t no_cache_hint;
+    char _pad_18A[6];
 };
 static_assert(sizeof(CFileHandleNGDP) == 400, "CFileHandleNGDP");
 static_assert(offsetof(CFileHandleNGDP, object_header) == 0x0, "CFileHandleNGDP.object_header");
 static_assert(offsetof(CFileHandleNGDP, owner_out) == 0x8, "CFileHandleNGDP.owner_out");
 static_assert(offsetof(CFileHandleNGDP, path) == 0x10, "CFileHandleNGDP.path");
 static_assert(offsetof(CFileHandleNGDP, path_byte_len) == 0x120, "CFileHandleNGDP.path_byte_len");
-static_assert(offsetof(CFileHandleNGDP, path_dot_pos) == 0x124, "CFileHandleNGDP.path_dot_pos");
-static_assert(offsetof(CFileHandleNGDP, path_field_128) == 0x128, "CFileHandleNGDP.path_field_128");
-static_assert(offsetof(CFileHandleNGDP, path_field_12C) == 0x12C, "CFileHandleNGDP.path_field_12C");
+static_assert(offsetof(CFileHandleNGDP, path_dir_end) == 0x124, "CFileHandleNGDP.path_dir_end");
+static_assert(offsetof(CFileHandleNGDP, path_file_start) == 0x128, "CFileHandleNGDP.path_file_start");
+static_assert(offsetof(CFileHandleNGDP, path_ext_start) == 0x12C, "CFileHandleNGDP.path_ext_start");
 static_assert(offsetof(CFileHandleNGDP, open_flags) == 0x130, "CFileHandleNGDP.open_flags");
 static_assert(offsetof(CFileHandleNGDP, _pad_134) == 0x134, "CFileHandleNGDP._pad_134");
-static_assert(offsetof(CFileHandleNGDP, sfile_handle) == 0x138, "CFileHandleNGDP.sfile_handle");
-static_assert(offsetof(CFileHandleNGDP, ngdp_state) == 0x140, "CFileHandleNGDP.ngdp_state");
-static_assert(offsetof(CFileHandleNGDP, ngdp_entry) == 0x150, "CFileHandleNGDP.ngdp_entry");
-static_assert(offsetof(CFileHandleNGDP, download_state) == 0x158, "CFileHandleNGDP.download_state");
-static_assert(offsetof(CFileHandleNGDP, _pad_159) == 0x159, "CFileHandleNGDP._pad_159");
-static_assert(offsetof(CFileHandleNGDP, download_request) == 0x160, "CFileHandleNGDP.download_request");
-static_assert(offsetof(CFileHandleNGDP, stream_handle) == 0x168, "CFileHandleNGDP.stream_handle");
-static_assert(offsetof(CFileHandleNGDP, stream_context) == 0x170, "CFileHandleNGDP.stream_context");
-static_assert(offsetof(CFileHandleNGDP, download_priority) == 0x178, "CFileHandleNGDP.download_priority");
+static_assert(offsetof(CFileHandleNGDP, package_ref) == 0x138, "CFileHandleNGDP.package_ref");
+static_assert(offsetof(CFileHandleNGDP, content_ref) == 0x140, "CFileHandleNGDP.content_ref");
+static_assert(offsetof(CFileHandleNGDP, ngdp_handle) == 0x160, "CFileHandleNGDP.ngdp_handle");
+static_assert(offsetof(CFileHandleNGDP, session_content_size) == 0x168, "CFileHandleNGDP.session_content_size");
+static_assert(offsetof(CFileHandleNGDP, read_pos) == 0x170, "CFileHandleNGDP.read_pos");
+static_assert(offsetof(CFileHandleNGDP, last_page_idx) == 0x178, "CFileHandleNGDP.last_page_idx");
 static_assert(offsetof(CFileHandleNGDP, _pad_17C) == 0x17C, "CFileHandleNGDP._pad_17C");
-static_assert(offsetof(CFileHandleNGDP, ngdp_session) == 0x180, "CFileHandleNGDP.ngdp_session");
+static_assert(offsetof(CFileHandleNGDP, mem_data) == 0x180, "CFileHandleNGDP.mem_data");
 static_assert(offsetof(CFileHandleNGDP, auto_download) == 0x188, "CFileHandleNGDP.auto_download");
-static_assert(offsetof(CFileHandleNGDP, ngdp_ready) == 0x189, "CFileHandleNGDP.ngdp_ready");
+static_assert(offsetof(CFileHandleNGDP, no_cache_hint) == 0x189, "CFileHandleNGDP.no_cache_hint");
 static_assert(offsetof(CFileHandleNGDP, _pad_18A) == 0x18A, "CFileHandleNGDP._pad_18A");
 
 // domain: content
@@ -1593,6 +1831,39 @@ static_assert(offsetof(VersionInfo, minor) == 0x2, "VersionInfo.minor");
 static_assert(offsetof(VersionInfo, patch) == 0x3, "VersionInfo.patch");
 static_assert(offsetof(VersionInfo, build_number) == 0x4, "VersionInfo.build_number");
 static_assert(offsetof(VersionInfo, data_build_number) == 0x8, "VersionInfo.data_build_number");
+
+// domain: content
+struct Key24 {  // 24 bytes (0x18)
+    uint8_t len;
+    uint8_t data[23];
+};
+static_assert(sizeof(Key24) == 24, "Key24");
+static_assert(offsetof(Key24, len) == 0x0, "Key24.len");
+static_assert(offsetof(Key24, data) == 0x1, "Key24.data");
+
+// domain: content
+struct EncodingCEEntry {  // 48 bytes (0x30)
+    Key24 ckey;
+    uint64_t content_size;
+    uint64_t ekey_count;
+    Key24 * ekeys;
+};
+static_assert(sizeof(EncodingCEEntry) == 48, "EncodingCEEntry");
+static_assert(offsetof(EncodingCEEntry, ckey) == 0x0, "EncodingCEEntry.ckey");
+static_assert(offsetof(EncodingCEEntry, content_size) == 0x18, "EncodingCEEntry.content_size");
+static_assert(offsetof(EncodingCEEntry, ekey_count) == 0x20, "EncodingCEEntry.ekey_count");
+static_assert(offsetof(EncodingCEEntry, ekeys) == 0x28, "EncodingCEEntry.ekeys");
+
+// domain: content
+struct EncodingEEntry {  // 40 bytes (0x28)
+    Key24 ekey;
+    char * espec;
+    uint64_t enc_size;
+};
+static_assert(sizeof(EncodingEEntry) == 40, "EncodingEEntry");
+static_assert(offsetof(EncodingEEntry, ekey) == 0x0, "EncodingEEntry.ekey");
+static_assert(offsetof(EncodingEEntry, espec) == 0x18, "EncodingEEntry.espec");
+static_assert(offsetof(EncodingEEntry, enc_size) == 0x20, "EncodingEEntry.enc_size");
 
 #pragma pack(pop)
 
