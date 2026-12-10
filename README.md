@@ -4,7 +4,7 @@ File format specifications for files stored inside StarCraft II archives (SC2Map
 
 A partial research publication: findings from reverse engineering of the SC2 client, edited for portability (tooling-specific details such as addresses and internal symbol names are removed). Coverage is selective and grows with interest and available time; no support or release schedule is implied.
 
-> Source: sc2-ida-mcp-setup @ `c2fefe2c2bc66caf8bdca2235ced2639757e89e2` (private), commit 1990 of 2026-12-07
+> Source: sc2-ida-mcp-setup @ `76467d9d29a327b9a8be863967b105ca057b8a05` (private), commit 2056 of 2026-12-10
 
 ---
 
@@ -27,10 +27,14 @@ This information is shared discreetly and in good faith with the StarCraft II mo
 | [archive-system.md](archive-system.md) | SC2 archive system: archive types (SC2Map/SC2Mod/SC2Campaign/SC2Replay/SC2Archive), **27-slot sub-archive structure** with numbered variants (`<stem>_%03u`), dependency ordering and load pipeline, `-testmod` / `extramods`, **archive priority** (`100*(db_slot+1) + 10*subtype + tier`), file resolution, lookup cache, locale flags, key paths |
 | [mpq-format.md](mpq-format.md) | MPQ archive format as used by SC2: header (magic `0x1A51504D`, versions 0–3+, user-data block), hash and block tables, **SC2-specific divergences** from StormLib, archive handle (header-mirror fields), MPQ vs directory mode, archive enumeration |
 | [ngdp-casc.md](ngdp-casc.md) | NGDP/CASC content delivery: **`.build.info`** schema, build-config manifest keys, CDN config, fixed vs replay build hashes, download-state machine, streaming modes, CDN URL arguments, ranged streaming fetch, on-disk `.idx`, trace/error-report formats |
+| [casc-config.md](casc-config.md) | CASC config files (build, CDN, patch): plain-text grammar and token census, the **5 build-config fields** read by the game's NGDP code, the full key set of the TACT reader, CDN config archive lists, real-file census |
+| [encoding-table.md](encoding-table.md) | CASC ENCODING table: **CKey → EKey / ESpec** map, page and entry layout, lookup rules, real-file verification (builds 98745, 94137, 89720) |
+| [blte.md](blte.md) | BLTE encoded-file container: chunk table, per-chunk stored / compressed / encrypted modes, chunk cipher (Salsa20 / ARC4) and key-service call (no key values), streaming decode |
 | [depot-cache.md](depot-cache.md) | Battle.net depot cache: cache handles and on-disk naming, depot URL construction, `index`, `s2sites`, `ZpmC`, `.unlk` / `ldpt` / `s2ql` resolution |
 | [mndx-root.md](mndx-root.md) | MNDX root (the SC2 / Heroes CASC root manifest): header, MAR table, 24 B records (package index, **6-bit download tier**, last-in-group), groups, nested packages, game path normalization (260 B truncation, one trailing separator), package-list order, measured counts |
 | [mar-database.md](mar-database.md) | MAR name databases: **marisa-trie 0.2 `LoudsTrie` serializations with a `MAR\0` header** (verified with the stock library), stream grammar, marisa / CascLib name crosswalk, exact lookup and reversed next-trie matching, rank / select, rules for building a MAR |
 | [mndx-evidence.md](mndx-evidence.md) | Historic test matrix: every MNDX root found (383: SC2 root builds 38215–98745, Heroes 39153–89754), checked by an independent reader, a sample by the spec-only readers and stock marisa-trie; links to copies of roots the CDN no longer serves |
+| [data/include-coverage-layouts-96921.json](data/include-coverage-layouts-96921.json) | Fixed-size on-disk record layouts of the MNDX root, ENCODING and BLTE formats (build 96921): struct names, field offsets, sizes and kinds; the source of the `bindings/` files |
 
 ## Product & Dependency
 
@@ -172,6 +176,7 @@ All scripts are MIT-licensed, standard-library Python unless noted.
 | [scripts/bsn_versioned.py](scripts/bsn_versioned.py) | Versioned codec decode/encode with the bundled schema `data/bsn-versioned-schema-96921.json` |
 | [scripts/sc2_shader_cache_parse.py](scripts/sc2_shader_cache_parse.py) | Shader cache parser and validator |
 | [data/battlelobby/](data/battlelobby/) | `battlelobby_types.py` and per-build JSON schemas (94137, 96883) |
+| [bindings/](bindings/) | Generated Python, Rust and TypeScript decoders for the MNDX root, ENCODING and BLTE record layouts (build 96921); generated from the layout data above, do not edit (MIT) |
 
 
 ---
@@ -206,6 +211,7 @@ Account security, anti-cheat and game protections are deliberately not published
 | BSN Hard codec and wire layouts | Hard-codec encoding, solved per-method wire layouts, decoder |
 | Simulation timing raw measurements | Measured data behind the timing evidence cards |
 | M3 model loader | How the engine loads M3 models: version handling, accepted structures, validation (for m3addon / m3studio style tools) |
+| CASC config and ENCODING verification tools | Reference scripts and result sets behind the 'Real files' sections of the ENCODING and CASC config pages: BLTE decode, page and chunk MD5 checks, config grammar census |
 
 ### Available on request
 
@@ -225,6 +231,8 @@ Account security, anti-cheat and game protections are deliberately not published
 | Battle.net large services | Ladder, maps, presence, reviews, party, friends, battlepay, club, toons, matchmaker; error strings |
 | Battle.net transport and client runtime | Connection classes, transport, event dispatch, service bring-up |
 | BSN wire obfuscation | Hardcoded client-server wire obfuscation tables and transforms, needed to decode BSN traffic |
+| MNDX historic-root and verification data | Per-root result sets behind the historic test matrix and the 98745 reader verification (hashes, counts and verdicts, no Blizzard bytes) |
+| MNDX survey and evidence tools | Reference scripts: read an MNDX root through the CDN, inventory a local CDN mirror, batch-test every root, merge results, render the evidence table, predict the mounted package order |
 <!-- roadmap:end -->
 
 ---
