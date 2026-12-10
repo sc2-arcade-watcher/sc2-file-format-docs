@@ -86,8 +86,22 @@ Load checks (C): the cache byte count is a multiple of 12, 8-byte alignment padd
 ## Conventions
 
 Little-endian. Every variable-length block is a `u64` byte count, the bytes, then zero padding to the next 8-byte boundary
-(`(-n) & 7` bytes). The client keeps every block as a **view** into the MAR buffer (the array's "borrowed" flag is set), so the buffer
+(`(-n) & 7` bytes). **Padding values are never read (C, 2026-12-10):** the stream's skip routine only bounds-checks and advances
+(`size > remaining` → error 9, so padding cut off by the buffer end fails the load); it is the only padding handler, and no hash or
+compare covers the MAR buffer (the root parser checks the read length, the MAR loader the magic). Any padding byte value loads.
+The client keeps every block as a **view** into the MAR buffer (the array's "borrowed" flag is set), so the buffer
 must outlive the database.
+
+**Alignment (C, 2026-12-07).** The padding is relative to the stream, not to the file:
+- Every block starts at stream offset 4 mod 8, and so does its data. The 4-byte `MAR\0` magic comes first, and every run of
+  scalars between blocks (see the grammar) is a multiple of 8 bytes.
+- The loaders check only that the byte count is a multiple of the element size (a `u32` array: `count & 3` → error 10). They never
+  check pointer alignment.
+- The root parser reads each MAR from its own file offset into its own 16-byte-aligned buffer.
+
+So the MAR's position in the root file does not matter to the client. A writer that places each MAR so its first block is
+8-aligned in the file does no harm, but the client does not need it. The bit-vector and tail loaders use the same skip rule and
+check only sizes and ranges (C).
 
 ```c
 /* block<T>: an array of T on disk */
@@ -147,7 +161,34 @@ next trie of its own (D).
 
 **Config word.** The loader rejects bits `0xFFF00000` and checks the fields `0x7F`, `0xF80` ∈ {0, 128 … 2048},
 `0xF000` ∈ {0, 4096, 8192}, `0xF0000` ∈ {0, 0x10000, 0x20000} (error 5), with defaults 3 / 512 / 4096 / 0x20000. 98745 uses
-`135169` (MAR0, MAR1), `135173` (MAR2) and `135172` (its first next trie) (D).
+`135169` (MAR0, MAR1), `135173` (MAR2) and `135172` (its first next trie) (D). The decoded form is marisa's `Config` (24 B, C):
+
+```c
+struct MarConfig {                      // 24 bytes (0x18)
+    /* +0x000 */ uint64_t         num_tries;
+    /* +0x008 */ uint32_t         cache_level;
+    /* +0x00C */ uint32_t         tail_mode;
+    /* +0x010 */ uint32_t         node_order;
+    /* +0x014 */ uint32_t         _pad;
+};
+```
+
+**Search state (C).** Enumeration is marisa's predictive search:
+- The searcher (48 B) is the `Agent`. It holds the result key and id.
+- The search state (112 B) is the `State`: `path` (key buffer, +0x00), `stops` (history, +0x30), `node_index` (+0x60),
+  `path_length` (query position, +0x64), `stop_index` (history position, +0x68) and `phase` (+0x6C).
+- `phase`: 0 init (reset when a mask or index is set on the searcher), 2 running (resume the walk), 4 done (returns at once).
+  Values 1 and 3 are not used.
+
+```c
+struct MarSearchHistory {               // 20 bytes (0x14)
+    /* +0x000 */ uint32_t         node_id;
+    /* +0x004 */ uint32_t         louds_pos;
+    /* +0x008 */ uint32_t         key_pos;
+    /* +0x00C */ uint32_t         link_id;
+    /* +0x010 */ uint32_t         key_id;
+};
+```
 
 **Errors** (returned by the MAR loader, C): 1 no buffer, 2 null buffer with a non-zero size, 9 read past the end, 5 bad config word, 6 new next trie equals the old one, 7 table too large, 8 next-trie allocation
 failed, 10 malformed (size not a multiple, count out of range, bad `MAR\0` signature).

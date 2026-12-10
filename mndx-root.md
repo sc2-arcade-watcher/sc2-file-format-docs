@@ -48,6 +48,10 @@ then 8 bytes of build ids **only when `header_version` >= 2**, then 28 bytes (th
 version 0 / 1 header is 40 B with no build ids, and every later field moves up 8 bytes: `mar_table_offset` +0x0C, `mar_count`
 +0x10, `mar_entry_size` +0x14, `record_table_offset` +0x18, `record_count` +0x1C, `group_count` +0x20, `record_size` +0x24.
 The MAR table and the record table are then read at their absolute offsets, so header size does not move them.
+- **Live-confirmed (2026-12-07, D):** the 96921 client parses and boots on a v1 root (40-byte header) written with WhiteoutLib,
+  with the MAR table read from the v1 offset and the same lookups as the v2 original; header version 0 is accepted and treated as
+  1; version 3 and `format_version` 0 are rejected with `0x2001000F`; a root whose MARs are not 8-aligned in the file loads
+  unchanged.
 - CascLib (`CascRootFile_MNDX.cpp`) never checks `header_version`. It requires `format_version` 1..2 and reads build ids only
   when `header_version` == 2. So it parses a header version of 3 or more as a 40-B header and rejects a `format_version` above
   2; the client does the reverse on both.
@@ -82,6 +86,11 @@ namespace: a record maps to (package index, MAR1 item), not to a MAR2 item, and 
 Package lookups (MAR0) and file lookups (MAR1) normalize the same way (C): copy at most 260 bytes
 (longer paths are **silently truncated**), `A`–`Z` → lowercase, `\` → `/`, all other bytes unchanged (non-ASCII included), one
 trailing `/` removed. Other readers differ: some trim every leading and trailing separator and apply no length cap; CascLib uses `MAX_PATH` buffers.
+
+Order and bound (C, 2026-12-10): the copy is `min(len + 1, 0x105)` bytes into a 272-byte buffer, then byte 260 is zeroed, so a
+260-byte query survives intact and the cap is 260, not 259. Truncation comes **first**; lowercasing, `\` → `/` and the
+trailing-`/` drop run on the truncated copy. Stored names have no cap: reverse lookup (item id → name) rebuilds into a growable
+buffer. A stored name longer than 260 bytes loads but no lookup can reach it.
 
 **Checked against the game client (D):** 84 lookups, covering package lookup, file lookup and content-by-package, were compared with the game
 client on the 98745 root. Every result matched an independent reader: package and file indexes, CKey, size, tier. Rules confirmed: lookups are
