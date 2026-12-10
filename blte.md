@@ -1,7 +1,8 @@
 # BLTE (CASC encoded-file container)
 
 Every CASC blob named by an EKey is BLTE: an optional chunk table, then chunks that are each stored, compressed or
-encrypted. The EKey is the MD5 of the BLTE header. The client decodes it with a streaming decoder in its TACT library.
+encrypted. The EKey is the MD5 of the BLTE header for a blob that carries a chunk table (`header_size != 0`); a tableless
+blob (`header_size == 0`) is keyed by the MD5 of the whole encoded blob. The client decodes it with a streaming decoder in its TACT library.
 Observed on the StarCraft II client 5.0.15.96921. C = seen in the client's code, I = inferred, D = seen in data.
 The NGDP / CASC context is in [ngdp-casc.md](ngdp-casc.md).
 
@@ -57,7 +58,9 @@ decoded by an inner decoder, so they start with their own mode byte.
 ## Checks (C)
 
 - **Hashes.**
-  - The header bytes are MD5-hashed and compared with the expected EKey (`hash verification failed (expected %s, actual %s)`).
+  - For a blob with a chunk table the header bytes are MD5-hashed and compared with the expected EKey; for a tableless blob
+    (`header_size == 0`) the running hash covers the whole encoded blob and is finalized at end of stream
+    (`hash verification failed (expected %s, actual %s)`).
   - Each chunk gets a child decoder seeded with the chunk entry's MD5 and sizes, so every chunk's encoded bytes are verified.
 - **Sizes.** Sizes are checked against the table. Codes:
   - 17: decoded size mismatch;

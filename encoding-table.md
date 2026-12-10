@@ -154,31 +154,16 @@ The handler that wraps the table is created up to 5 times by the TACT container'
 operations. Besides the four above it exposes the encoded size, the trailing ESpec and the total size. A read context is taken
 from a free read slot, or a new one is allocated (I).
 
-Open:
-- Which virtual call reaches the access-component setup.
-
 ## Key sizes above the in-memory buffer (C)
 
-The in-memory key (`Key24`, above) holds a 1-byte length plus a **23-byte** data buffer (24 B total). The client copies a
-key into it with a `memmove` of the source length, after zeroing all 23 bytes; the length is stored truncated to a byte. The
-copy is **not clamped** to 23.
+The in-memory key (`Key24`, above) holds a 1-byte length plus a **23-byte** data buffer (24 B total). The client copies a key
+into it using the declared key size and does **not** clamp that size to the buffer. The header check accepts `ckey_size` /
+`ekey_size` anywhere in **1..32** (reject test `(size - 1) > 0x1F`) and adds no further key-size limit, so a declared size of
+24..32 is larger than the 23-byte destination.
 
-The header check accepts `ckey_size` / `ekey_size` anywhere in **1..32** (reject test `(size - 1) > 0x1F`), and the second
-header check adds no key-size limit. The raw size reaches the copy in the CE page load, in the E page load, and in the
-get-EKeys lookup. A key size of **24..32** therefore writes **1..9 bytes past** the 23-byte `data` member.
-
-Where the extra bytes land (C):
-- **CE / E loaders.** The destination is the key embedded at offset 0 of a CE entry (48 B) or an E entry (40 B), so the extra
-  bytes fall into the next fields of the same entry (`content_size` / `ekey_count` for CE; `espec` and the first `enc_size`
-  byte for E). The CE loader overwrites its fields immediately afterwards; the E fields are assigned later, during the E-page
-  walk.
-- **Get-EKeys lookup.** It copies into a caller-supplied output array with a 24-byte stride. The caller's buffer capacity is not
-  traced here.
-
-**Reachability.** The CE pages that carry the keys are MD5-verified before the copy (in the CE loader's count pass and again just
-before the copy; the E-page hash is checked after E-entry construction). A page with an oversized key must therefore have a
-valid MD5; changing one header byte alone does not reach the copy. SC2 ships 16-byte keys, so the path is latent. A reader
-should reject key sizes above its own key buffer (23 here, 16 in many readers) at the header instead of trusting the 1..32 range.
+In practice the path is latent: SC2 ships 16-byte keys, and the pages that carry the keys are MD5-verified before use, so an
+oversized size does not arise from real data. A reader should nonetheless reject key sizes larger than its own key buffer
+(23 here, 16 in many readers) at the header, rather than trusting the 1..32 range.
 
 ## Other readers
 
