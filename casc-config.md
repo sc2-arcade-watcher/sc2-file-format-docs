@@ -55,8 +55,9 @@ arrays.
 ## CDN config keys (C)
 
 The parsed result is a 200-byte object. Loading validates the file first (`invalid CDN configuration '%s'`, error 16), then
-reports each archive and patch archive to a listener. The NGDP-side CDN config object (460 B) is a different object: it
-models the `.build.info` and CDN-server listing.
+reports each archive and patch archive to a listener. The NGDP-side CDN config object is a different object: a cache of the
+active `.build.info` row, written when the client reads `.build.info`. Its layout and column identities are in
+[ngdp-casc.md](ngdp-casc.md). Neither text-config parser writes that cache.
 
 | Key | Field | Rule |
 |---|---|---|

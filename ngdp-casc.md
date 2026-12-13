@@ -49,34 +49,40 @@ The active record is the first row whose `Active!DEC:1` column is non-zero. The 
 
 ### CDN Config In-Memory Layout
 
-After parsing the active `.build.info` row, fields are stored in a one-shot-initialized config structure (guarded by an init flag). Observed layout:
+After parsing the active `.build.info` row, the client copies it into a one-shot-initialized cache (guarded by an init flag).
+This cache is distinct from the parsed text [CDN config](casc-config.md#cdn-config-keys-c). Column identities come from the
+`.build.info` field descriptors, which bind each literal column name to its destination offset:
 
 ```c
-struct NGDPCdnConfig {            // 460 bytes
-    /* +0x000 */ SSOString32 branch_str;       // Branch!STRING:0 — e.g. "eu"
-    /* +0x028 */ SSOString32 cdn_path_str;     // CDN Path!STRING:0 — e.g. "tpr/sc2"
-    /* +0x050 */ uint8_t  active_flag;         // Active!DEC:1 — active flag byte
-    /* +0x051 */ uint8_t  build_key_lo[16];    // Build Key!HEX:16 — low 16 bytes
-    /* +0x061 */ uint8_t  build_key_hi[8];     // Build Key!HEX:16 — high 8 bytes
-    /* +0x069 */ uint8_t  install_key_lo[16];  // Install Key!HEX:16 — low 16 bytes
-    /* +0x079 */ uint8_t  install_key_hi[8];   // Install Key!HEX:16 — high 8 bytes
-    /* +0x081 */ uint8_t  cdn_key_lo[16];      // CDN Key!HEX:16 — low 16 bytes
-    /* +0x091 */ uint8_t  cdn_key_hi[8];       // CDN Key!HEX:16 — high 8 bytes
-    /* +0x099 */ uint8_t  field_99[16];        // role TBD
-    /* +0x0A9 */ uint8_t  field_A9[8];         // role TBD
-    /* +0x0B1 */ uint8_t  keyring_lo[16];      // KeyRing!HEX:16 — low 16 bytes
-    /* +0x0C1 */ uint8_t  keyring_hi[8];       // KeyRing!HEX:16 — high 8 bytes
-    /* +0x0C9 */ uint8_t  _pad_C9[7];          // alignment padding to 8-byte boundary
-    /* +0x0D0 */ SSOString32 cdn_servers_str;  // CDN Servers!STRING:0
-    /* +0x0F8 */ uint8_t  cdn_hosts_str[24];   // CDN Hosts!STRING:0
-    /* +0x110 */ uint8_t  tags_str[24];        // Tags!STRING:0
-    /* +0x128 */ SSOString32 version_str;      // Version!STRING:0
-    /* +0x150 */ SSOString32 armadillo_str;    // Armadillo!STRING:0 — key name field
-    /* +0x178 */ SSOString32 field_178;        // role TBD
-    /* +0x1A0 */ SSOString32 field_1A0;        // role TBD
-    /* +0x1C8 */ uint32_t init_flag;           // one-shot init flag: |=1 after first parse
+struct NGDPCdnConfig {                  // 460 bytes (0x1CC)
+    /* +0x000 */ SSOString32      product_str;          // Product!STRING:0
+    /* +0x028 */ SSOString32      branch_str;           // Branch!STRING:0 — e.g. "eu"
+    /* +0x050 */ uint8_t          active_flag;          // Active!DEC:1
+    /* +0x051 */ char             build_key_lo[16];     // Build Key: first 16 bytes of the 24-byte key object
+    /* +0x061 */ char             build_key_hi[8];      // remaining 8 bytes
+    /* +0x069 */ char             bgdl_key_lo[16];      // BGDL Key: first 16 bytes
+    /* +0x079 */ char             bgdl_key_hi[8];       // remaining 8 bytes
+    /* +0x081 */ char             cdn_key_lo[16];       // CDN Key: first 16 bytes
+    /* +0x091 */ char             cdn_key_hi[8];        // remaining 8 bytes
+    /* +0x099 */ char             install_key_lo[16];   // Install Key: first 16 bytes
+    /* +0x0A9 */ char             install_key_hi[8];    // remaining 8 bytes
+    /* +0x0B1 */ char             keyring_lo[16];       // KeyRing: first 16 bytes
+    /* +0x0C1 */ char             keyring_hi[8];        // remaining 8 bytes
+    /* +0x0C9 */ char             _pad[7];
+    /* +0x0D0 */ SSOString32      cdn_path_str;         // CDN Path!STRING:0 — e.g. "tpr/sc2"
+    /* +0x0F8 */ char             cdn_hosts_vec[24];    // CDN Hosts: string vector
+    /* +0x110 */ char             cdn_servers_vec[24];  // CDN Servers: string vector
+    /* +0x128 */ SSOString32      tags_str;             // Tags!STRING:0
+    /* +0x150 */ SSOString32      armadillo_str;        // Armadillo!STRING:0 — key name
+    /* +0x178 */ SSOString32      last_activated_str;   // Last Activated!STRING:0
+    /* +0x1A0 */ SSOString32      version_str;          // Version!STRING:0
+    /* +0x1C8 */ uint32_t         init_flag;            // set to 1 after the first read
 };
 ```
+
+The `_lo` / `_hi` names describe the compiler's 16 + 8-byte copy of each key object, not a 24-byte digest: each object is a
+one-byte key length followed by up to 23 data bytes. The vector fields keep raw storage types; their element type follows the
+column descriptors. The cache is then handed to client-handler initialization as its installation info.
 
 ---
 
