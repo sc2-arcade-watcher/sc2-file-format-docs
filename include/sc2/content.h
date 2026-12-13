@@ -169,9 +169,9 @@ struct DepExpansionUnloadEntry {  // 384 bytes (0x180)
     int64_t list_head;
     SSOString260 path;  // 272 bytes
     uint32_t path_byte_len;
-    int32_t path_dot_pos;
-    int32_t field_138;
-    int32_t field_13C;
+    int32_t path_dir_end;
+    int32_t path_file_start;
+    int32_t path_ext_start;
     int32_t load_flags;  // from source +0x120
     char _pad_144[4];
     int32_t field_148;  // from source +0x128
@@ -191,9 +191,9 @@ static_assert(offsetof(DepExpansionUnloadEntry, link_prev) == 0x10, "DepExpansio
 static_assert(offsetof(DepExpansionUnloadEntry, list_head) == 0x18, "DepExpansionUnloadEntry.list_head");
 static_assert(offsetof(DepExpansionUnloadEntry, path) == 0x20, "DepExpansionUnloadEntry.path");
 static_assert(offsetof(DepExpansionUnloadEntry, path_byte_len) == 0x130, "DepExpansionUnloadEntry.path_byte_len");
-static_assert(offsetof(DepExpansionUnloadEntry, path_dot_pos) == 0x134, "DepExpansionUnloadEntry.path_dot_pos");
-static_assert(offsetof(DepExpansionUnloadEntry, field_138) == 0x138, "DepExpansionUnloadEntry.field_138");
-static_assert(offsetof(DepExpansionUnloadEntry, field_13C) == 0x13C, "DepExpansionUnloadEntry.field_13C");
+static_assert(offsetof(DepExpansionUnloadEntry, path_dir_end) == 0x134, "DepExpansionUnloadEntry.path_dir_end");
+static_assert(offsetof(DepExpansionUnloadEntry, path_file_start) == 0x138, "DepExpansionUnloadEntry.path_file_start");
+static_assert(offsetof(DepExpansionUnloadEntry, path_ext_start) == 0x13C, "DepExpansionUnloadEntry.path_ext_start");
 static_assert(offsetof(DepExpansionUnloadEntry, load_flags) == 0x140, "DepExpansionUnloadEntry.load_flags");
 static_assert(offsetof(DepExpansionUnloadEntry, _pad_144) == 0x144, "DepExpansionUnloadEntry._pad_144");
 static_assert(offsetof(DepExpansionUnloadEntry, field_148) == 0x148, "DepExpansionUnloadEntry.field_148");
@@ -214,9 +214,9 @@ struct DepLoadEntry {  // 336 bytes (0x150)
     int64_t list_head;
     SSOString260 path;  // 272 bytes — mod archive path
     uint32_t path_byte_len;
-    int32_t path_dot_pos;  // -1 = not computed
-    int32_t field_138;  // -1 initially
-    int32_t field_13C;  // -1 initially
+    int32_t path_dir_end;  // root-prefix end; -1 = not computed
+    int32_t path_file_start;  // filename start; -1 = not computed
+    int32_t path_ext_start;  // extension dot (or length); -1 = not computed
     int32_t load_flags;  // from DependencyEntry +0x120
     char _pad_144[4];
     int32_t mode;  // chain_flag from the factory argument
@@ -229,9 +229,9 @@ static_assert(offsetof(DepLoadEntry, link_prev) == 0x10, "DepLoadEntry.link_prev
 static_assert(offsetof(DepLoadEntry, list_head) == 0x18, "DepLoadEntry.list_head");
 static_assert(offsetof(DepLoadEntry, path) == 0x20, "DepLoadEntry.path");
 static_assert(offsetof(DepLoadEntry, path_byte_len) == 0x130, "DepLoadEntry.path_byte_len");
-static_assert(offsetof(DepLoadEntry, path_dot_pos) == 0x134, "DepLoadEntry.path_dot_pos");
-static_assert(offsetof(DepLoadEntry, field_138) == 0x138, "DepLoadEntry.field_138");
-static_assert(offsetof(DepLoadEntry, field_13C) == 0x13C, "DepLoadEntry.field_13C");
+static_assert(offsetof(DepLoadEntry, path_dir_end) == 0x134, "DepLoadEntry.path_dir_end");
+static_assert(offsetof(DepLoadEntry, path_file_start) == 0x138, "DepLoadEntry.path_file_start");
+static_assert(offsetof(DepLoadEntry, path_ext_start) == 0x13C, "DepLoadEntry.path_ext_start");
 static_assert(offsetof(DepLoadEntry, load_flags) == 0x140, "DepLoadEntry.load_flags");
 static_assert(offsetof(DepLoadEntry, _pad_144) == 0x144, "DepLoadEntry._pad_144");
 static_assert(offsetof(DepLoadEntry, mode) == 0x148, "DepLoadEntry.mode");
@@ -256,9 +256,9 @@ static_assert(offsetof(DepNGDPEntry, ngdp_key) == 0x20, "DepNGDPEntry.ngdp_key")
 struct DependencyEntry {  // 352 bytes (0x160)
     SSOString260 path;  // mod archive path (e.g. "Mods/Liberty.SC2Mod")
     uint32_t path_byte_len;  // actual byte length
-    int32_t path_dot_pos;  // -1 = not computed; position of '.' separator
-    int32_t field_118;  // -1 initially
-    int32_t field_11C;  // -1 initially
+    int32_t path_dir_end;  // root-prefix end; -1 = not computed
+    int32_t path_file_start;  // filename start; -1 = not computed
+    int32_t path_ext_start;  // extension dot (or length); -1 = not computed
     int64_t field_120;  // load flags (copied into the load task, below)
     int32_t chain_flag;  // 0 = standalone, 1 = chained on previous
     char ngdp_key[16];  // NGDP CDN root key (16 bytes)
@@ -269,9 +269,9 @@ struct DependencyEntry {  // 352 bytes (0x160)
 static_assert(sizeof(DependencyEntry) == 352, "DependencyEntry");
 static_assert(offsetof(DependencyEntry, path) == 0x0, "DependencyEntry.path");
 static_assert(offsetof(DependencyEntry, path_byte_len) == 0x110, "DependencyEntry.path_byte_len");
-static_assert(offsetof(DependencyEntry, path_dot_pos) == 0x114, "DependencyEntry.path_dot_pos");
-static_assert(offsetof(DependencyEntry, field_118) == 0x118, "DependencyEntry.field_118");
-static_assert(offsetof(DependencyEntry, field_11C) == 0x11C, "DependencyEntry.field_11C");
+static_assert(offsetof(DependencyEntry, path_dir_end) == 0x114, "DependencyEntry.path_dir_end");
+static_assert(offsetof(DependencyEntry, path_file_start) == 0x118, "DependencyEntry.path_file_start");
+static_assert(offsetof(DependencyEntry, path_ext_start) == 0x11C, "DependencyEntry.path_ext_start");
 static_assert(offsetof(DependencyEntry, field_120) == 0x120, "DependencyEntry.field_120");
 static_assert(offsetof(DependencyEntry, chain_flag) == 0x128, "DependencyEntry.chain_flag");
 static_assert(offsetof(DependencyEntry, ngdp_key) == 0x12C, "DependencyEntry.ngdp_key");
@@ -660,51 +660,51 @@ static_assert(offsetof(NGDPBuildConfigData, _pad_44) == 0x44, "NGDPBuildConfigDa
 
 // domain: content
 struct NGDPCdnConfig {  // 460 bytes (0x1CC)
+    SSOString32 product_str;  // Product!STRING:0
     SSOString32 branch_str;  // Branch!STRING:0 — e.g. "eu"
+    uint8_t active_flag;  // Active!DEC:1
+    char build_key_lo[16];  // Build Key: first 16 bytes of the 24-byte key object
+    char build_key_hi[8];  // remaining 8 bytes
+    char bgdl_key_lo[16];  // BGDL Key: first 16 bytes
+    char bgdl_key_hi[8];  // remaining 8 bytes
+    char cdn_key_lo[16];  // CDN Key: first 16 bytes
+    char cdn_key_hi[8];  // remaining 8 bytes
+    char install_key_lo[16];  // Install Key: first 16 bytes
+    char install_key_hi[8];  // remaining 8 bytes
+    char keyring_lo[16];  // KeyRing: first 16 bytes
+    char keyring_hi[8];  // remaining 8 bytes
+    char _pad_C9[7];
     SSOString32 cdn_path_str;  // CDN Path!STRING:0 — e.g. "tpr/sc2"
-    uint8_t active_flag;  // Active!DEC:1 — active flag byte
-    char build_key_lo[16];  // Build Key!HEX:16 — low 16 bytes
-    char build_key_hi[8];  // Build Key!HEX:16 — high 8 bytes
-    char install_key_lo[16];  // Install Key!HEX:16 — low 16 bytes
-    char install_key_hi[8];  // Install Key!HEX:16 — high 8 bytes
-    char cdn_key_lo[16];  // CDN Key!HEX:16 — low 16 bytes
-    char cdn_key_hi[8];  // CDN Key!HEX:16 — high 8 bytes
-    char field_99[16];  // role TBD
-    char field_A9[8];  // role TBD
-    char keyring_lo[16];  // KeyRing!HEX:16 — low 16 bytes
-    char keyring_hi[8];  // KeyRing!HEX:16 — high 8 bytes
-    char _pad_C9[7];  // alignment padding to 8-byte boundary
-    SSOString32 cdn_servers_str;  // CDN Servers!STRING:0
-    char cdn_hosts_str[24];  // CDN Hosts!STRING:0
-    char tags_str[24];  // Tags!STRING:0
+    char cdn_hosts_vec[24];  // CDN Hosts: string vector
+    char cdn_servers_vec[24];  // CDN Servers: string vector
+    SSOString32 tags_str;  // Tags!STRING:0
+    SSOString32 armadillo_str;  // Armadillo!STRING:0 — key name
+    SSOString32 last_activated_str;  // Last Activated!STRING:0
     SSOString32 version_str;  // Version!STRING:0
-    SSOString32 armadillo_str;  // Armadillo!STRING:0 — key name field
-    SSOString32 field_178;  // role TBD
-    SSOString32 field_1A0;  // role TBD
-    uint32_t init_flag;  // one-shot init flag: |=1 after first parse
+    uint32_t init_flag;  // set to 1 after the first read
 };
 static_assert(sizeof(NGDPCdnConfig) == 460, "NGDPCdnConfig");
-static_assert(offsetof(NGDPCdnConfig, branch_str) == 0x0, "NGDPCdnConfig.branch_str");
-static_assert(offsetof(NGDPCdnConfig, cdn_path_str) == 0x28, "NGDPCdnConfig.cdn_path_str");
+static_assert(offsetof(NGDPCdnConfig, product_str) == 0x0, "NGDPCdnConfig.product_str");
+static_assert(offsetof(NGDPCdnConfig, branch_str) == 0x28, "NGDPCdnConfig.branch_str");
 static_assert(offsetof(NGDPCdnConfig, active_flag) == 0x50, "NGDPCdnConfig.active_flag");
 static_assert(offsetof(NGDPCdnConfig, build_key_lo) == 0x51, "NGDPCdnConfig.build_key_lo");
 static_assert(offsetof(NGDPCdnConfig, build_key_hi) == 0x61, "NGDPCdnConfig.build_key_hi");
-static_assert(offsetof(NGDPCdnConfig, install_key_lo) == 0x69, "NGDPCdnConfig.install_key_lo");
-static_assert(offsetof(NGDPCdnConfig, install_key_hi) == 0x79, "NGDPCdnConfig.install_key_hi");
+static_assert(offsetof(NGDPCdnConfig, bgdl_key_lo) == 0x69, "NGDPCdnConfig.bgdl_key_lo");
+static_assert(offsetof(NGDPCdnConfig, bgdl_key_hi) == 0x79, "NGDPCdnConfig.bgdl_key_hi");
 static_assert(offsetof(NGDPCdnConfig, cdn_key_lo) == 0x81, "NGDPCdnConfig.cdn_key_lo");
 static_assert(offsetof(NGDPCdnConfig, cdn_key_hi) == 0x91, "NGDPCdnConfig.cdn_key_hi");
-static_assert(offsetof(NGDPCdnConfig, field_99) == 0x99, "NGDPCdnConfig.field_99");
-static_assert(offsetof(NGDPCdnConfig, field_A9) == 0xA9, "NGDPCdnConfig.field_A9");
+static_assert(offsetof(NGDPCdnConfig, install_key_lo) == 0x99, "NGDPCdnConfig.install_key_lo");
+static_assert(offsetof(NGDPCdnConfig, install_key_hi) == 0xA9, "NGDPCdnConfig.install_key_hi");
 static_assert(offsetof(NGDPCdnConfig, keyring_lo) == 0xB1, "NGDPCdnConfig.keyring_lo");
 static_assert(offsetof(NGDPCdnConfig, keyring_hi) == 0xC1, "NGDPCdnConfig.keyring_hi");
 static_assert(offsetof(NGDPCdnConfig, _pad_C9) == 0xC9, "NGDPCdnConfig._pad_C9");
-static_assert(offsetof(NGDPCdnConfig, cdn_servers_str) == 0xD0, "NGDPCdnConfig.cdn_servers_str");
-static_assert(offsetof(NGDPCdnConfig, cdn_hosts_str) == 0xF8, "NGDPCdnConfig.cdn_hosts_str");
-static_assert(offsetof(NGDPCdnConfig, tags_str) == 0x110, "NGDPCdnConfig.tags_str");
-static_assert(offsetof(NGDPCdnConfig, version_str) == 0x128, "NGDPCdnConfig.version_str");
+static_assert(offsetof(NGDPCdnConfig, cdn_path_str) == 0xD0, "NGDPCdnConfig.cdn_path_str");
+static_assert(offsetof(NGDPCdnConfig, cdn_hosts_vec) == 0xF8, "NGDPCdnConfig.cdn_hosts_vec");
+static_assert(offsetof(NGDPCdnConfig, cdn_servers_vec) == 0x110, "NGDPCdnConfig.cdn_servers_vec");
+static_assert(offsetof(NGDPCdnConfig, tags_str) == 0x128, "NGDPCdnConfig.tags_str");
 static_assert(offsetof(NGDPCdnConfig, armadillo_str) == 0x150, "NGDPCdnConfig.armadillo_str");
-static_assert(offsetof(NGDPCdnConfig, field_178) == 0x178, "NGDPCdnConfig.field_178");
-static_assert(offsetof(NGDPCdnConfig, field_1A0) == 0x1A0, "NGDPCdnConfig.field_1A0");
+static_assert(offsetof(NGDPCdnConfig, last_activated_str) == 0x178, "NGDPCdnConfig.last_activated_str");
+static_assert(offsetof(NGDPCdnConfig, version_str) == 0x1A0, "NGDPCdnConfig.version_str");
 static_assert(offsetof(NGDPCdnConfig, init_flag) == 0x1C8, "NGDPCdnConfig.init_flag");
 
 // domain: content
