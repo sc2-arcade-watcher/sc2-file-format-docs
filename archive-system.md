@@ -152,9 +152,9 @@ struct DependencyEntry {                         // 352 bytes (0x160)
 
     // --- Path metadata ---
     /* +0x110 */ unsigned int        path_byte_len;  // actual byte length
-    /* +0x114 */ int                 path_dot_pos;   // -1 = not computed; position of '.' separator
-    /* +0x118 */ int                 field_118;       // -1 initially
-    /* +0x11C */ int                 field_11C;       // -1 initially
+    /* +0x114 */ int                 path_dir_end;    // root-prefix end; -1 = not computed
+    /* +0x118 */ int                 path_file_start; // filename start; -1 = not computed
+    /* +0x11C */ int                 path_ext_start;  // extension dot (or length); -1 = not computed
 
     /* +0x120 */ int64_t             field_120;       // load flags (copied into the load task, below)
 
@@ -170,6 +170,13 @@ struct DependencyEntry {                         // 352 bytes (0x160)
 ```
 
 The `path` member is an [SSOString260](sso-string.md).
+
+The four path-metadata fields are the same path cache as in the file handle (see [Reader Backends](#reader-backends)):
+byte length, root-prefix end (not the last directory separator), filename start, and extension-dot index (the path length
+when there is no extension). Each position is -1 only while not computed. When the manager loads a dependency, it
+normalizes the new entry's path, which computes all positions at once; a lazy getter is also used on the dependency array.
+The [load and expansion-unload tasks](#deferred-task-queue-depentry-objects) copy the four fields from the source entry
+without recomputing them.
 
 The manager's 15 methods fall into groups: the initial-load entry point, **factory methods** that create task objects and append them to the engine's shared deferred task queue, expansion/mod resolution and queue filtering, and **delegate wrappers** (activate dependency, activate mod entry, register, unregister, refresh archive cache) that forward to subsystem implementations. One more returns the resource-cache version.
 
@@ -229,9 +236,9 @@ struct DepLoadEntry {                              // 336 bytes (0x150)
     /* +0x000 */ DepEntryBase        base;           // 32 bytes
     /* +0x020 */ SSOString260        path;            // 272 bytes — mod archive path
     /* +0x130 */ unsigned int        path_byte_len;
-    /* +0x134 */ int                 path_dot_pos;    // -1 = not computed
-    /* +0x138 */ int                 field_138;       // -1 initially
-    /* +0x13C */ int                 field_13C;       // -1 initially
+    /* +0x134 */ int                 path_dir_end;    // root-prefix end; -1 = not computed
+    /* +0x138 */ int                 path_file_start; // filename start; -1 = not computed
+    /* +0x13C */ int                 path_ext_start;  // extension dot (or length); -1 = not computed
     /* +0x140 */ int                 load_flags;      // from DependencyEntry +0x120
     /* +0x144 */ char                _pad[4];
     /* +0x148 */ int                 mode;            // chain_flag from the factory argument
@@ -242,9 +249,9 @@ struct DepExpansionUnloadEntry {                    // 384 bytes (0x180)
     /* +0x000 */ DepEntryBase        base;           // 32 bytes
     /* +0x020 */ SSOString260        path;            // 272 bytes
     /* +0x130 */ unsigned int        path_byte_len;
-    /* +0x134 */ int                 path_dot_pos;
-    /* +0x138 */ int                 field_138;
-    /* +0x13C */ int                 field_13C;
+    /* +0x134 */ int                 path_dir_end;
+    /* +0x138 */ int                 path_file_start;
+    /* +0x13C */ int                 path_ext_start;
     /* +0x140 */ int                 load_flags;      // from source +0x120
     /* +0x144 */ char                _pad[4];
     /* +0x148 */ int                 field_148;       // from source +0x128
