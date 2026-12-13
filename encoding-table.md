@@ -154,16 +154,26 @@ The handler that wraps the table is created up to 5 times by the TACT container'
 operations. Besides the four above it exposes the encoded size, the trailing ESpec and the total size. A read context is taken
 from a free read slot, or a new one is allocated (I).
 
-## Key sizes above the in-memory buffer (C)
+The TACT container reaches this setup through its access-component factory; that call and the key service it passes down are
+in [blte.md](blte.md#key-service-link-c).
 
-The in-memory key (`Key24`, above) holds a 1-byte length plus a **23-byte** data buffer (24 B total). The client copies a key
-into it using the declared key size and does **not** clamp that size to the buffer. The header check accepts `ckey_size` /
-`ekey_size` anywhere in **1..32** (reject test `(size - 1) > 0x1F`) and adds no further key-size limit, so a declared size of
-24..32 is larger than the 23-byte destination.
+## Key-width validation and output capacity (C)
 
-In practice the path is latent: SC2 ships 16-byte keys, and the pages that carry the keys are MD5-verified before use, so an
-oversized size does not arise from real data. A reader should nonetheless reject key sizes larger than its own key buffer
-(23 here, 16 in many readers) at the header, rather than trusting the 1..32 range.
+The in-memory key (`Key24`, above) has a 1-byte length and a **23-byte** data member. The header check accepts `ckey_size` /
+`ekey_size` anywhere in **1..32**, while the key copy uses the supplied byte length without checking it against that
+member's capacity. The accepted header range is therefore wider than the representation can hold. Page and file integrity
+checks are separate from this structural validation.
+
+The Get EKeys operation takes an **element-count** capacity, not a byte-length capacity. On the ordinary table path it
+reports the entry's full EKey count and copies the smaller of that count and the caller's capacity. A zero capacity allows a
+null output pointer and a count-only query, so a successful return can report more keys than were copied. The override path
+reports a single result and writes it only when the capacity is nonzero.
+
+Bounding the element count does not validate the byte width of each key. A safe reader rejects unsupported key widths
+before decoding entries, checks every copy against the destination's capacity, and validates output allocation sizes on
+their own. A reader limited to the shipped 16-byte keys can require exactly that width. A reader accepting other widths needs
+a representation that holds them, since silent truncation changes a key's identity. Callers use only the number of elements
+actually copied.
 
 ## Other readers
 

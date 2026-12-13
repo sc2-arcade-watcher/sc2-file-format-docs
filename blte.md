@@ -49,9 +49,9 @@ struct BlteChunkEntry {                 // 24 bytes (0x18)
 **Encrypted chunk (`E`, C).** After the mode byte:
 - a `u8` key-name size (non-zero), then the key name;
 - a `u8` IV size (at most 16), then the IV;
-- a `u8` cipher: `S` = Salsa20, `A` = a stream cipher with a ~274-byte state (ARC4, I).
+- a `u8` cipher: `S` = Salsa20, `A` = RC4-drop768 with a per-chunk MD5-derived key (C; see [Cipher `A`](#cipher-a-c)).
 
-The decryption key comes from a key service owned by the caller; when the key is missing, the decoder returns 18
+The decryption key comes from the [key-service chain](#key-service-link-c) through a virtual call; when the key is missing, the decoder returns 18
 (pending). The Salsa20 nonce is the IV's first 8 bytes, with the chunk index XORed in little-endian. The decrypted bytes are
 decoded by an inner decoder, so they start with their own mode byte.
 
@@ -75,6 +75,46 @@ decoded by an inner decoder, so they start with their own mode byte.
 
 The decoder keeps one 32-byte record per table entry: compressed size, decompressed size, MD5, and a lazily created child
 decoder. A frame object holds the records, their count, the total encoded and decoded sizes, and the current offsets.
+
+## Key-service link (C)
+
+On the normal game start path, the decoder's key service is the keyring embedded in the client handler. It is not the game's
+own [TACT key service](ngdp-casc.md#tact-key-service) directly: that service is the keyring's fallback.
+
+The link is set up in four steps:
+
+1. The client passes the game key service in the client-handler initialization parameters, read together with `.build.info`.
+2. When the client loads the keyring, it stores the game key service as the keyring's fallback. It then optionally loads the
+   build's keyring manifest into the keyring.
+3. The access-component setup passes the keyring to the TACT container's access-component factory.
+4. The factory passes it to each [ENCODING](encoding-table.md) handler, which hands it to every BLTE decoder it creates.
+   Chunk decoders inherit the same service and request context from their frame or encrypted parent.
+
+A key lookup first searches the keyring's loaded key-id/value records. On a miss it asks the fallback through the same
+interface; without a fallback it returns no key. The interface takes a key name and its size, an output buffer, an output
+capacity and a request context, and returns the key size. The encrypted-chunk parser calls it with an output capacity of 16
+bytes.
+
+## Cipher `A` (C)
+
+Cipher `A` is set up per chunk when the encrypted decoder receives its chunk index, and set up again on reset for the stored
+index. The chunk index comes from the enclosing frame; a tableless child gets index 0.
+
+Initialization:
+
+1. Copy the service-supplied key into a zero-filled 16-byte field, and copy at most the first 4 IV bytes into a zero-filled
+   4-byte field.
+2. Compute the MD5 of **28 bytes**: `BE64(chunk_index) || IV4 || key16`. `IV4` is the IV prefix padded with zeros when
+   shorter; the IV bytes keep their input order.
+3. Run the RC4 key schedule with the 16-byte MD5 digest as the key, then set both stream indices to zero.
+4. Generate and discard **768** keystream bytes, keeping the resulting permutation and indices.
+
+This is RC4-drop768, keyed by the MD5 digest rather than by the service key itself. The cipher state is 274 bytes: the
+padded original key (kept for resets), the 256-byte permutation and two byte indices. Decryption XORs the RC4 keystream
+into the data, and the state carries over between calls.
+
+This is established statically in the 5.0.15.96921 client. No `A`-encrypted sample was decoded, so interoperability with
+such a file is untested.
 
 ## Real files (D)
 
