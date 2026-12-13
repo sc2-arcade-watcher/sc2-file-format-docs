@@ -4,7 +4,7 @@ File format specifications for files stored inside StarCraft II archives (SC2Map
 
 A partial research publication: findings from reverse engineering of the SC2 client, edited for portability (tooling-specific details such as addresses and internal symbol names are removed). Coverage is selective and grows with interest and available time; no support or release schedule is implied.
 
-> Source: sc2-ida-mcp-setup @ `3862844cc9bb6a649561dfd6c5bfcdf252a1c703` (private), commit 2060 of 2026-12-10
+> Source: sc2-ida-mcp-setup @ `5f541e4618a65a3004e1adb577a5119da8323b87` (private), commit 2071 of 2026-12-13
 
 ---
 
@@ -29,7 +29,7 @@ This information is shared discreetly and in good faith with the StarCraft II mo
 | [ngdp-casc.md](ngdp-casc.md) | NGDP/CASC content delivery: **`.build.info`** schema, build-config manifest keys, CDN config, fixed vs replay build hashes, download-state machine, streaming modes, CDN URL arguments, ranged streaming fetch, on-disk `.idx`, trace/error-report formats |
 | [casc-config.md](casc-config.md) | CASC config files (build, CDN, patch): plain-text grammar and token census, the **5 build-config fields** read by the game's NGDP code, the full key set of the TACT reader, CDN config archive lists, real-file census |
 | [encoding-table.md](encoding-table.md) | CASC ENCODING table: **CKey → EKey / ESpec** map, page and entry layout, lookup rules, real-file verification (builds 98745, 94137, 89720) |
-| [blte.md](blte.md) | BLTE encoded-file container: chunk table, per-chunk stored / compressed / encrypted modes, chunk cipher (Salsa20 / ARC4) and key-service call (no key values), streaming decode |
+| [blte.md](blte.md) | BLTE encoded-file container: chunk table, per-chunk stored / compressed / encrypted modes, chunk ciphers (Salsa20, RC4-drop768) and the key-service and keyring chain (no key values), streaming decode |
 | [depot-cache.md](depot-cache.md) | Battle.net depot cache: cache handles and on-disk naming, depot URL construction, `index`, `s2sites`, `ZpmC`, `.unlk` / `ldpt` / `s2ql` resolution |
 | [mndx-root.md](mndx-root.md) | MNDX root (the SC2 / Heroes CASC root manifest): header, MAR table, 24 B records (package index, **6-bit download tier**, last-in-group), groups, nested packages, game path normalization (260 B truncation, one trailing separator), package-list order, measured counts |
 | [mar-database.md](mar-database.md) | MAR name databases: **marisa-trie 0.2 `LoudsTrie` serializations with a `MAR\0` header** (verified with the stock library), stream grammar, marisa / CascLib name crosswalk, exact lookup and reversed next-trie matching, rank / select, rules for building a MAR |
