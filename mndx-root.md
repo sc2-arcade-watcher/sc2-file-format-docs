@@ -11,33 +11,34 @@ C = seen in the client's code, I = inferred, D = seen in data.
 Little-endian.
 
 ```c
-struct MndxHeader {                    /* 48 B for version 2, 40 B for version 1 */
-  /* +0x00 */ char     magic[4];         /* "MNDX"; else error 0x2001002C (C) */
-  /* +0x04 */ uint32_t header_version;   /* the client accepts <= 2, including 0 (C); CascLib does not check it */
-  /* +0x08 */ uint32_t format_version;   /* the client requires != 0, no upper bound, no other use (C);
-                                            CascLib requires 1..2; 2 in 98745 (D) */
-  /* +0x0C */ uint32_t build_id;         /* version 2 only; the client zeroes both for version < 2 (C) */
-  /* +0x10 */ uint32_t build_id2;        /* stored, not compared (C); both = data build, 98745 (D) */
-  /* +0x14 */ uint32_t mar_table_offset;
-  /* +0x18 */ uint32_t mar_count;        /* <= 3 (C) */
-  /* +0x1C */ uint32_t mar_entry_size;   /* == 20 (C) */
-  /* +0x20 */ uint32_t record_table_offset;
-  /* +0x24 */ uint32_t record_count;
-  /* +0x28 */ uint32_t group_count;      /* == MAR1 item count (C) */
-  /* +0x2C */ uint32_t record_size;      /* == 24 (C) */
+struct MndxHeader {                     // 48 bytes (0x30)
+    /* +0x000 */ char             magic[4];  // "MNDX"; else error 0x2001002C (C)
+    /* +0x004 */ uint32_t         header_version;  // the client accepts <= 2, including 0 (C); CascLib does not check it
+    /* +0x008 */ uint32_t         format_version;  // the client requires != 0, no upper bound, no other use (C); CascLib requires 1..2; 2 in 98745 (D)
+    /* +0x00C */ uint32_t         build_id;  // version 2 only; the client zeroes both for version < 2 (C)
+    /* +0x010 */ uint32_t         build_id2;  // stored, not compared (C); both = data build, 98745 (D)
+    /* +0x014 */ uint32_t         mar_table_offset;
+    /* +0x018 */ uint32_t         mar_count;  // <= 3 (C)
+    /* +0x01C */ uint32_t         mar_entry_size;  // == 20 (C)
+    /* +0x020 */ uint32_t         record_table_offset;
+    /* +0x024 */ uint32_t         record_count;
+    /* +0x028 */ uint32_t         group_count;  // == MAR1 item count (C)
+    /* +0x02C */ uint32_t         record_size;  // == 24 (C)
 };
 
-struct MndxMarEntry {                  /* 20 B, packed */
-  /* +0x00 */ uint32_t kind;             /* slot: 0 packages, 1 file paths, 2 full names; other values fail (C) */
-  /* +0x04 */ uint64_t size;             /* used as a 64-bit read length and allocation size (C) */
-  /* +0x0C */ uint64_t offset;
+struct MndxMarEntry {                   // 20 bytes (0x14)
+    /* +0x000 */ uint32_t         kind;  // slot: 0 packages, 1 file paths, 2 full names; other values fail (C)
+    /* +0x004 */ uint64_t         size;  // used as a 64-bit read length and allocation size (C)
+    /* +0x00C */ uint64_t         offset;
 };
 
-struct MndxRecord {                    /* 24 B */
-  /* +0x00 */ uint32_t package_flags;    /* bits 0-23 package index (MAR0 item), 24-29 tier (0..63),
-                                            bit 30 unused (never set, D), bit 31 last record of the group */
-  /* +0x04 */ uint8_t  ckey[16];
-  /* +0x14 */ uint32_t content_size;     /* decoded size; never 0 (D) */
+struct MndxRecord {                     // 24 bytes (0x18)
+    /* +0x000 */ unsigned int32 : 24 package_index;  // package index (MAR0 item)
+    /* +0x003 */ unsigned int32 : 6 tier;  // tier, 0..63
+    /* +0x003 */ unsigned int32 : 1 unused;  // never set in real data (D)
+    /* +0x003 */ unsigned int32 : 1 last_in_group;  // last record of its group
+    /* +0x004 */ uint8_t          ckey[16];
+    /* +0x014 */ uint32_t         content_size;  // decoded size; never 0 (D)
 };
 ```
 
@@ -124,6 +125,133 @@ the reading archive's package index supplies CKey, size and tier; **locale is th
   the file is queued for download, at or above it the remote-file path runs. The pass that lists `Versions.WinArchive` uses a threshold of −1 (every tier
   qualifies). The value is copied into the open file handle, but no reader of it was found (I). In
   98745 tiers 0–32 occur, 32 only on `Versions/` and macOS-only files (D), consistent with a download tier / priority (I).
+
+## Functions (5.0.15.96921)
+
+Prototypes of the functions in this domain; every row was checked against the client code and reviewed. Prototypes follow the client's type information for build 5.0.15.96921, and the public names are the ones the published headers use.
+
+The version table keeps up to three parsed roots. `NGDPVersionHandle` is the reference-counted handle to one parsed root, and `MndxRoot_Unload` takes that handle, not the root. 16-byte keys are `uint8_t *`.
+
+| Public name | Internal name | Prototype |
+|---|---|---|
+| `MndxPackageIterator_ctor` | `NGDP__MndxRoot__PackageIterator__ctor` | `MndxPackageIterator * MndxPackageIterator_ctor(MndxPackageIterator * self, NGDPVersionHandle ** handle, bool skip_nested);` |
+| `MndxFolderIterator_ctor` | `NGDP__MndxRoot__FolderIterator__ctor` | `MndxFolderIterator * MndxFolderIterator_ctor(MndxFolderIterator * self, NGDPVersionHandle ** handle, const uint32_t * package_index, bool full_path);` |
+| `NGDPVersionEntry_ctor` | `NGDP__VersionEntry__ctor` | `NGDPVersionEntry * NGDPVersionEntry_ctor(NGDPVersionEntry * self, const uint8_t * root_key);` |
+| `MndxRoot_ReleaseSearcher` | `NGDP__MndxRoot__ReleaseSearcher` | `void MndxRoot_ReleaseSearcher(MndxSearcherLease * lease);` |
+| `MndxPackageIterator_dtor` | `NGDP__MndxRoot__PackageIterator__dtor` | `void MndxPackageIterator_dtor(MndxPackageIterator * self);` |
+| `MndxFolderIterator_dtor` | `NGDP__MndxRoot__FolderIterator__dtor` | `void MndxFolderIterator_dtor(MndxFolderIterator * self);` |
+| `NGDPVersionHandle_dtor` | `NGDP__VersionHandle__dtor` | `NGDPVersionHandle * NGDPVersionHandle_dtor(NGDPVersionHandle * self, char flags);` |
+| `NGDPVersionEntry_dtor` | `NGDP__VersionEntry__dtor` | `NGDPVersionEntry * NGDPVersionEntry_dtor(NGDPVersionEntry * self, char flags);` |
+| `VfsNGDP_GetSession` | `VFS__NGDP__GetSession` | `NGDPVersionHandle ** VfsNGDP_GetSession(NGDPVersionHandle ** out_handle);` |
+| `VfsNGDP_ActivateSession` | `VFS__NGDP__ActivateSession` | `int32_t VfsNGDP_ActivateSession();` |
+| `MndxRoot_AcquireSearcher` | `NGDP__MndxRoot__AcquireSearcher` | `MarSearcher * MndxRoot_AcquireSearcher(MndxRoot * self);` |
+| `MndxRoot_LoadByKey` | `NGDP__MndxRoot__LoadByKey` | `int32_t MndxRoot_LoadByKey(NGDPVersionHandle ** out_handle, const uint8_t * content_hash);` |
+| `MndxPackageIterator_GetName` | `NGDP__MndxRoot__PackageIterator__GetName` | `const char * MndxPackageIterator_GetName(const MndxPackageIterator * self);` |
+| `MndxFolderIterator_GetName` | `NGDP__MndxRoot__FolderIterator__GetName` | `const char * MndxFolderIterator_GetName(MndxFolderIterator * self);` |
+| `MndxPackageIterator_IsEnd` | `NGDP__MndxRoot__PackageIterator__IsEnd` | `bool MndxPackageIterator_IsEnd(const MndxPackageIterator * self);` |
+| `MndxFolderIterator_IsDone` | `NGDP__MndxRoot__FolderIterator__IsDone` | `bool MndxFolderIterator_IsDone(MndxFolderIterator * self);` |
+| `MndxRoot_LookupPath` | `NGDP__MndxRoot__LookupPath` | `bool MndxRoot_LookupPath(NGDPVersionHandle * handle, uint32_t * out_package_index, const MndxPathRange * path);` |
+| `MndxRoot_GetContentByPackage` | `NGDP__MndxRoot__GetContentByPackage` | `bool MndxRoot_GetContentByPackage(NGDPVersionHandle * handle, NGDPMndxContentRef * out, uint32_t file_index, const uint32_t * package_index);` |
+| `MndxRoot_GetContentByPackageList` | `NGDP__MndxRoot__GetContentByPackageList` | `int32_t MndxRoot_GetContentByPackageList(NGDPVersionHandle * handle, NGDPMndxContentRef * out, uint32_t file_index, const uint32_t * package_list, uint32_t package_count);` |
+| `VfsNGDP_FindFile` | `VFS__NGDP__FindFile` | `bool VfsNGDP_FindFile(NGDPVersionHandle * handle, uint32_t * out_file_index, const MndxPathRange * path);` |
+| `NGDPVersionTable_AcquireByKey` | `NGDP__VersionTable__AcquireByKey` | `int32_t NGDPVersionTable_AcquireByKey(NGDPVersionHandle ** out_handle, const uint8_t * content_hash);` |
+| `NGDPVersionHandle_GetBuildId` | `NGDP__VersionHandle__GetBuildId` | `uint32_t NGDPVersionHandle_GetBuildId(const NGDPVersionHandle * self);` |
+| `NGDPVersionHandle_GetDataBuildId` | `NGDP__VersionHandle__GetDataBuildId` | `uint32_t NGDPVersionHandle_GetDataBuildId(const NGDPVersionHandle * self);` |
+| `MndxRoot_Parse` | `NGDP__MndxRoot__Parse` | `int32_t MndxRoot_Parse(NGDPVersionHandle * handle, const uint8_t * content_hash);` |
+| `NGDPVersionTable_SetActiveByKey` | `NGDP__VersionTable__SetActiveByKey` | `int32_t NGDPVersionTable_SetActiveByKey(const uint8_t * root_key, const uint8_t * content_hash);` |
+| `NGDPVersionSlots_ReleaseAll` | `NGDP__VersionSlots__ReleaseAll` | `void NGDPVersionSlots_ReleaseAll();` |
+| `NGDPBuildConfig_GetActiveKey` | `NGDP__BuildConfig__GetActiveKey` | `uint8_t * NGDPBuildConfig_GetActiveKey(uint8_t * out);` |
+| `NGDP_GetActiveBuildNumber` | `NGDP__GetActiveBuildNumber` | `uint32_t NGDP_GetActiveBuildNumber();` |
+| `NGDP_GetActiveVersionManifest` | `NGDP__GetActiveVersionManifest` | `NGDPVersionHandle ** NGDP_GetActiveVersionManifest(NGDPVersionHandle **);` |
+| `NGDP_GetActiveContentHash` | `NGDP__GetActiveContentHash` | `uint8_t * NGDP_GetActiveContentHash(uint8_t * out);` |
+| `NGDPVersionHandle_GetRootKey` | `NGDP__VersionHandle__GetRootKey` | `const uint8_t * NGDPVersionHandle_GetRootKey(const NGDPVersionHandle * self);` |
+| `NGDPVersionTable_StagePendingByKey` | `NGDP__VersionTable__StagePendingByKey` | `int32_t NGDPVersionTable_StagePendingByKey(const uint8_t * content_hash);` |
+| `MndxPackageIterator_Next` | `NGDP__MndxRoot__PackageIterator__Next` | `void MndxPackageIterator_Next(MndxPackageIterator * self);` |
+| `MndxFolderIterator_Next` | `NGDP__MndxRoot__FolderIterator__Next` | `int32_t MndxFolderIterator_Next(MndxFolderIterator * self);` |
+| `MndxRoot_Unload` | `NGDP__MndxRoot__Unload` | `void MndxRoot_Unload(NGDPVersionHandle * handle);` |
+| `NGDPVersionSlots_ReleaseAll2` | `NGDP__VersionSlots__ReleaseAll_2` | `void NGDPVersionSlots_ReleaseAll2();` |
+
+## In-memory types (5.0.15.96921)
+
+- `MndxFolderIterator` enumerates the names under a prefix (`full_path` selects whether `MndxFolderIterator_GetName` returns the full path or the part after the prefix; every caller passes 0, so the meaning is inferred).
+- `MndxSearcherLease` is the 16-byte `{root, searcher}` pair that `MndxRoot_LookupPath` and `VfsNGDP_FindFile` build on their stack and hand to `MndxRoot_ReleaseSearcher`.
+
+```c
+struct MndxHeaderV1 {                   // 40 bytes (0x28)
+    /* +0x000 */ char             magic[4];
+    /* +0x004 */ uint32_t         header_version;
+    /* +0x008 */ uint32_t         format_version;
+    /* +0x00C */ uint32_t         mar_table_offset;
+    /* +0x010 */ uint32_t         mar_count;
+    /* +0x014 */ uint32_t         mar_entry_size;
+    /* +0x018 */ uint32_t         record_table_offset;
+    /* +0x01C */ uint32_t         record_count;
+    /* +0x020 */ uint32_t         group_count;
+    /* +0x024 */ uint32_t         record_size;
+};
+
+struct MndxRoot {                       // 136 bytes (0x88)
+    /* +0x000 */ uint8_t          loaded;
+    /* +0x001 */ uint8_t          root_key[16];
+    /* +0x011 */ uint8_t          _pad[3];
+    /* +0x014 */ uint32_t         header_version;
+    /* +0x018 */ uint32_t         format_version;
+    /* +0x01C */ uint32_t         build_id;
+    /* +0x020 */ uint32_t         build_id2;
+    /* +0x024 */ uint32_t         mar_table_offset;
+    /* +0x028 */ uint32_t         mar_count;
+    /* +0x02C */ uint32_t         mar_entry_size;
+    /* +0x030 */ uint32_t         record_table_offset;
+    /* +0x034 */ uint32_t         record_count;
+    /* +0x038 */ uint32_t         group_count;
+    /* +0x03C */ uint32_t         record_size;
+    /* +0x040 */ MndxMar *        mar_packages;
+    /* +0x048 */ MndxMar *        mar_files;
+    /* +0x050 */ MndxMar *        mar_full_names;
+    /* +0x058 */ MndxRecord *     records;
+    /* +0x060 */ MndxRecord **    groups;
+    /* +0x068 */ MarSearcher *    searcher_pool[4];
+};
+
+struct MndxMar {                        // 24 bytes (0x18)
+    /* +0x000 */ MarDbPtr *       dbp;
+    /* +0x008 */ uint8_t *        buffer;  // 16-aligned raw MAR image; the database borrows it, so it must outlive the database
+    /* +0x010 */ uint64_t         size;
+};
+
+struct MndxPathRange {                  // 16 bytes (0x10)
+    /* +0x000 */ const char *     data;
+    /* +0x008 */ uint32_t         length;
+    /* +0x00C */ uint32_t         _pad;
+};
+
+struct MndxFolderIterator {             // 576 bytes (0x240)
+    /* +0x000 */ MarSearcher *    searcher;
+    /* +0x008 */ NGDPVersionHandle * session;
+    /* +0x010 */ PathStr288       prefix;  // string + 16 bytes of path metadata (+0x120..+0x12F), not unused fields
+    /* +0x130 */ uint8_t          done;
+    /* +0x131 */ uint8_t          _pad[3];
+    /* +0x134 */ uint32_t         prefix_len;
+    /* +0x138 */ char             name_buf[264];
+};
+
+struct MndxPackageIterator {            // 568 bytes (0x238)
+    /* +0x000 */ MarSearcher *    searcher;
+    /* +0x008 */ NGDPVersionHandle * session;
+    /* +0x010 */ bool             skip_nested;
+    /* +0x011 */ bool             exhausted;
+    /* +0x012 */ uint8_t          _pad[6];
+    /* +0x018 */ uint64_t         prev_len;
+    /* +0x020 */ char             name[264];  // 260 bytes used (max 259 + NUL) + 4 pad; 568 is a reconstructed bound, not the original sizeof
+    /* +0x128 */ uint64_t         lookahead_len;
+    /* +0x130 */ char             lookahead[264];
+};
+
+struct MndxSearcherLease {              // 16 bytes (0x10)
+    /* +0x000 */ MndxRoot *       root;
+    /* +0x008 */ MarSearcher *    searcher;
+};
+```
 
 ## Measured (98745, D)
 

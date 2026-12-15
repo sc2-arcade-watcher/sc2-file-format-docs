@@ -63,19 +63,19 @@ Consequences: the lookup, enumeration and reverse-lookup algorithms are marisa's
 ### In-memory view (C, offsets of the client's loaded database)
 
 ```c
-struct MarDatabase {                   /* 1144 B; marisa names */
-  /* +0x000 */ uint8_t  louds_[208];                 /* BitVector: +16 units, +56 size, +80 ranks, +128 select index */
-  /* +0x0D0 */ uint8_t  terminal_flags_[208];        /* BitVector; +264 = item count (num_1s) */
-  /* +0x1A0 */ uint8_t  link_flags_[208];            /* BitVector */
-  /* +0x270 */ uint8_t  bases_[48];                  /* byte array, data at +640, count at +648 */
-  /* +0x2A0 */ uint8_t  extras_[72];                 /* flat vector: +688 data, +720 bits per entry (<= 32), +728 mask, +736 count */
-  /* +0x2E8 */ uint8_t  tail_[256];                  /* NUL- or bit-terminated fragments (end flags at +0x348) */
-  /* +0x3E8 */ struct MarDatabase *next_trie_;       /* nested database for long fragments, loaded recursively */
-  /* +0x3F0 */ uint8_t  cache_[48];                  /* 12-B entries {parent, child, link}; data +1024, count +1032 */
-  /* +0x420 */ uint64_t cache_mask;                  /* count - 1 */
-  /* +0x428 */ uint64_t num_l1_nodes_;
-  /* +0x430 */ uint8_t  config[24];                  /* decoded config word: {u64 num_tries (default 3); u32 cache 512; u32 tail 4096; u32 order 0x20000} */
-  /* +0x448 */ uint8_t  reader_state[48];            /* client-internal byte-stream state */
+struct MarDatabase {                    // 1144 bytes (0x478)
+    /* +0x000 */ MarSparseArray   collision_table;  // marisa louds_; BitVector: +16 units, +56 size, +80 ranks, +128 select index
+    /* +0x0D0 */ MarSparseArray   file_name_indexes;  // marisa terminal_flags_; BitVector; +264 = item count (num_1s)
+    /* +0x1A0 */ MarSparseArray   collision_hibits_indexes;  // marisa link_flags_; BitVector
+    /* +0x270 */ MarByteArray     lobits_table;  // marisa bases_; byte array, data at +640, count at +648
+    /* +0x2A0 */ MarBitEntryArray hibits_table;  // marisa extras_; flat vector: +688 data, +720 bits per entry (<= 32), +728 mask, +736 count
+    /* +0x2E8 */ MarPathFragTable path_fragments;  // marisa tail_; NUL- or bit-terminated fragments (end flags at +0x348)
+    /* +0x3E8 */ MarDatabase *    child_db;  // marisa next_trie_; nested database for long fragments, loaded recursively
+    /* +0x3F0 */ MarHashArray     hash_table;  // marisa cache_; 12-B entries {parent, child, link}; data +1024, count +1032
+    /* +0x420 */ uint64_t         hash_table_mask;  // marisa cache_mask; count - 1
+    /* +0x428 */ uint64_t         num_l1_nodes;
+    /* +0x430 */ MarConfig        config;  // decoded config word: {u64 num_tries (default 3); u32 cache 512; u32 tail 4096; u32 order 0x20000}
+    /* +0x448 */ MarMapView       map_view;  // previously reader_state: client-internal byte-stream state
 };
 ```
 
@@ -142,16 +142,14 @@ bit_vector      := block<u32>     units                 (item bits)
 ```
 
 ```c
-struct MarHashEntry {           /* 12 B (C); marisa Cache */
-  /* +0x00 */ uint32_t parent_node;
-  /* +0x04 */ uint32_t child_node;
-  /* +0x08 */ uint32_t link;        /* 0xFFFFFFxx = single character xx; else a link (next-trie node id or tail offset) (C) */
+struct MarHashEntry {                   // 12 bytes (0xC)
+    /* +0x000 */ uint32_t         parent_node;
+    /* +0x004 */ uint32_t         child_node;
+    /* +0x008 */ uint32_t         link;  // 0xFFFFFFxx = single character xx; else a link (next-trie node id or tail offset) (C)
 };
-struct MarBaseValue {           /* 12 B, one per 512 bits; marisa RankIndex (C) */
-  /* +0x00 */ uint32_t base;        /* ones before this 512-bit block */
-  /* +0x04 */ uint32_t packed[2];   /* ones before 64-bit sub-block k of the block, k = 1..7:
-                                       rel1 = p0 & 0x7F, rel2 = p0 >> 7 & 0xFF, rel3 = p0 >> 15 & 0xFF, rel4 = p0 >> 23,
-                                       rel5 = p1 & 0x1FF, rel6 = p1 >> 9 & 0x1FF, rel7 = p1 >> 18 & 0x1FF */
+struct MarBaseValue {                   // 12 bytes (0xC)
+    /* +0x000 */ uint32_t         base;  // ones before this 512-bit block
+    /* +0x004 */ uint32_t         packed[2];  // ones before 64-bit sub-block k of the block, k = 1..7: rel1 = p0 & 0x7F, rel2 = p0 >> 7 & 0xFF, rel3 = p0 >> 15 & 0xFF, rel4 = p0 >> 23, rel5 = p1 & 0x1FF, rel6 = p1 >> 9 & 0x1FF, rel7 = p1 >> 18 & 0x1FF
 };
 ```
 
@@ -335,6 +333,205 @@ root, I = marisa's builder, not read from the client.
   above. An independent builder rebuilt the whole 98745 root this way (md5 `7e94e3ebe586620d787e904793074bfb`, 22 534 496 B):
   `mar_stream.py` exact, `mar_index_check.py` equal, `mar_ref.py` 0 lookup mismatches and record / name sets equal to the
   original (D). Still open: the client loading it. `scripts/mar_fixture_gen.py` generates synthetic multi-level fixtures.
+
+## Functions (5.0.15.96921)
+
+Prototypes of the functions in this domain; every row was checked against the client code and reviewed. Prototypes follow the client's type information for build 5.0.15.96921, and the public names are the ones the published headers use.
+
+The 44 other functions in the same code range are library code (expat, MSVC STL / CRT, exception-handling funclets), not MAR logic, and are not listed. The two stream helpers that read and skip bytes operate on a `MarMapView`, hence their `MarMapView_*` public names.
+
+| Public name | Internal name | Prototype |
+|---|---|---|
+| `SHA256_Init` | `SHA256__Init` | `void SHA256_Init(Sha256Ctx * ctx);` |
+| `SHA256_UpdateCStr` | `SHA256__UpdateCStr` | `void SHA256_UpdateCStr(Sha256Ctx * ctx, const char * s);` |
+| `SHA256_Update` | `SHA256__Update` | `void SHA256_Update(Sha256Ctx * ctx, const uint8_t * data, size_t len);` |
+| `MarSearcher_ctor` | `NGDP__MarSearcher__ctor` | `MarSearcher * MarSearcher_ctor(MarSearcher * self);` |
+| `MarSearcher_dtor` | `NGDP__MarSearcher__dtor` | `void MarSearcher_dtor(MarSearcher * self);` |
+| `MarSearcher_EnsureState` | `NGDP__MarSearcher__EnsureState` | `int32_t MarSearcher_EnsureState(MarSearcher * self);` |
+| `MarSearcher_SetMask` | `NGDP__MarSearcher__SetMask` | `int32_t MarSearcher_SetMask(MarSearcher * self, const char * mask, size_t mask_len);` |
+| `MarSearcher_SetIndex` | `NGDP__MarSearcher__SetIndex` | `void MarSearcher_SetIndex(MarSearcher * self, size_t index);` |
+| `MarDbPtr_Init` | `NGDP__MarDbPtr__Init` | `MarDbPtr * MarDbPtr_Init(MarDbPtr * self);` |
+| `MarDbPtr_dtor` | `NGDP__MarDbPtr__dtor` | `void MarDbPtr_dtor(MarDbPtr * self);` |
+| `MarDbPtr_FindFile` | `NGDP__MarDbPtr__FindFile` | `int32_t MarDbPtr_FindFile(MarDbPtr * self, MarSearcher * searcher, bool * found);` |
+| `MarDbPtr_Load` | `NGDP__MarDbPtr__Load` | `int32_t MarDbPtr_Load(MarDbPtr * self, const uint8_t * buffer, size_t size);` |
+| `MarDbPtr_GetFileNameCount` | `NGDP__MarDbPtr__GetFileNameCount` | `int32_t MarDbPtr_GetFileNameCount(MarDbPtr * self, size_t * out_count);` |
+| `MarDbPtr_PredictiveSearch` | `NGDP__MarDbPtr__PredictiveSearch` | `int32_t MarDbPtr_PredictiveSearch(MarDbPtr * self, MarSearcher * searcher, bool * found);` |
+| `MarDbPtr_GetNameByIndex` | `NGDP__MarDbPtr__GetNameByIndex` | `int32_t MarDbPtr_GetNameByIndex(MarDbPtr * self, MarSearcher * searcher);` |
+| `MarMapView_ctor` | `NGDP__MarMapView__ctor` | `MarMapView * MarMapView_ctor(MarMapView * self);` |
+| `MarMapView_dtor` | `NGDP__MarMapView__dtor` | `void MarMapView_dtor(MarMapView * self);` |
+| `MarMapView_ReadView` | `NGDP__MarStream__ReadView` | `int32_t MarMapView_ReadView(MarMapView * stream, size_t size, const uint8_t ** out_view);` |
+| `MarMapView_SetBuffer` | `NGDP__MarMapView__SetBuffer` | `int32_t MarMapView_SetBuffer(MarMapView * self, const uint8_t * buffer, size_t size);` |
+| `MarMapView_Skip` | `NGDP__MarStream__Skip` | `int32_t MarMapView_Skip(MarMapView * stream, size_t size);` |
+| `MarMapView_Swap` | `NGDP__MarMapView__Swap` | `void MarMapView_Swap(MarMapView * a, MarMapView * b);` |
+| `MarDatabase_ctor` | `NGDP__MarDb__ctor` | `MarDatabase * MarDatabase_ctor(MarDatabase * self);` |
+| `MarSparseArray_dtor` | `NGDP__MarSparseArray__dtor` | `void MarSparseArray_dtor(MarSparseArray * self);` |
+| `MarDatabase_dtor` | `NGDP__MarDb__dtor` | `void MarDatabase_dtor(MarDatabase * self);` |
+| `MarPathFragTable_dtor` | `NGDP__MarPathFragTable__dtor` | `void MarPathFragTable_dtor(MarPathFragTable * self);` |
+| `MarDatabase_ComparePathFragment` | `NGDP__MarDb__ComparePathFragment` | `bool MarDatabase_ComparePathFragment(const MarDatabase * self, MarSearcher * searcher);` |
+| `MarDatabase_GetChildFragIndex` | `NGDP__MarDb__GetChildFragIndex` | `size_t MarDatabase_GetChildFragIndex(const MarDatabase * self, size_t lobits_index, size_t hibits_index);` |
+| `MarDatabase_FindFile` | `NGDP__MarDb__FindFile` | `bool MarDatabase_FindFile(const MarDatabase * self, MarSearcher * searcher);` |
+| `MarArray_LoadDwordsFromStream` | `NGDP__MarArray__LoadDwordsFromStream` | `int32_t MarArray_LoadDwordsFromStream(MarDwordArray * self, MarMapView * stream);` |
+| `MarSparseArray_Load` | `NGDP__MarSparseArray__Load` | `int32_t MarSparseArray_Load(MarSparseArray * self, MarMapView * stream);` |
+| `MarDatabase_LoadSigned` | `NGDP__MarDb__LoadSigned` | `int32_t MarDatabase_LoadSigned(MarDatabase * self, MarMapView * stream);` |
+| `MarSparseArray_LoadFromStream` | `NGDP__MarSparseArray__LoadFromStream` | `int32_t MarSparseArray_LoadFromStream(MarSparseArray * self, MarMapView * stream);` |
+| `MarDatabase_LoadFromStream` | `NGDP__MarDb__LoadFromStream` | `int32_t MarDatabase_LoadFromStream(MarDatabase * self, MarMapView * stream);` |
+| `MarDatabase_ComparePathFragmentDispatch` | `NGDP__MarDb__ComparePathFragmentDispatch` | `bool MarDatabase_ComparePathFragmentDispatch(const MarDatabase * self, MarSearcher * searcher, size_t fragment_index);` |
+| `MarDatabase_ComparePathFragmentByIndex` | `NGDP__MarDb__ComparePathFragmentByIndex` | `bool MarDatabase_ComparePathFragmentByIndex(const MarDatabase * self, MarSearcher * searcher, size_t fragment_index);` |
+| `MarConfig_Decode` | `NGDP__MarConfig__Decode` | `int32_t MarConfig_Decode(MarConfig * self, uint32_t word);` |
+| `MarDatabase_MatchHashedFragment` | `NGDP__MarDb__MatchHashedFragment` | `bool MarDatabase_MatchHashedFragment(const MarDatabase * self, MarSearcher * searcher);` |
+| `MarDatabase_PredictiveSearch` | `NGDP__MarDb__PredictiveSearch` | `bool MarDatabase_PredictiveSearch(const MarDatabase * self, MarSearcher * searcher);` |
+| `MarDatabase_MatchAndAppendFragment` | `NGDP__MarDb__MatchAndAppendFragment` | `bool MarDatabase_MatchAndAppendFragment(const MarDatabase * self, MarSearcher * searcher, size_t fragment_index);` |
+| `MarDatabase_MatchAndAppendFragmentByIndex` | `NGDP__MarDb__MatchAndAppendFragmentByIndex` | `bool MarDatabase_MatchAndAppendFragmentByIndex(const MarDatabase * self, MarSearcher * searcher, size_t fragment_index);` |
+| `MarCharVec_PushBack` | `NGDP__MarCharVec__PushBack` | `void MarCharVec_PushBack(MarCharVec * self, const uint8_t * value);` |
+| `MarCharVec_Reserve` | `NGDP__MarCharVec__Reserve` | `void MarCharVec_Reserve(MarCharVec * self, size_t min_capacity);` |
+| `MarPathStopVec_Reserve` | `NGDP__MarPathStopVec__Reserve` | `void MarPathStopVec_Reserve(MarPathStopVec * self, size_t min_capacity);` |
+| `MarDatabase_AppendFragment` | `NGDP__MarDb__AppendFragment` | `void MarDatabase_AppendFragment(const MarDatabase * self, MarSearcher * searcher, size_t fragment_index);` |
+| `MarDatabase_AppendFragmentByIndex` | `NGDP__MarDb__AppendFragmentByIndex` | `void MarDatabase_AppendFragmentByIndex(const MarDatabase * self, MarSearcher * searcher, size_t fragment_index);` |
+| `MarDatabase_GetNameByIndex` | `NGDP__MarDb__GetNameByIndex` | `int32_t MarDatabase_GetNameByIndex(const MarDatabase * self, MarSearcher * searcher);` |
+| `MarSparseArray_Swap` | `NGDP__MarSparseArray__Swap` | `void MarSparseArray_Swap(MarSparseArray * self, MarSparseArray * other);` |
+| `MarDatabase_Swap` | `NGDP__MarDb__Swap` | `void MarDatabase_Swap(MarDatabase * self, MarDatabase * other);` |
+| `MarSparseArray_Rank` | `NGDP__MarSparseArray__Rank` | `size_t MarSparseArray_Rank(const MarSparseArray * self, size_t index);` |
+| `MarSparseArray_SelectZero` | `NGDP__MarSparseArray__SelectZero` | `size_t MarSparseArray_SelectZero(const MarSparseArray * self, size_t n);` |
+| `MarSparseArray_SelectOne` | `NGDP__MarSparseArray__SelectOne` | `size_t MarSparseArray_SelectOne(const MarSparseArray * self, size_t n);` |
+| `MarPathFragTable_ctor` | `NGDP__MarPathFragTable__ctor` | `MarPathFragTable * MarPathFragTable_ctor(MarPathFragTable * self);` |
+| `MarPathFragTable_Load` | `NGDP__MarPathFragTable__Load` | `int32_t MarPathFragTable_Load(MarPathFragTable * self, MarMapView * stream);` |
+| `MarPathFragTable_LoadFromStream` | `NGDP__MarPathFragTable__LoadFromStream` | `int32_t MarPathFragTable_LoadFromStream(MarPathFragTable * self, MarMapView * stream);` |
+| `MarPathFragTable_ComparePathFragment` | `NGDP__MarPathFragTable__ComparePathFragment` | `bool MarPathFragTable_ComparePathFragment(const MarPathFragTable * self, MarSearcher * searcher, size_t offset);` |
+| `MarPathFragTable_MatchAndAppend` | `NGDP__MarPathFragTable__MatchAndAppend` | `bool MarPathFragTable_MatchAndAppend(const MarPathFragTable * self, MarSearcher * searcher, size_t offset);` |
+| `MarPathFragTable_Append` | `NGDP__MarPathFragTable__Append` | `void MarPathFragTable_Append(const MarPathFragTable * self, MarSearcher * searcher, size_t offset);` |
+| `MarPathFragTable_Swap` | `NGDP__MarPathFragTable__Swap` | `void MarPathFragTable_Swap(MarPathFragTable * self, MarPathFragTable * other);` |
+
+## In-memory types (5.0.15.96921)
+
+The loaded arrays (`MarByteArray`, `MarDwordArray`, `MarHashArray`, `MarBaseValueArray`) are borrowed views into the MAR image (`borrowed` = 1; `owned_buf` / `owned_aux` stay 0 on every observed load path, hence `void *`). `Sha256Ctx` is the context of the SHA-256 helpers (`SHA256_Init`, `SHA256_UpdateCStr`, `SHA256_Update`) that sit with the MAR code.
+
+```c
+struct MarDbPtr {                       // 8 bytes (0x8)
+    /* +0x000 */ MarDatabase *    db;
+};
+
+struct MarSearcher {                    // 48 bytes (0x30)
+    /* +0x000 */ const char *     mask;
+    /* +0x008 */ uint64_t         mask_len;
+    /* +0x010 */ uint64_t         start_index;
+    /* +0x018 */ const char *     found_path;
+    /* +0x020 */ uint32_t         found_len;
+    /* +0x024 */ uint32_t         found_index;
+    /* +0x028 */ MarSearchState * state;
+};
+
+struct MarSearchState {                 // 112 bytes (0x70)
+    /* +0x000 */ MarCharVec       path;
+    /* +0x030 */ MarPathStopVec   stops;
+    /* +0x060 */ uint32_t         node_index;
+    /* +0x064 */ uint32_t         path_length;
+    /* +0x068 */ uint32_t         stop_index;
+    /* +0x06C */ MarSearchPhase   phase;
+};
+
+enum MarSearchPhase : uint32_t {
+    MAR_SEARCH_INIT = 0,
+    MAR_SEARCH_RUNNING = 2,
+    MAR_SEARCH_DONE = 4,
+};
+
+struct MarCharVec {                     // 48 bytes (0x30)
+    /* +0x000 */ char *           owned_buf;
+    /* +0x008 */ char *           data;
+    /* +0x010 */ char *           data_dup;  // write-only copy of data (set by Reserve / PushBack); never read
+    /* +0x018 */ uint64_t         size;
+    /* +0x020 */ uint64_t         capacity;
+    /* +0x028 */ uint8_t          borrowed;
+    /* +0x029 */ uint8_t          _pad[7];
+};
+
+struct MarPathStopVec {                 // 48 bytes (0x30)
+    /* +0x000 */ MarSearchHistory * owned_buf;
+    /* +0x008 */ MarSearchHistory * data;
+    /* +0x010 */ MarSearchHistory * data_dup;  // write-only copy of data
+    /* +0x018 */ uint64_t         size;
+    /* +0x020 */ uint64_t         capacity;
+    /* +0x028 */ uint8_t          borrowed;
+    /* +0x029 */ uint8_t          _pad[7];
+};
+
+struct MarMapView {                     // 48 bytes (0x30)
+    /* +0x000 */ const uint8_t *  cursor;
+    /* +0x008 */ void *           mapped_view;  // handle-style field, stays null: the only creator uses SetBuffer on memory
+    /* +0x010 */ uint64_t         remaining;
+    /* +0x018 */ uint64_t         unused_18;  // zeroed by the constructor and SetBuffer, only exchanged by Swap
+    /* +0x020 */ void *           mapping_handle;
+    /* +0x028 */ void *           file_handle;
+};
+
+struct MarSparseArray {                 // 208 bytes (0xD0)
+    /* +0x000 */ MarDwordArray    item_bits;
+    /* +0x030 */ uint64_t         total_count;
+    /* +0x038 */ uint64_t         valid_count;
+    /* +0x040 */ MarBaseValueArray base_values;
+    /* +0x070 */ MarDwordArray    select_index0;
+    /* +0x0A0 */ MarDwordArray    select_index1;
+};
+
+struct MarPathFragTable {               // 256 bytes (0x100)
+    /* +0x000 */ MarByteArray     fragments;
+    /* +0x030 */ MarSparseArray   path_marks;
+};
+
+struct MarByteArray {                   // 48 bytes (0x30)
+    /* +0x000 */ void *           owned_buf;
+    /* +0x008 */ void *           owned_aux;
+    /* +0x010 */ uint8_t *        data;
+    /* +0x018 */ uint64_t         count;
+    /* +0x020 */ uint64_t         capacity;
+    /* +0x028 */ uint8_t          borrowed;
+    /* +0x029 */ uint8_t          _pad[7];
+};
+
+struct MarDwordArray {                  // 48 bytes (0x30)
+    /* +0x000 */ void *           owned_buf;
+    /* +0x008 */ void *           owned_aux;
+    /* +0x010 */ uint32_t *       data;
+    /* +0x018 */ uint64_t         count;
+    /* +0x020 */ uint64_t         capacity;
+    /* +0x028 */ uint8_t          borrowed;
+    /* +0x029 */ uint8_t          _pad[7];
+};
+
+struct MarHashArray {                   // 48 bytes (0x30)
+    /* +0x000 */ void *           owned_buf;
+    /* +0x008 */ void *           owned_aux;
+    /* +0x010 */ MarHashEntry *   data;
+    /* +0x018 */ uint64_t         count;
+    /* +0x020 */ uint64_t         capacity;
+    /* +0x028 */ uint8_t          borrowed;
+    /* +0x029 */ uint8_t          _pad[7];
+};
+
+struct MarBaseValueArray {              // 48 bytes (0x30)
+    /* +0x000 */ void *           owned_buf;
+    /* +0x008 */ void *           owned_aux;
+    /* +0x010 */ MarBaseValue *   data;
+    /* +0x018 */ uint64_t         count;
+    /* +0x020 */ uint64_t         capacity;
+    /* +0x028 */ uint8_t          borrowed;
+    /* +0x029 */ uint8_t          _pad[7];
+};
+
+struct MarBitEntryArray {               // 72 bytes (0x48)
+    /* +0x000 */ MarDwordArray    data;
+    /* +0x030 */ uint64_t         bits_per_entry;
+    /* +0x038 */ uint32_t         mask;
+    /* +0x03C */ uint32_t         _pad;
+    /* +0x040 */ uint64_t         entry_count;
+};
+
+struct Sha256Ctx {                      // 104 bytes (0x68)
+    /* +0x000 */ uint64_t         bit_count;
+    /* +0x008 */ uint32_t         state[8];
+    /* +0x028 */ uint8_t          buffer[64];
+};
+```
 
 ## Measured (98745, D)
 
