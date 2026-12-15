@@ -217,7 +217,7 @@ Three 16-byte NGDP keys occupy payload+0x3748..+0x3777 and carry different data 
 | Payload field | Source |
 |---------------|--------|
 | +0x3748 | 16-byte session GUID stored from the original IPC handshake |
-| +0x3758 | live NGDP root key |
+| +0x3758 | live build config key (not the CASC root key) |
 | +0x3768 | live NGDP data/build key |
 
 The live keys are 16-byte values read from the active NGDP session (requires session mode 3 or 4); they are all-zero when no NGDP session is active.
