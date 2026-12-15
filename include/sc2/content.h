@@ -2,7 +2,7 @@
 // Reference type declarations for StarCraft II build 96921 (generated; do not edit).
 // Layouts are exact: packed, gaps spelled out, every size and member offset checked by static_assert.
 // Pointers and handles are 64-bit; this header describes the x86-64 client.
-// Domain: content (61 definitions).
+// Domain: content (528 definitions).
 #pragma once
 #include "base.h"
 #include "engine.h"
@@ -531,12 +531,10 @@ static_assert(offsetof(EncodingPageIndexEntry, first_key) == 0x0, "EncodingPageI
 static_assert(offsetof(EncodingPageIndexEntry, page_md5) == 0x10, "EncodingPageIndexEntry.page_md5");
 
 // domain: content
-struct MndxHeader {  // 48 bytes (0x30)
+struct MndxHeaderV1 {  // 40 bytes (0x28)
     char magic[4];
     uint32_t header_version;
     uint32_t format_version;
-    uint32_t build_id;
-    uint32_t build_id2;
     uint32_t mar_table_offset;
     uint32_t mar_count;
     uint32_t mar_entry_size;
@@ -544,6 +542,33 @@ struct MndxHeader {  // 48 bytes (0x30)
     uint32_t record_count;
     uint32_t group_count;
     uint32_t record_size;
+};
+static_assert(sizeof(MndxHeaderV1) == 40, "MndxHeaderV1");
+static_assert(offsetof(MndxHeaderV1, magic) == 0x0, "MndxHeaderV1.magic");
+static_assert(offsetof(MndxHeaderV1, header_version) == 0x4, "MndxHeaderV1.header_version");
+static_assert(offsetof(MndxHeaderV1, format_version) == 0x8, "MndxHeaderV1.format_version");
+static_assert(offsetof(MndxHeaderV1, mar_table_offset) == 0xC, "MndxHeaderV1.mar_table_offset");
+static_assert(offsetof(MndxHeaderV1, mar_count) == 0x10, "MndxHeaderV1.mar_count");
+static_assert(offsetof(MndxHeaderV1, mar_entry_size) == 0x14, "MndxHeaderV1.mar_entry_size");
+static_assert(offsetof(MndxHeaderV1, record_table_offset) == 0x18, "MndxHeaderV1.record_table_offset");
+static_assert(offsetof(MndxHeaderV1, record_count) == 0x1C, "MndxHeaderV1.record_count");
+static_assert(offsetof(MndxHeaderV1, group_count) == 0x20, "MndxHeaderV1.group_count");
+static_assert(offsetof(MndxHeaderV1, record_size) == 0x24, "MndxHeaderV1.record_size");
+
+// domain: content
+struct MndxHeader {  // 48 bytes (0x30)
+    char magic[4];  // "MNDX"; else error 0x2001002C (C)
+    uint32_t header_version;  // the client accepts <= 2, including 0 (C); CascLib does not check it
+    uint32_t format_version;  // the client requires != 0, no upper bound, no other use (C); CascLib requires 1..2; 2 in 98745 (D)
+    uint32_t build_id;  // version 2 only; the client zeroes both for version < 2 (C)
+    uint32_t build_id2;  // stored, not compared (C); both = data build, 98745 (D)
+    uint32_t mar_table_offset;
+    uint32_t mar_count;  // <= 3 (C)
+    uint32_t mar_entry_size;  // == 20 (C)
+    uint32_t record_table_offset;
+    uint32_t record_count;
+    uint32_t group_count;  // == MAR1 item count (C)
+    uint32_t record_size;  // == 24 (C)
 };
 static_assert(sizeof(MndxHeader) == 48, "MndxHeader");
 static_assert(offsetof(MndxHeader, magic) == 0x0, "MndxHeader.magic");
@@ -561,8 +586,8 @@ static_assert(offsetof(MndxHeader, record_size) == 0x2C, "MndxHeader.record_size
 
 // domain: content
 struct MndxMarEntry {  // 20 bytes (0x14)
-    uint32_t kind;
-    uint64_t size;
+    uint32_t kind;  // slot: 0 packages, 1 file paths, 2 full names; other values fail (C)
+    uint64_t size;  // used as a 64-bit read length and allocation size (C)
     uint64_t offset;
 };
 static_assert(sizeof(MndxMarEntry) == 20, "MndxMarEntry");
@@ -724,16 +749,16 @@ static_assert(sizeof(NGDPDownloadState) == 4, "NGDPDownloadState");
 struct SSOPath288 {  // 288 bytes (0x120)
     SSOString260 str;  // size_x4 @ +0x00, cap_flags @ +0x04, data[264] @ +0x08
     uint32_t byte_len;  // cached byte count
-    int32_t dot_pos;  // position of '.' in the name (-1 = not found)
-    int32_t field_118;  // role TBD (init -1)
-    int32_t field_11C;  // role TBD (init -1)
+    int32_t root_end;  // end of the drive / UNC root prefix (X:, X:\, \\srv\share\); -1 = not computed
+    int32_t file_start;  // start of the last path segment; -1 = not computed
+    int32_t ext_start;  // index of the last '.' of the last segment, else the length; -1 = not computed
 };
 static_assert(sizeof(SSOPath288) == 288, "SSOPath288");
 static_assert(offsetof(SSOPath288, str) == 0x0, "SSOPath288.str");
 static_assert(offsetof(SSOPath288, byte_len) == 0x110, "SSOPath288.byte_len");
-static_assert(offsetof(SSOPath288, dot_pos) == 0x114, "SSOPath288.dot_pos");
-static_assert(offsetof(SSOPath288, field_118) == 0x118, "SSOPath288.field_118");
-static_assert(offsetof(SSOPath288, field_11C) == 0x11C, "SSOPath288.field_11C");
+static_assert(offsetof(SSOPath288, root_end) == 0x114, "SSOPath288.root_end");
+static_assert(offsetof(SSOPath288, file_start) == 0x118, "SSOPath288.file_start");
+static_assert(offsetof(SSOPath288, ext_start) == 0x11C, "SSOPath288.ext_start");
 
 // domain: content
 struct NGDPDownloadRequest {  // 848 bytes (0x350)
@@ -918,12 +943,103 @@ static_assert(offsetof(NGDPInitGlobals, field_48) == 0x48, "NGDPInitGlobals.fiel
 
 // domain: content
 struct MarBaseValue {  // 12 bytes (0xC)
-    uint32_t base;
-    uint32_t packed[2];
+    uint32_t base;  // ones before this 512-bit block
+    uint32_t packed[2];  // ones before 64-bit sub-block k of the block, k = 1..7: rel1 = p0 & 0x7F, rel2 = p0 >> 7 & 0xFF, rel3 = p0 >> 15 & 0xFF, rel4 = p0 >> 23, rel5 = p1 & 0x1FF, rel6 = p1 >> 9 & 0x1FF, rel7 = p1 >> 18 & 0x1FF
 };
 static_assert(sizeof(MarBaseValue) == 12, "MarBaseValue");
 static_assert(offsetof(MarBaseValue, base) == 0x0, "MarBaseValue.base");
 static_assert(offsetof(MarBaseValue, packed) == 0x4, "MarBaseValue.packed");
+
+// domain: content
+struct MarBaseValueArray {  // 48 bytes (0x30)
+    void * owned_buf;
+    void * owned_aux;
+    MarBaseValue * data;
+    uint64_t count;
+    uint64_t capacity;
+    uint8_t borrowed;
+    uint8_t _pad_29[7];
+};
+static_assert(sizeof(MarBaseValueArray) == 48, "MarBaseValueArray");
+static_assert(offsetof(MarBaseValueArray, owned_buf) == 0x0, "MarBaseValueArray.owned_buf");
+static_assert(offsetof(MarBaseValueArray, owned_aux) == 0x8, "MarBaseValueArray.owned_aux");
+static_assert(offsetof(MarBaseValueArray, data) == 0x10, "MarBaseValueArray.data");
+static_assert(offsetof(MarBaseValueArray, count) == 0x18, "MarBaseValueArray.count");
+static_assert(offsetof(MarBaseValueArray, capacity) == 0x20, "MarBaseValueArray.capacity");
+static_assert(offsetof(MarBaseValueArray, borrowed) == 0x28, "MarBaseValueArray.borrowed");
+static_assert(offsetof(MarBaseValueArray, _pad_29) == 0x29, "MarBaseValueArray._pad_29");
+
+// domain: content
+struct MarDwordArray {  // 48 bytes (0x30)
+    void * owned_buf;
+    void * owned_aux;
+    uint32_t * data;
+    uint64_t count;
+    uint64_t capacity;
+    uint8_t borrowed;
+    uint8_t _pad_29[7];
+};
+static_assert(sizeof(MarDwordArray) == 48, "MarDwordArray");
+static_assert(offsetof(MarDwordArray, owned_buf) == 0x0, "MarDwordArray.owned_buf");
+static_assert(offsetof(MarDwordArray, owned_aux) == 0x8, "MarDwordArray.owned_aux");
+static_assert(offsetof(MarDwordArray, data) == 0x10, "MarDwordArray.data");
+static_assert(offsetof(MarDwordArray, count) == 0x18, "MarDwordArray.count");
+static_assert(offsetof(MarDwordArray, capacity) == 0x20, "MarDwordArray.capacity");
+static_assert(offsetof(MarDwordArray, borrowed) == 0x28, "MarDwordArray.borrowed");
+static_assert(offsetof(MarDwordArray, _pad_29) == 0x29, "MarDwordArray._pad_29");
+
+// domain: content
+struct MarBitEntryArray {  // 72 bytes (0x48)
+    MarDwordArray data;
+    uint64_t bits_per_entry;
+    uint32_t mask;
+    uint32_t _pad_3C;
+    uint64_t entry_count;
+};
+static_assert(sizeof(MarBitEntryArray) == 72, "MarBitEntryArray");
+static_assert(offsetof(MarBitEntryArray, data) == 0x0, "MarBitEntryArray.data");
+static_assert(offsetof(MarBitEntryArray, bits_per_entry) == 0x30, "MarBitEntryArray.bits_per_entry");
+static_assert(offsetof(MarBitEntryArray, mask) == 0x38, "MarBitEntryArray.mask");
+static_assert(offsetof(MarBitEntryArray, _pad_3C) == 0x3C, "MarBitEntryArray._pad_3C");
+static_assert(offsetof(MarBitEntryArray, entry_count) == 0x40, "MarBitEntryArray.entry_count");
+
+// domain: content
+struct MarByteArray {  // 48 bytes (0x30)
+    void * owned_buf;
+    void * owned_aux;
+    uint8_t * data;
+    uint64_t count;
+    uint64_t capacity;
+    uint8_t borrowed;
+    uint8_t _pad_29[7];
+};
+static_assert(sizeof(MarByteArray) == 48, "MarByteArray");
+static_assert(offsetof(MarByteArray, owned_buf) == 0x0, "MarByteArray.owned_buf");
+static_assert(offsetof(MarByteArray, owned_aux) == 0x8, "MarByteArray.owned_aux");
+static_assert(offsetof(MarByteArray, data) == 0x10, "MarByteArray.data");
+static_assert(offsetof(MarByteArray, count) == 0x18, "MarByteArray.count");
+static_assert(offsetof(MarByteArray, capacity) == 0x20, "MarByteArray.capacity");
+static_assert(offsetof(MarByteArray, borrowed) == 0x28, "MarByteArray.borrowed");
+static_assert(offsetof(MarByteArray, _pad_29) == 0x29, "MarByteArray._pad_29");
+
+// domain: content
+struct MarCharVec {  // 48 bytes (0x30)
+    char * owned_buf;
+    char * data;
+    char * data_dup;  // write-only copy of data (set by Reserve / PushBack); never read
+    uint64_t size;
+    uint64_t capacity;
+    uint8_t borrowed;
+    uint8_t _pad_29[7];
+};
+static_assert(sizeof(MarCharVec) == 48, "MarCharVec");
+static_assert(offsetof(MarCharVec, owned_buf) == 0x0, "MarCharVec.owned_buf");
+static_assert(offsetof(MarCharVec, data) == 0x8, "MarCharVec.data");
+static_assert(offsetof(MarCharVec, data_dup) == 0x10, "MarCharVec.data_dup");
+static_assert(offsetof(MarCharVec, size) == 0x18, "MarCharVec.size");
+static_assert(offsetof(MarCharVec, capacity) == 0x20, "MarCharVec.capacity");
+static_assert(offsetof(MarCharVec, borrowed) == 0x28, "MarCharVec.borrowed");
+static_assert(offsetof(MarCharVec, _pad_29) == 0x29, "MarCharVec._pad_29");
 
 // domain: content
 struct MarConfig {  // 24 bytes (0x18)
@@ -941,19 +1057,81 @@ static_assert(offsetof(MarConfig, node_order) == 0x10, "MarConfig.node_order");
 static_assert(offsetof(MarConfig, _pad_14) == 0x14, "MarConfig._pad_14");
 
 // domain: content
+struct MarHashArray {  // 48 bytes (0x30)
+    void * owned_buf;
+    void * owned_aux;
+    MarHashEntry * data;
+    uint64_t count;
+    uint64_t capacity;
+    uint8_t borrowed;
+    uint8_t _pad_29[7];
+};
+static_assert(sizeof(MarHashArray) == 48, "MarHashArray");
+static_assert(offsetof(MarHashArray, owned_buf) == 0x0, "MarHashArray.owned_buf");
+static_assert(offsetof(MarHashArray, owned_aux) == 0x8, "MarHashArray.owned_aux");
+static_assert(offsetof(MarHashArray, data) == 0x10, "MarHashArray.data");
+static_assert(offsetof(MarHashArray, count) == 0x18, "MarHashArray.count");
+static_assert(offsetof(MarHashArray, capacity) == 0x20, "MarHashArray.capacity");
+static_assert(offsetof(MarHashArray, borrowed) == 0x28, "MarHashArray.borrowed");
+static_assert(offsetof(MarHashArray, _pad_29) == 0x29, "MarHashArray._pad_29");
+
+// domain: content
+struct MarMapView {  // 48 bytes (0x30)
+    const uint8_t * cursor;
+    void * mapped_view;  // handle-style field, stays null: the only creator uses SetBuffer on memory
+    uint64_t remaining;
+    uint64_t unused_18;  // zeroed by the constructor and SetBuffer, only exchanged by Swap
+    void * mapping_handle;
+    void * file_handle;
+};
+static_assert(sizeof(MarMapView) == 48, "MarMapView");
+static_assert(offsetof(MarMapView, cursor) == 0x0, "MarMapView.cursor");
+static_assert(offsetof(MarMapView, mapped_view) == 0x8, "MarMapView.mapped_view");
+static_assert(offsetof(MarMapView, remaining) == 0x10, "MarMapView.remaining");
+static_assert(offsetof(MarMapView, unused_18) == 0x18, "MarMapView.unused_18");
+static_assert(offsetof(MarMapView, mapping_handle) == 0x20, "MarMapView.mapping_handle");
+static_assert(offsetof(MarMapView, file_handle) == 0x28, "MarMapView.file_handle");
+
+// domain: content
+struct MarSparseArray {  // 208 bytes (0xD0)
+    MarDwordArray item_bits;
+    uint64_t total_count;
+    uint64_t valid_count;
+    MarBaseValueArray base_values;
+    MarDwordArray select_index0;
+    MarDwordArray select_index1;
+};
+static_assert(sizeof(MarSparseArray) == 208, "MarSparseArray");
+static_assert(offsetof(MarSparseArray, item_bits) == 0x0, "MarSparseArray.item_bits");
+static_assert(offsetof(MarSparseArray, total_count) == 0x30, "MarSparseArray.total_count");
+static_assert(offsetof(MarSparseArray, valid_count) == 0x38, "MarSparseArray.valid_count");
+static_assert(offsetof(MarSparseArray, base_values) == 0x40, "MarSparseArray.base_values");
+static_assert(offsetof(MarSparseArray, select_index0) == 0x70, "MarSparseArray.select_index0");
+static_assert(offsetof(MarSparseArray, select_index1) == 0xA0, "MarSparseArray.select_index1");
+
+// domain: content
+struct MarPathFragTable {  // 256 bytes (0x100)
+    MarByteArray fragments;
+    MarSparseArray path_marks;
+};
+static_assert(sizeof(MarPathFragTable) == 256, "MarPathFragTable");
+static_assert(offsetof(MarPathFragTable, fragments) == 0x0, "MarPathFragTable.fragments");
+static_assert(offsetof(MarPathFragTable, path_marks) == 0x30, "MarPathFragTable.path_marks");
+
+// domain: content
 struct MarDatabase {  // 1144 bytes (0x478)
-    NGDPMarSparseArray collision_table;
-    NGDPMarSparseArray file_name_indexes;
-    NGDPMarSparseArray collision_hibits_indexes;
-    NGDPMarByteArray lobits_table;
-    NGDPMarBitEntryArray hibits_table;
-    NGDPMarPathFragTable path_fragments;
-    MarDatabase * child_db;
-    NGDPMarHashArray hash_table;
-    uint64_t hash_table_mask;
+    MarSparseArray collision_table;  // marisa louds_; BitVector: +16 units, +56 size, +80 ranks, +128 select index
+    MarSparseArray file_name_indexes;  // marisa terminal_flags_; BitVector; +264 = item count (num_1s)
+    MarSparseArray collision_hibits_indexes;  // marisa link_flags_; BitVector
+    MarByteArray lobits_table;  // marisa bases_; byte array, data at +640, count at +648
+    MarBitEntryArray hibits_table;  // marisa extras_; flat vector: +688 data, +720 bits per entry (<= 32), +728 mask, +736 count
+    MarPathFragTable path_fragments;  // marisa tail_; NUL- or bit-terminated fragments (end flags at +0x348)
+    MarDatabase * child_db;  // marisa next_trie_; nested database for long fragments, loaded recursively
+    MarHashArray hash_table;  // marisa cache_; 12-B entries {parent, child, link}; data +1024, count +1032
+    uint64_t hash_table_mask;  // marisa cache_mask; count - 1
     uint64_t num_l1_nodes;
-    MarConfig config;
-    NGDPMarMapView map_view;
+    MarConfig config;  // decoded config word: {u64 num_tries (default 3); u32 cache 512; u32 tail 4096; u32 order 0x20000}
+    MarMapView map_view;  // previously reader_state: client-internal byte-stream state
 };
 static_assert(sizeof(MarDatabase) == 1144, "MarDatabase");
 static_assert(offsetof(MarDatabase, collision_table) == 0x0, "MarDatabase.collision_table");
@@ -970,15 +1148,41 @@ static_assert(offsetof(MarDatabase, config) == 0x430, "MarDatabase.config");
 static_assert(offsetof(MarDatabase, map_view) == 0x448, "MarDatabase.map_view");
 
 // domain: content
+struct MarDbPtr {  // 8 bytes (0x8)
+    MarDatabase * db;
+};
+static_assert(sizeof(MarDbPtr) == 8, "MarDbPtr");
+static_assert(offsetof(MarDbPtr, db) == 0x0, "MarDbPtr.db");
+
+// domain: content
 struct MarHashEntry {  // 12 bytes (0xC)
     uint32_t parent_node;
     uint32_t child_node;
-    uint32_t link;
+    uint32_t link;  // 0xFFFFFFxx = single character xx; else a link (next-trie node id or tail offset) (C)
 };
 static_assert(sizeof(MarHashEntry) == 12, "MarHashEntry");
 static_assert(offsetof(MarHashEntry, parent_node) == 0x0, "MarHashEntry.parent_node");
 static_assert(offsetof(MarHashEntry, child_node) == 0x4, "MarHashEntry.child_node");
 static_assert(offsetof(MarHashEntry, link) == 0x8, "MarHashEntry.link");
+
+// domain: content
+struct MarPathStopVec {  // 48 bytes (0x30)
+    MarSearchHistory * owned_buf;
+    MarSearchHistory * data;
+    MarSearchHistory * data_dup;  // write-only copy of data
+    uint64_t size;
+    uint64_t capacity;
+    uint8_t borrowed;
+    uint8_t _pad_29[7];
+};
+static_assert(sizeof(MarPathStopVec) == 48, "MarPathStopVec");
+static_assert(offsetof(MarPathStopVec, owned_buf) == 0x0, "MarPathStopVec.owned_buf");
+static_assert(offsetof(MarPathStopVec, data) == 0x8, "MarPathStopVec.data");
+static_assert(offsetof(MarPathStopVec, data_dup) == 0x10, "MarPathStopVec.data_dup");
+static_assert(offsetof(MarPathStopVec, size) == 0x18, "MarPathStopVec.size");
+static_assert(offsetof(MarPathStopVec, capacity) == 0x20, "MarPathStopVec.capacity");
+static_assert(offsetof(MarPathStopVec, borrowed) == 0x28, "MarPathStopVec.borrowed");
+static_assert(offsetof(MarPathStopVec, _pad_29) == 0x29, "MarPathStopVec._pad_29");
 
 // domain: content
 struct MarSearchHistory {  // 20 bytes (0x14)
@@ -996,6 +1200,50 @@ static_assert(offsetof(MarSearchHistory, link_id) == 0xC, "MarSearchHistory.link
 static_assert(offsetof(MarSearchHistory, key_id) == 0x10, "MarSearchHistory.key_id");
 
 // domain: content
+enum class MarSearchPhase : uint32_t {
+    MAR_SEARCH_INIT = 0x0,
+    MAR_SEARCH_RUNNING = 0x2,
+    MAR_SEARCH_DONE = 0x4,
+};
+static_assert(sizeof(MarSearchPhase) == 4, "MarSearchPhase");
+
+// domain: content
+struct MarSearchState {  // 112 bytes (0x70)
+    MarCharVec path;
+    MarPathStopVec stops;
+    uint32_t node_index;
+    uint32_t path_length;
+    uint32_t stop_index;
+    MarSearchPhase phase;
+};
+static_assert(sizeof(MarSearchState) == 112, "MarSearchState");
+static_assert(offsetof(MarSearchState, path) == 0x0, "MarSearchState.path");
+static_assert(offsetof(MarSearchState, stops) == 0x30, "MarSearchState.stops");
+static_assert(offsetof(MarSearchState, node_index) == 0x60, "MarSearchState.node_index");
+static_assert(offsetof(MarSearchState, path_length) == 0x64, "MarSearchState.path_length");
+static_assert(offsetof(MarSearchState, stop_index) == 0x68, "MarSearchState.stop_index");
+static_assert(offsetof(MarSearchState, phase) == 0x6C, "MarSearchState.phase");
+
+// domain: content
+struct MarSearcher {  // 48 bytes (0x30)
+    const char * mask;
+    uint64_t mask_len;
+    uint64_t start_index;
+    const char * found_path;
+    uint32_t found_len;
+    uint32_t found_index;
+    MarSearchState * state;
+};
+static_assert(sizeof(MarSearcher) == 48, "MarSearcher");
+static_assert(offsetof(MarSearcher, mask) == 0x0, "MarSearcher.mask");
+static_assert(offsetof(MarSearcher, mask_len) == 0x8, "MarSearcher.mask_len");
+static_assert(offsetof(MarSearcher, start_index) == 0x10, "MarSearcher.start_index");
+static_assert(offsetof(MarSearcher, found_path) == 0x18, "MarSearcher.found_path");
+static_assert(offsetof(MarSearcher, found_len) == 0x20, "MarSearcher.found_len");
+static_assert(offsetof(MarSearcher, found_index) == 0x24, "MarSearcher.found_index");
+static_assert(offsetof(MarSearcher, state) == 0x28, "MarSearcher.state");
+
+// domain: content
 struct NGDPMndxContentRef {  // 32 bytes (0x20)
     uint8_t ckey[16];
     uint64_t content_size;
@@ -1009,17 +1257,135 @@ static_assert(offsetof(NGDPMndxContentRef, tier) == 0x18, "NGDPMndxContentRef.ti
 static_assert(offsetof(NGDPMndxContentRef, _pad_19) == 0x19, "NGDPMndxContentRef._pad_19");
 
 // domain: content
+struct MndxMar {  // 24 bytes (0x18)
+    MarDbPtr * dbp;
+    uint8_t * buffer;  // 16-aligned raw MAR image; the database borrows it, so it must outlive the database
+    uint64_t size;
+};
+static_assert(sizeof(MndxMar) == 24, "MndxMar");
+static_assert(offsetof(MndxMar, dbp) == 0x0, "MndxMar.dbp");
+static_assert(offsetof(MndxMar, buffer) == 0x8, "MndxMar.buffer");
+static_assert(offsetof(MndxMar, size) == 0x10, "MndxMar.size");
+
+// domain: content
+struct MndxPathRange {  // 16 bytes (0x10)
+    const char * data;
+    uint32_t length;
+    uint32_t _pad_C;
+};
+static_assert(sizeof(MndxPathRange) == 16, "MndxPathRange");
+static_assert(offsetof(MndxPathRange, data) == 0x0, "MndxPathRange.data");
+static_assert(offsetof(MndxPathRange, length) == 0x8, "MndxPathRange.length");
+static_assert(offsetof(MndxPathRange, _pad_C) == 0xC, "MndxPathRange._pad_C");
+
+// domain: content
 struct MndxRecord {  // 24 bytes (0x18)
-    uint32_t package_index : 24;
-    uint32_t tier : 6;
-    uint32_t unused : 1;
-    uint32_t last_in_group : 1;
+    uint32_t package_index : 24;  // package index (MAR0 item)
+    uint32_t tier : 6;  // last record of its group
+    uint32_t unused : 1;  // last record of its group
+    uint32_t last_in_group : 1;  // last record of its group
     uint8_t ckey[16];
-    uint32_t content_size;
+    uint32_t content_size;  // decoded size; never 0 (D)
 };
 static_assert(sizeof(MndxRecord) == 24, "MndxRecord");
 static_assert(offsetof(MndxRecord, ckey) == 0x4, "MndxRecord.ckey");
 static_assert(offsetof(MndxRecord, content_size) == 0x14, "MndxRecord.content_size");
+
+// domain: content
+struct MndxRoot {  // 136 bytes (0x88)
+    uint8_t loaded;
+    uint8_t root_key[16];
+    uint8_t _pad_11[3];
+    uint32_t header_version;
+    uint32_t format_version;
+    uint32_t build_id;
+    uint32_t build_id2;
+    uint32_t mar_table_offset;
+    uint32_t mar_count;
+    uint32_t mar_entry_size;
+    uint32_t record_table_offset;
+    uint32_t record_count;
+    uint32_t group_count;
+    uint32_t record_size;
+    MndxMar * mar_packages;
+    MndxMar * mar_files;
+    MndxMar * mar_full_names;
+    MndxRecord * records;
+    MndxRecord ** groups;
+    MarSearcher * searcher_pool[4];
+};
+static_assert(sizeof(MndxRoot) == 136, "MndxRoot");
+static_assert(offsetof(MndxRoot, loaded) == 0x0, "MndxRoot.loaded");
+static_assert(offsetof(MndxRoot, root_key) == 0x1, "MndxRoot.root_key");
+static_assert(offsetof(MndxRoot, _pad_11) == 0x11, "MndxRoot._pad_11");
+static_assert(offsetof(MndxRoot, header_version) == 0x14, "MndxRoot.header_version");
+static_assert(offsetof(MndxRoot, format_version) == 0x18, "MndxRoot.format_version");
+static_assert(offsetof(MndxRoot, build_id) == 0x1C, "MndxRoot.build_id");
+static_assert(offsetof(MndxRoot, build_id2) == 0x20, "MndxRoot.build_id2");
+static_assert(offsetof(MndxRoot, mar_table_offset) == 0x24, "MndxRoot.mar_table_offset");
+static_assert(offsetof(MndxRoot, mar_count) == 0x28, "MndxRoot.mar_count");
+static_assert(offsetof(MndxRoot, mar_entry_size) == 0x2C, "MndxRoot.mar_entry_size");
+static_assert(offsetof(MndxRoot, record_table_offset) == 0x30, "MndxRoot.record_table_offset");
+static_assert(offsetof(MndxRoot, record_count) == 0x34, "MndxRoot.record_count");
+static_assert(offsetof(MndxRoot, group_count) == 0x38, "MndxRoot.group_count");
+static_assert(offsetof(MndxRoot, record_size) == 0x3C, "MndxRoot.record_size");
+static_assert(offsetof(MndxRoot, mar_packages) == 0x40, "MndxRoot.mar_packages");
+static_assert(offsetof(MndxRoot, mar_files) == 0x48, "MndxRoot.mar_files");
+static_assert(offsetof(MndxRoot, mar_full_names) == 0x50, "MndxRoot.mar_full_names");
+static_assert(offsetof(MndxRoot, records) == 0x58, "MndxRoot.records");
+static_assert(offsetof(MndxRoot, groups) == 0x60, "MndxRoot.groups");
+static_assert(offsetof(MndxRoot, searcher_pool) == 0x68, "MndxRoot.searcher_pool");
+
+// domain: content
+struct MndxFolderIterator {  // 576 bytes (0x240)
+    MarSearcher * searcher;
+    NGDPVersionHandle * session;
+    PathStr288 prefix;  // string + 16 bytes of path metadata (+0x120..+0x12F), not unused fields
+    uint8_t done;
+    uint8_t _pad_131[3];
+    uint32_t prefix_len;
+    char name_buf[264];
+};
+static_assert(sizeof(MndxFolderIterator) == 576, "MndxFolderIterator");
+static_assert(offsetof(MndxFolderIterator, searcher) == 0x0, "MndxFolderIterator.searcher");
+static_assert(offsetof(MndxFolderIterator, session) == 0x8, "MndxFolderIterator.session");
+static_assert(offsetof(MndxFolderIterator, prefix) == 0x10, "MndxFolderIterator.prefix");
+static_assert(offsetof(MndxFolderIterator, done) == 0x130, "MndxFolderIterator.done");
+static_assert(offsetof(MndxFolderIterator, _pad_131) == 0x131, "MndxFolderIterator._pad_131");
+static_assert(offsetof(MndxFolderIterator, prefix_len) == 0x134, "MndxFolderIterator.prefix_len");
+static_assert(offsetof(MndxFolderIterator, name_buf) == 0x138, "MndxFolderIterator.name_buf");
+
+// domain: content
+struct MndxPackageIterator {  // 568 bytes (0x238)
+    MarSearcher * searcher;
+    NGDPVersionHandle * session;
+    bool skip_nested;
+    bool exhausted;
+    uint8_t _pad_12[6];
+    uint64_t prev_len;
+    char name[264];  // 260 bytes used (max 259 + NUL) + 4 pad; 568 is a reconstructed bound, not the original sizeof
+    uint64_t lookahead_len;
+    char lookahead[264];
+};
+static_assert(sizeof(MndxPackageIterator) == 568, "MndxPackageIterator");
+static_assert(offsetof(MndxPackageIterator, searcher) == 0x0, "MndxPackageIterator.searcher");
+static_assert(offsetof(MndxPackageIterator, session) == 0x8, "MndxPackageIterator.session");
+static_assert(offsetof(MndxPackageIterator, skip_nested) == 0x10, "MndxPackageIterator.skip_nested");
+static_assert(offsetof(MndxPackageIterator, exhausted) == 0x11, "MndxPackageIterator.exhausted");
+static_assert(offsetof(MndxPackageIterator, _pad_12) == 0x12, "MndxPackageIterator._pad_12");
+static_assert(offsetof(MndxPackageIterator, prev_len) == 0x18, "MndxPackageIterator.prev_len");
+static_assert(offsetof(MndxPackageIterator, name) == 0x20, "MndxPackageIterator.name");
+static_assert(offsetof(MndxPackageIterator, lookahead_len) == 0x128, "MndxPackageIterator.lookahead_len");
+static_assert(offsetof(MndxPackageIterator, lookahead) == 0x130, "MndxPackageIterator.lookahead");
+
+// domain: content
+struct MndxSearcherLease {  // 16 bytes (0x10)
+    MndxRoot * root;
+    MarSearcher * searcher;
+};
+static_assert(sizeof(MndxSearcherLease) == 16, "MndxSearcherLease");
+static_assert(offsetof(MndxSearcherLease, root) == 0x0, "MndxSearcherLease.root");
+static_assert(offsetof(MndxSearcherLease, searcher) == 0x8, "MndxSearcherLease.searcher");
 
 // domain: content
 struct NGDPVersionEntry {  // 64 bytes (0x40)
@@ -1041,6 +1407,38 @@ static_assert(offsetof(NGDPVersionEntry, build_id) == 0x14, "NGDPVersionEntry.bu
 static_assert(offsetof(NGDPVersionEntry, content_hash) == 0x18, "NGDPVersionEntry.content_hash");
 static_assert(offsetof(NGDPVersionEntry, root_key) == 0x28, "NGDPVersionEntry.root_key");
 static_assert(offsetof(NGDPVersionEntry, handle) == 0x38, "NGDPVersionEntry.handle");
+
+// domain: content
+struct NGDPVersionHandle {  // 24 bytes (0x18)
+    uint8_t object_header[8];  // object header
+    uint32_t refcount;
+    uint32_t _pad_C;
+    MndxRoot * root;
+};
+static_assert(sizeof(NGDPVersionHandle) == 24, "NGDPVersionHandle");
+static_assert(offsetof(NGDPVersionHandle, object_header) == 0x0, "NGDPVersionHandle.object_header");
+static_assert(offsetof(NGDPVersionHandle, refcount) == 0x8, "NGDPVersionHandle.refcount");
+static_assert(offsetof(NGDPVersionHandle, _pad_C) == 0xC, "NGDPVersionHandle._pad_C");
+static_assert(offsetof(NGDPVersionHandle, root) == 0x10, "NGDPVersionHandle.root");
+
+// domain: content
+struct NGDPVersionHandleVtbl {  // 56 bytes (0x38)
+    void * Dtor;
+    void * GetRefCount;
+    void * AddRef;
+    void * Release;
+    void * SetRefCount;
+    void * DeleteThis;
+    void * OnFirstRef;
+};
+static_assert(sizeof(NGDPVersionHandleVtbl) == 56, "NGDPVersionHandleVtbl");
+static_assert(offsetof(NGDPVersionHandleVtbl, Dtor) == 0x0, "NGDPVersionHandleVtbl.Dtor");
+static_assert(offsetof(NGDPVersionHandleVtbl, GetRefCount) == 0x8, "NGDPVersionHandleVtbl.GetRefCount");
+static_assert(offsetof(NGDPVersionHandleVtbl, AddRef) == 0x10, "NGDPVersionHandleVtbl.AddRef");
+static_assert(offsetof(NGDPVersionHandleVtbl, Release) == 0x18, "NGDPVersionHandleVtbl.Release");
+static_assert(offsetof(NGDPVersionHandleVtbl, SetRefCount) == 0x20, "NGDPVersionHandleVtbl.SetRefCount");
+static_assert(offsetof(NGDPVersionHandleVtbl, DeleteThis) == 0x28, "NGDPVersionHandleVtbl.DeleteThis");
+static_assert(offsetof(NGDPVersionHandleVtbl, OnFirstRef) == 0x30, "NGDPVersionHandleVtbl.OnFirstRef");
 
 // domain: content
 struct PathRoot {  // 1232 bytes (0x4D0)
@@ -1630,6 +2028,17 @@ static_assert(offsetof(ArchiveHandle, ref_count) == 0x410, "ArchiveHandle.ref_co
 static_assert(offsetof(ArchiveHandle, _pad_414) == 0x414, "ArchiveHandle._pad_414");
 
 // domain: content
+struct Sha256Ctx {  // 104 bytes (0x68)
+    uint64_t bit_count;
+    uint32_t state[8];
+    uint8_t buffer[64];
+};
+static_assert(sizeof(Sha256Ctx) == 104, "Sha256Ctx");
+static_assert(offsetof(Sha256Ctx, bit_count) == 0x0, "Sha256Ctx.bit_count");
+static_assert(offsetof(Sha256Ctx, state) == 0x8, "Sha256Ctx.state");
+static_assert(offsetof(Sha256Ctx, buffer) == 0x28, "Sha256Ctx.buffer");
+
+// domain: content
 struct SubArchiveNode {  // 24 bytes (0x18)
     SubArchiveNode * next;  // next node (bit 0 = terminal marker)
     void * reader;  // reader for this sub-archive variant
@@ -1816,6 +2225,51 @@ static_assert(offsetof(NGDPEntry, state_flags) == 0x38C, "NGDPEntry.state_flags"
 static_assert(offsetof(NGDPEntry, file_entry_ptr) == 0x390, "NGDPEntry.file_entry_ptr");
 
 // domain: content
+struct PathEntry312 {  // 312 bytes (0x138)
+    PathStr288 path;
+    uint32_t attrs;
+    uint32_t _pad_124;
+    uint64_t field_128;
+    uint64_t field_130;
+};
+static_assert(sizeof(PathEntry312) == 312, "PathEntry312");
+static_assert(offsetof(PathEntry312, path) == 0x0, "PathEntry312.path");
+static_assert(offsetof(PathEntry312, attrs) == 0x120, "PathEntry312.attrs");
+static_assert(offsetof(PathEntry312, _pad_124) == 0x124, "PathEntry312._pad_124");
+static_assert(offsetof(PathEntry312, field_128) == 0x128, "PathEntry312.field_128");
+static_assert(offsetof(PathEntry312, field_130) == 0x130, "PathEntry312.field_130");
+
+// domain: content
+struct PathEntryArray {  // 24 bytes (0x18)
+    uint32_t count;
+    uint32_t _pad_4;
+    uint32_t capacity;
+    uint32_t grow_quantum;
+    PathEntry312 * data;
+};
+static_assert(sizeof(PathEntryArray) == 24, "PathEntryArray");
+static_assert(offsetof(PathEntryArray, count) == 0x0, "PathEntryArray.count");
+static_assert(offsetof(PathEntryArray, _pad_4) == 0x4, "PathEntryArray._pad_4");
+static_assert(offsetof(PathEntryArray, capacity) == 0x8, "PathEntryArray.capacity");
+static_assert(offsetof(PathEntryArray, grow_quantum) == 0xC, "PathEntryArray.grow_quantum");
+static_assert(offsetof(PathEntryArray, data) == 0x10, "PathEntryArray.data");
+
+// domain: content
+struct PathView {  // 24 bytes (0x18)
+    const char * ptr;
+    uint32_t byte_len;
+    int32_t root_end;
+    int32_t file_start;
+    int32_t ext_start;
+};
+static_assert(sizeof(PathView) == 24, "PathView");
+static_assert(offsetof(PathView, ptr) == 0x0, "PathView.ptr");
+static_assert(offsetof(PathView, byte_len) == 0x8, "PathView.byte_len");
+static_assert(offsetof(PathView, root_end) == 0xC, "PathView.root_end");
+static_assert(offsetof(PathView, file_start) == 0x10, "PathView.file_start");
+static_assert(offsetof(PathView, ext_start) == 0x14, "PathView.ext_start");
+
+// domain: content
 struct VersionInfo {  // 12 bytes (0xC)
     uint8_t flags;  // always 1
     uint8_t major;  // version major (e.g. 5)
@@ -1833,6 +2287,227 @@ static_assert(offsetof(VersionInfo, build_number) == 0x4, "VersionInfo.build_num
 static_assert(offsetof(VersionInfo, data_build_number) == 0x8, "VersionInfo.data_build_number");
 
 // domain: content
+struct Arc4State {  // 274 bytes (0x112)
+    uint8_t key[16];
+    uint8_t sbox[256];
+    uint8_t i;
+    uint8_t j;
+};
+static_assert(sizeof(Arc4State) == 274, "Arc4State");
+static_assert(offsetof(Arc4State, key) == 0x0, "Arc4State.key");
+static_assert(offsetof(Arc4State, sbox) == 0x10, "Arc4State.sbox");
+static_assert(offsetof(Arc4State, i) == 0x110, "Arc4State.i");
+static_assert(offsetof(Arc4State, j) == 0x111, "Arc4State.j");
+
+// domain: content
+struct ArmadilloKey {  // 36 bytes (0x24)
+    uint8_t key[32];
+    uint32_t len;
+};
+static_assert(sizeof(ArmadilloKey) == 36, "ArmadilloKey");
+static_assert(offsetof(ArmadilloKey, key) == 0x0, "ArmadilloKey.key");
+static_assert(offsetof(ArmadilloKey, len) == 0x20, "ArmadilloKey.len");
+
+// domain: content
+struct BlteChunkRec {  // 32 bytes (0x20)
+    uint32_t comp_size;
+    uint32_t decomp_size;
+    uint8_t md5[16];
+    BlteDecoder * child;
+};
+static_assert(sizeof(BlteChunkRec) == 32, "BlteChunkRec");
+static_assert(offsetof(BlteChunkRec, comp_size) == 0x0, "BlteChunkRec.comp_size");
+static_assert(offsetof(BlteChunkRec, decomp_size) == 0x4, "BlteChunkRec.decomp_size");
+static_assert(offsetof(BlteChunkRec, md5) == 0x8, "BlteChunkRec.md5");
+static_assert(offsetof(BlteChunkRec, child) == 0x18, "BlteChunkRec.child");
+
+// domain: content
+struct BlteCodec {  // 112 bytes (0x70)
+    uint32_t type;  // 1 Z, 2 4
+    uint32_t _pad_4;
+    uint8_t zstream[88];  // vendored zlib z_stream, opaque bytes
+    tactLz4Stream * lz4;
+    bool initialised;
+    uint8_t _pad_69[7];
+};
+static_assert(sizeof(BlteCodec) == 112, "BlteCodec");
+static_assert(offsetof(BlteCodec, type) == 0x0, "BlteCodec.type");
+static_assert(offsetof(BlteCodec, _pad_4) == 0x4, "BlteCodec._pad_4");
+static_assert(offsetof(BlteCodec, zstream) == 0x8, "BlteCodec.zstream");
+static_assert(offsetof(BlteCodec, lz4) == 0x60, "BlteCodec.lz4");
+static_assert(offsetof(BlteCodec, initialised) == 0x68, "BlteCodec.initialised");
+static_assert(offsetof(BlteCodec, _pad_69) == 0x69, "BlteCodec._pad_69");
+
+// domain: content
+struct BlteCodecEncoder {  // 128 bytes (0x80)
+    uint8_t zstream[88];  // vendored zlib z_stream, opaque bytes
+    tactBlteLz4HcStream * lz4hc;
+    int32_t mode;  // 1 zlib, 2 zlib with derived window bits, 3 lz4hc
+    uint32_t _pad_64;
+    uint64_t raw_size;
+    int32_t level;
+    int32_t window_bits;
+    bool initialised;
+    bool mode_byte_written;
+    bool finished;
+    uint8_t _pad_7B[5];
+};
+static_assert(sizeof(BlteCodecEncoder) == 128, "BlteCodecEncoder");
+static_assert(offsetof(BlteCodecEncoder, zstream) == 0x0, "BlteCodecEncoder.zstream");
+static_assert(offsetof(BlteCodecEncoder, lz4hc) == 0x58, "BlteCodecEncoder.lz4hc");
+static_assert(offsetof(BlteCodecEncoder, mode) == 0x60, "BlteCodecEncoder.mode");
+static_assert(offsetof(BlteCodecEncoder, _pad_64) == 0x64, "BlteCodecEncoder._pad_64");
+static_assert(offsetof(BlteCodecEncoder, raw_size) == 0x68, "BlteCodecEncoder.raw_size");
+static_assert(offsetof(BlteCodecEncoder, level) == 0x70, "BlteCodecEncoder.level");
+static_assert(offsetof(BlteCodecEncoder, window_bits) == 0x74, "BlteCodecEncoder.window_bits");
+static_assert(offsetof(BlteCodecEncoder, initialised) == 0x78, "BlteCodecEncoder.initialised");
+static_assert(offsetof(BlteCodecEncoder, mode_byte_written) == 0x79, "BlteCodecEncoder.mode_byte_written");
+static_assert(offsetof(BlteCodecEncoder, finished) == 0x7A, "BlteCodecEncoder.finished");
+static_assert(offsetof(BlteCodecEncoder, _pad_7B) == 0x7B, "BlteCodecEncoder._pad_7B");
+
+// domain: content
+struct BlteCryptState {  // 344 bytes (0x158)
+    uint8_t iv[16];
+    uint64_t iv_len;
+    uint8_t key[16];
+    uint64_t key_len;
+    uint64_t block_index;  // init -1
+    uint32_t selector;  // 0 S, 1 A
+    Arc4State arc4;
+    uint8_t _pad_14E[2];
+    uint64_t stream_pos;
+};
+static_assert(sizeof(BlteCryptState) == 344, "BlteCryptState");
+static_assert(offsetof(BlteCryptState, iv) == 0x0, "BlteCryptState.iv");
+static_assert(offsetof(BlteCryptState, iv_len) == 0x10, "BlteCryptState.iv_len");
+static_assert(offsetof(BlteCryptState, key) == 0x18, "BlteCryptState.key");
+static_assert(offsetof(BlteCryptState, key_len) == 0x28, "BlteCryptState.key_len");
+static_assert(offsetof(BlteCryptState, block_index) == 0x30, "BlteCryptState.block_index");
+static_assert(offsetof(BlteCryptState, selector) == 0x38, "BlteCryptState.selector");
+static_assert(offsetof(BlteCryptState, arc4) == 0x3C, "BlteCryptState.arc4");
+static_assert(offsetof(BlteCryptState, _pad_14E) == 0x14E, "BlteCryptState._pad_14E");
+static_assert(offsetof(BlteCryptState, stream_pos) == 0x150, "BlteCryptState.stream_pos");
+
+// domain: content
+struct BlteEncoderChunk {  // 40 bytes (0x28)
+    uint32_t encoded_size;
+    uint32_t raw_size;
+    uint8_t md5[16];
+    char * espec;
+    BlteEncoder * encoder;
+};
+static_assert(sizeof(BlteEncoderChunk) == 40, "BlteEncoderChunk");
+static_assert(offsetof(BlteEncoderChunk, encoded_size) == 0x0, "BlteEncoderChunk.encoded_size");
+static_assert(offsetof(BlteEncoderChunk, raw_size) == 0x4, "BlteEncoderChunk.raw_size");
+static_assert(offsetof(BlteEncoderChunk, md5) == 0x8, "BlteEncoderChunk.md5");
+static_assert(offsetof(BlteEncoderChunk, espec) == 0x18, "BlteEncoderChunk.espec");
+static_assert(offsetof(BlteEncoderChunk, encoder) == 0x20, "BlteEncoderChunk.encoder");
+
+// domain: content
+struct BlteEncoderFrame {  // 296 bytes (0x128)
+    uint32_t chunk_index;
+    uint32_t _pad_4;
+    uint8_t * stage_buf;
+    uint64_t stage_cap;
+    uint64_t stage_len;
+    uint64_t stage_pos;
+    uint64_t chunk_consumed;
+    uint64_t chunk_produced;
+    Md5Context chunk_md5;
+    uint8_t * header;
+    uint64_t header_size;
+    uint64_t output_bytes;  // write-only (see review notes)
+    BlteEncoderChunk * chunks;
+    uint64_t chunk_count;
+    bool single_chunk;
+    bool frame_prefix;
+    bool header_done;
+    uint8_t _pad_BB[5];
+    Md5Context header_md5;
+    uint8_t ekey[16];
+};
+static_assert(sizeof(BlteEncoderFrame) == 296, "BlteEncoderFrame");
+static_assert(offsetof(BlteEncoderFrame, chunk_index) == 0x0, "BlteEncoderFrame.chunk_index");
+static_assert(offsetof(BlteEncoderFrame, _pad_4) == 0x4, "BlteEncoderFrame._pad_4");
+static_assert(offsetof(BlteEncoderFrame, stage_buf) == 0x8, "BlteEncoderFrame.stage_buf");
+static_assert(offsetof(BlteEncoderFrame, stage_cap) == 0x10, "BlteEncoderFrame.stage_cap");
+static_assert(offsetof(BlteEncoderFrame, stage_len) == 0x18, "BlteEncoderFrame.stage_len");
+static_assert(offsetof(BlteEncoderFrame, stage_pos) == 0x20, "BlteEncoderFrame.stage_pos");
+static_assert(offsetof(BlteEncoderFrame, chunk_consumed) == 0x28, "BlteEncoderFrame.chunk_consumed");
+static_assert(offsetof(BlteEncoderFrame, chunk_produced) == 0x30, "BlteEncoderFrame.chunk_produced");
+static_assert(offsetof(BlteEncoderFrame, chunk_md5) == 0x38, "BlteEncoderFrame.chunk_md5");
+static_assert(offsetof(BlteEncoderFrame, header) == 0x90, "BlteEncoderFrame.header");
+static_assert(offsetof(BlteEncoderFrame, header_size) == 0x98, "BlteEncoderFrame.header_size");
+static_assert(offsetof(BlteEncoderFrame, output_bytes) == 0xA0, "BlteEncoderFrame.output_bytes");
+static_assert(offsetof(BlteEncoderFrame, chunks) == 0xA8, "BlteEncoderFrame.chunks");
+static_assert(offsetof(BlteEncoderFrame, chunk_count) == 0xB0, "BlteEncoderFrame.chunk_count");
+static_assert(offsetof(BlteEncoderFrame, single_chunk) == 0xB8, "BlteEncoderFrame.single_chunk");
+static_assert(offsetof(BlteEncoderFrame, frame_prefix) == 0xB9, "BlteEncoderFrame.frame_prefix");
+static_assert(offsetof(BlteEncoderFrame, header_done) == 0xBA, "BlteEncoderFrame.header_done");
+static_assert(offsetof(BlteEncoderFrame, _pad_BB) == 0xBB, "BlteEncoderFrame._pad_BB");
+static_assert(offsetof(BlteEncoderFrame, header_md5) == 0xC0, "BlteEncoderFrame.header_md5");
+static_assert(offsetof(BlteEncoderFrame, ekey) == 0x118, "BlteEncoderFrame.ekey");
+
+// domain: content
+struct BlteEncrypted {  // 368 bytes (0x170)
+    BlteCryptState crypt;
+    uint64_t header_len;  // write-only (same value as the decoder's header_size)
+    BlteDecoder * nested;
+    bool keep_state;
+    bool hash_disabled;
+    uint8_t _pad_16A[6];
+};
+static_assert(sizeof(BlteEncrypted) == 368, "BlteEncrypted");
+static_assert(offsetof(BlteEncrypted, crypt) == 0x0, "BlteEncrypted.crypt");
+static_assert(offsetof(BlteEncrypted, header_len) == 0x158, "BlteEncrypted.header_len");
+static_assert(offsetof(BlteEncrypted, nested) == 0x160, "BlteEncrypted.nested");
+static_assert(offsetof(BlteEncrypted, keep_state) == 0x168, "BlteEncrypted.keep_state");
+static_assert(offsetof(BlteEncrypted, hash_disabled) == 0x169, "BlteEncrypted.hash_disabled");
+static_assert(offsetof(BlteEncrypted, _pad_16A) == 0x16A, "BlteEncrypted._pad_16A");
+
+// domain: content
+struct BlteFrame {  // 96 bytes (0x60)
+    BlteChunkRec * records;
+    uint64_t count;
+    uint64_t total_encoded;  // includes the header for a table frame
+    uint64_t total_decoded;
+    uint64_t enc_pos;
+    uint64_t dec_pos;
+    uint64_t cache_index;
+    uint64_t cache_enc_start;
+    uint64_t cache_dec_start;
+    tactKeyService * key_service;
+    tactRequestContext * request_ctx;
+    uint8_t nested_frame;  // frame behind an F mode byte: hashed as one stream
+    bool keep_state;
+    bool hash_disabled;
+    uint8_t _pad_5B[5];
+};
+static_assert(sizeof(BlteFrame) == 96, "BlteFrame");
+static_assert(offsetof(BlteFrame, records) == 0x0, "BlteFrame.records");
+static_assert(offsetof(BlteFrame, count) == 0x8, "BlteFrame.count");
+static_assert(offsetof(BlteFrame, total_encoded) == 0x10, "BlteFrame.total_encoded");
+static_assert(offsetof(BlteFrame, total_decoded) == 0x18, "BlteFrame.total_decoded");
+static_assert(offsetof(BlteFrame, enc_pos) == 0x20, "BlteFrame.enc_pos");
+static_assert(offsetof(BlteFrame, dec_pos) == 0x28, "BlteFrame.dec_pos");
+static_assert(offsetof(BlteFrame, cache_index) == 0x30, "BlteFrame.cache_index");
+static_assert(offsetof(BlteFrame, cache_enc_start) == 0x38, "BlteFrame.cache_enc_start");
+static_assert(offsetof(BlteFrame, cache_dec_start) == 0x40, "BlteFrame.cache_dec_start");
+static_assert(offsetof(BlteFrame, key_service) == 0x48, "BlteFrame.key_service");
+static_assert(offsetof(BlteFrame, request_ctx) == 0x50, "BlteFrame.request_ctx");
+static_assert(offsetof(BlteFrame, nested_frame) == 0x58, "BlteFrame.nested_frame");
+static_assert(offsetof(BlteFrame, keep_state) == 0x59, "BlteFrame.keep_state");
+static_assert(offsetof(BlteFrame, hash_disabled) == 0x5A, "BlteFrame.hash_disabled");
+static_assert(offsetof(BlteFrame, _pad_5B) == 0x5B, "BlteFrame._pad_5B");
+
+// domain: content
+struct BlteStoreEncoder {  // 1 bytes (0x1)
+    bool mode_byte_written;
+};
+static_assert(sizeof(BlteStoreEncoder) == 1, "BlteStoreEncoder");
+static_assert(offsetof(BlteStoreEncoder, mode_byte_written) == 0x0, "BlteStoreEncoder.mode_byte_written");
+
+// domain: content
 struct Key24 {  // 24 bytes (0x18)
     uint8_t len;
     uint8_t data[23];
@@ -1840,6 +2515,211 @@ struct Key24 {  // 24 bytes (0x18)
 static_assert(sizeof(Key24) == 24, "Key24");
 static_assert(offsetof(Key24, len) == 0x0, "Key24.len");
 static_assert(offsetof(Key24, data) == 0x1, "Key24.data");
+
+// domain: content
+struct BuildConfig {  // 488 bytes (0x1E8)
+    Key24 self_key;
+    Key24 root;
+    Key24 patch[2];
+    Key24 patch_config;
+    Key24 download[2];
+    Key24 size[2];
+    Key24 partial_priority;
+    Key24 install[2];
+    Key24 encoding[2];
+    Key24 vfs_root[2];
+    uint64_t encoding_size[2];
+    uint64_t patch_size[2];
+    uint64_t download_size[2];
+    uint64_t size_size[2];
+    uint64_t install_size[2];
+    uint64_t vfs_root_size[2];
+    uint8_t plain_data_mode;
+    uint8_t _pad_1E1[7];
+};
+static_assert(sizeof(BuildConfig) == 488, "BuildConfig");
+static_assert(offsetof(BuildConfig, self_key) == 0x0, "BuildConfig.self_key");
+static_assert(offsetof(BuildConfig, root) == 0x18, "BuildConfig.root");
+static_assert(offsetof(BuildConfig, patch) == 0x30, "BuildConfig.patch");
+static_assert(offsetof(BuildConfig, patch_config) == 0x60, "BuildConfig.patch_config");
+static_assert(offsetof(BuildConfig, download) == 0x78, "BuildConfig.download");
+static_assert(offsetof(BuildConfig, size) == 0xA8, "BuildConfig.size");
+static_assert(offsetof(BuildConfig, partial_priority) == 0xD8, "BuildConfig.partial_priority");
+static_assert(offsetof(BuildConfig, install) == 0xF0, "BuildConfig.install");
+static_assert(offsetof(BuildConfig, encoding) == 0x120, "BuildConfig.encoding");
+static_assert(offsetof(BuildConfig, vfs_root) == 0x150, "BuildConfig.vfs_root");
+static_assert(offsetof(BuildConfig, encoding_size) == 0x180, "BuildConfig.encoding_size");
+static_assert(offsetof(BuildConfig, patch_size) == 0x190, "BuildConfig.patch_size");
+static_assert(offsetof(BuildConfig, download_size) == 0x1A0, "BuildConfig.download_size");
+static_assert(offsetof(BuildConfig, size_size) == 0x1B0, "BuildConfig.size_size");
+static_assert(offsetof(BuildConfig, install_size) == 0x1C0, "BuildConfig.install_size");
+static_assert(offsetof(BuildConfig, vfs_root_size) == 0x1D0, "BuildConfig.vfs_root_size");
+static_assert(offsetof(BuildConfig, plain_data_mode) == 0x1E0, "BuildConfig.plain_data_mode");
+static_assert(offsetof(BuildConfig, _pad_1E1) == 0x1E1, "BuildConfig._pad_1E1");
+
+// domain: content
+struct CdnConfig {  // 200 bytes (0xC8)
+    Key24 self_key;
+    Key24 * archives;
+    uint64_t * archive_sizes;
+    uint64_t archive_count;
+    Key24 * patch_archives;
+    uint64_t * patch_archive_sizes;
+    uint64_t patch_archive_count;
+    Key24 archive_group;
+    Key24 patch_archive_group;
+    uint64_t archive_group_index_size;
+    uint64_t patch_archive_group_index_size;
+    Key24 file_index;
+    uint64_t file_index_size;
+    Key24 patch_file_index;
+    uint64_t patch_file_index_size;
+};
+static_assert(sizeof(CdnConfig) == 200, "CdnConfig");
+static_assert(offsetof(CdnConfig, self_key) == 0x0, "CdnConfig.self_key");
+static_assert(offsetof(CdnConfig, archives) == 0x18, "CdnConfig.archives");
+static_assert(offsetof(CdnConfig, archive_sizes) == 0x20, "CdnConfig.archive_sizes");
+static_assert(offsetof(CdnConfig, archive_count) == 0x28, "CdnConfig.archive_count");
+static_assert(offsetof(CdnConfig, patch_archives) == 0x30, "CdnConfig.patch_archives");
+static_assert(offsetof(CdnConfig, patch_archive_sizes) == 0x38, "CdnConfig.patch_archive_sizes");
+static_assert(offsetof(CdnConfig, patch_archive_count) == 0x40, "CdnConfig.patch_archive_count");
+static_assert(offsetof(CdnConfig, archive_group) == 0x48, "CdnConfig.archive_group");
+static_assert(offsetof(CdnConfig, patch_archive_group) == 0x60, "CdnConfig.patch_archive_group");
+static_assert(offsetof(CdnConfig, archive_group_index_size) == 0x78, "CdnConfig.archive_group_index_size");
+static_assert(offsetof(CdnConfig, patch_archive_group_index_size) == 0x80, "CdnConfig.patch_archive_group_index_size");
+static_assert(offsetof(CdnConfig, file_index) == 0x88, "CdnConfig.file_index");
+static_assert(offsetof(CdnConfig, file_index_size) == 0xA0, "CdnConfig.file_index_size");
+static_assert(offsetof(CdnConfig, patch_file_index) == 0xA8, "CdnConfig.patch_file_index");
+static_assert(offsetof(CdnConfig, patch_file_index_size) == 0xC0, "CdnConfig.patch_file_index_size");
+
+// domain: content
+struct BlteCryptEncoderState {  // 376 bytes (0x178)
+    BlteCryptState crypt;
+    uint8_t * header;
+    uint64_t header_size;
+    uint64_t prefix_size;
+    BlteEncoder * inner;
+};
+static_assert(sizeof(BlteCryptEncoderState) == 376, "BlteCryptEncoderState");
+static_assert(offsetof(BlteCryptEncoderState, crypt) == 0x0, "BlteCryptEncoderState.crypt");
+static_assert(offsetof(BlteCryptEncoderState, header) == 0x158, "BlteCryptEncoderState.header");
+static_assert(offsetof(BlteCryptEncoderState, header_size) == 0x160, "BlteCryptEncoderState.header_size");
+static_assert(offsetof(BlteCryptEncoderState, prefix_size) == 0x168, "BlteCryptEncoderState.prefix_size");
+static_assert(offsetof(BlteCryptEncoderState, inner) == 0x170, "BlteCryptEncoderState.inner");
+
+// domain: content
+union BlteDecoderInner {  // 8 bytes (0x8)
+    tactBlteStore * store;
+    BlteFrame * frame;
+    BlteCodec * codec;
+    BlteEncrypted * encrypted;
+};
+static_assert(sizeof(BlteDecoderInner) == 8, "BlteDecoderInner");
+static_assert(offsetof(BlteDecoderInner, store) == 0x0, "BlteDecoderInner.store");
+static_assert(offsetof(BlteDecoderInner, frame) == 0x0, "BlteDecoderInner.frame");
+static_assert(offsetof(BlteDecoderInner, codec) == 0x0, "BlteDecoderInner.codec");
+static_assert(offsetof(BlteDecoderInner, encrypted) == 0x0, "BlteDecoderInner.encrypted");
+
+// domain: content
+struct BlteDecoder {  // 264 bytes (0x108)
+    uint64_t enc_pos;
+    uint64_t dec_pos;
+    uint64_t skip_remaining;
+    uint64_t header_size;
+    uint32_t status;
+    bool verify_active;  // set by BlteDecoder_Verify, refused by BlteDecoder_Decode, cleared by BlteDecoder_Seek (name inferred)
+    uint8_t _pad_25[3];
+    uint8_t * hdr_buf;
+    uint64_t hdr_len;
+    uint64_t hdr_cap;
+    uint32_t mode;  // 0 stored, 1 frame, 2 Z / 4, 3 encrypted
+    uint32_t _pad_44;
+    BlteDecoderInner inner;
+    uint8_t allow_short_ekey;  // admits an E-key length other than 16 in BlteDecoder_SetEKey
+    uint8_t ekey_data[23];  // 23-B storage; BlteDecoder_SetEKey accepts at most 16 bytes
+    uint64_t ekey_len;
+    uint64_t enc_size;
+    uint64_t dec_size;
+    bool hash_enabled;
+    bool sizes_known;
+    bool hash_disabled;
+    bool keep_state_cur;
+    bool keep_state_base;
+    bool has_mode_byte;  // 1 = chunk decoder (BlteDecoder_ctorChunk)
+    bool md5_active;
+    uint8_t _pad_87;
+    Md5Context md5;
+    uint64_t md5_bytes;
+    tactKeyService * key_service;
+    tactRequestContext * request_ctx;
+    uint64_t enc_param;  // chunk index
+    uint64_t hash_cmp_len;  // 0 = compare ekey_len bytes
+};
+static_assert(sizeof(BlteDecoder) == 264, "BlteDecoder");
+static_assert(offsetof(BlteDecoder, enc_pos) == 0x0, "BlteDecoder.enc_pos");
+static_assert(offsetof(BlteDecoder, dec_pos) == 0x8, "BlteDecoder.dec_pos");
+static_assert(offsetof(BlteDecoder, skip_remaining) == 0x10, "BlteDecoder.skip_remaining");
+static_assert(offsetof(BlteDecoder, header_size) == 0x18, "BlteDecoder.header_size");
+static_assert(offsetof(BlteDecoder, status) == 0x20, "BlteDecoder.status");
+static_assert(offsetof(BlteDecoder, verify_active) == 0x24, "BlteDecoder.verify_active");
+static_assert(offsetof(BlteDecoder, _pad_25) == 0x25, "BlteDecoder._pad_25");
+static_assert(offsetof(BlteDecoder, hdr_buf) == 0x28, "BlteDecoder.hdr_buf");
+static_assert(offsetof(BlteDecoder, hdr_len) == 0x30, "BlteDecoder.hdr_len");
+static_assert(offsetof(BlteDecoder, hdr_cap) == 0x38, "BlteDecoder.hdr_cap");
+static_assert(offsetof(BlteDecoder, mode) == 0x40, "BlteDecoder.mode");
+static_assert(offsetof(BlteDecoder, _pad_44) == 0x44, "BlteDecoder._pad_44");
+static_assert(offsetof(BlteDecoder, inner) == 0x48, "BlteDecoder.inner");
+static_assert(offsetof(BlteDecoder, allow_short_ekey) == 0x50, "BlteDecoder.allow_short_ekey");
+static_assert(offsetof(BlteDecoder, ekey_data) == 0x51, "BlteDecoder.ekey_data");
+static_assert(offsetof(BlteDecoder, ekey_len) == 0x68, "BlteDecoder.ekey_len");
+static_assert(offsetof(BlteDecoder, enc_size) == 0x70, "BlteDecoder.enc_size");
+static_assert(offsetof(BlteDecoder, dec_size) == 0x78, "BlteDecoder.dec_size");
+static_assert(offsetof(BlteDecoder, hash_enabled) == 0x80, "BlteDecoder.hash_enabled");
+static_assert(offsetof(BlteDecoder, sizes_known) == 0x81, "BlteDecoder.sizes_known");
+static_assert(offsetof(BlteDecoder, hash_disabled) == 0x82, "BlteDecoder.hash_disabled");
+static_assert(offsetof(BlteDecoder, keep_state_cur) == 0x83, "BlteDecoder.keep_state_cur");
+static_assert(offsetof(BlteDecoder, keep_state_base) == 0x84, "BlteDecoder.keep_state_base");
+static_assert(offsetof(BlteDecoder, has_mode_byte) == 0x85, "BlteDecoder.has_mode_byte");
+static_assert(offsetof(BlteDecoder, md5_active) == 0x86, "BlteDecoder.md5_active");
+static_assert(offsetof(BlteDecoder, _pad_87) == 0x87, "BlteDecoder._pad_87");
+static_assert(offsetof(BlteDecoder, md5) == 0x88, "BlteDecoder.md5");
+static_assert(offsetof(BlteDecoder, md5_bytes) == 0xE0, "BlteDecoder.md5_bytes");
+static_assert(offsetof(BlteDecoder, key_service) == 0xE8, "BlteDecoder.key_service");
+static_assert(offsetof(BlteDecoder, request_ctx) == 0xF0, "BlteDecoder.request_ctx");
+static_assert(offsetof(BlteDecoder, enc_param) == 0xF8, "BlteDecoder.enc_param");
+static_assert(offsetof(BlteDecoder, hash_cmp_len) == 0x100, "BlteDecoder.hash_cmp_len");
+
+// domain: content
+union BlteEncoderInner {  // 8 bytes (0x8)
+    BlteStoreEncoder * store;
+    BlteEncoderFrame * frame;
+    BlteCodecEncoder * codec;
+    BlteCryptEncoderState * crypt;
+};
+static_assert(sizeof(BlteEncoderInner) == 8, "BlteEncoderInner");
+static_assert(offsetof(BlteEncoderInner, store) == 0x0, "BlteEncoderInner.store");
+static_assert(offsetof(BlteEncoderInner, frame) == 0x0, "BlteEncoderInner.frame");
+static_assert(offsetof(BlteEncoderInner, codec) == 0x0, "BlteEncoderInner.codec");
+static_assert(offsetof(BlteEncoderInner, crypt) == 0x0, "BlteEncoderInner.crypt");
+
+// domain: content
+struct BlteEncoder {  // 48 bytes (0x30)
+    uint32_t kind;  // 0 store, 1 frame, 2 codec, 3 crypt
+    uint32_t _pad_4;
+    BlteEncoderInner inner;
+    uint64_t total_in;
+    uint64_t consumed;
+    uint64_t produced;
+    tactKeyService * key_service;  // kinds 1 and 3; write-only
+};
+static_assert(sizeof(BlteEncoder) == 48, "BlteEncoder");
+static_assert(offsetof(BlteEncoder, kind) == 0x0, "BlteEncoder.kind");
+static_assert(offsetof(BlteEncoder, _pad_4) == 0x4, "BlteEncoder._pad_4");
+static_assert(offsetof(BlteEncoder, inner) == 0x8, "BlteEncoder.inner");
+static_assert(offsetof(BlteEncoder, total_in) == 0x10, "BlteEncoder.total_in");
+static_assert(offsetof(BlteEncoder, consumed) == 0x18, "BlteEncoder.consumed");
+static_assert(offsetof(BlteEncoder, produced) == 0x20, "BlteEncoder.produced");
+static_assert(offsetof(BlteEncoder, key_service) == 0x28, "BlteEncoder.key_service");
 
 // domain: content
 struct EncodingCEEntry {  // 48 bytes (0x30)
@@ -1855,6 +2735,15 @@ static_assert(offsetof(EncodingCEEntry, ekey_count) == 0x20, "EncodingCEEntry.ek
 static_assert(offsetof(EncodingCEEntry, ekeys) == 0x28, "EncodingCEEntry.ekeys");
 
 // domain: content
+struct EncodingCKeyHint {  // 32 bytes (0x20)
+    Key24 ckey;
+    uint64_t ekey_index;
+};
+static_assert(sizeof(EncodingCKeyHint) == 32, "EncodingCKeyHint");
+static_assert(offsetof(EncodingCKeyHint, ckey) == 0x0, "EncodingCKeyHint.ckey");
+static_assert(offsetof(EncodingCKeyHint, ekey_index) == 0x18, "EncodingCKeyHint.ekey_index");
+
+// domain: content
 struct EncodingEEntry {  // 40 bytes (0x28)
     Key24 ekey;
     char * espec;
@@ -1865,6 +2754,1352 @@ static_assert(offsetof(EncodingEEntry, ekey) == 0x0, "EncodingEEntry.ekey");
 static_assert(offsetof(EncodingEEntry, espec) == 0x18, "EncodingEEntry.espec");
 static_assert(offsetof(EncodingEEntry, enc_size) == 0x20, "EncodingEEntry.enc_size");
 
+// domain: content
+struct EncodingHandler {  // 24 bytes (0x18)
+    uint8_t object_header[8];  // object header
+    uint64_t refcount;  // 64-bit; AddRef returns the old count
+    EncodingHandlerImpl * impl;
+};
+static_assert(sizeof(EncodingHandler) == 24, "EncodingHandler");
+static_assert(offsetof(EncodingHandler, object_header) == 0x0, "EncodingHandler.object_header");
+static_assert(offsetof(EncodingHandler, refcount) == 0x8, "EncodingHandler.refcount");
+static_assert(offsetof(EncodingHandler, impl) == 0x10, "EncodingHandler.impl");
+
+// domain: content
+struct TactQueryState {  // 8 bytes (0x8)
+    uint8_t object_header[8];  // object header
+};
+static_assert(sizeof(TactQueryState) == 8, "TactQueryState");
+static_assert(offsetof(TactQueryState, object_header) == 0x0, "TactQueryState.object_header");
+
+// domain: content
+struct EncodingFileState {  // 120 bytes (0x78)
+    TactQueryState base;
+    uint32_t refcount;  // 32-bit intrusive count
+    uint32_t _pad_C;
+    uint32_t in_use;
+    Key24 ckey;
+    Key24 ekey;
+    uint8_t _pad_44[4];
+    uint8_t * buffer;
+    uint64_t capacity;
+    uint64_t filled;
+    uint64_t tick;
+    uint8_t busy;
+    uint8_t _pad_69[7];
+    SRWLOCK lock;
+};
+static_assert(sizeof(EncodingFileState) == 120, "EncodingFileState");
+static_assert(offsetof(EncodingFileState, base) == 0x0, "EncodingFileState.base");
+static_assert(offsetof(EncodingFileState, refcount) == 0x8, "EncodingFileState.refcount");
+static_assert(offsetof(EncodingFileState, _pad_C) == 0xC, "EncodingFileState._pad_C");
+static_assert(offsetof(EncodingFileState, in_use) == 0x10, "EncodingFileState.in_use");
+static_assert(offsetof(EncodingFileState, ckey) == 0x14, "EncodingFileState.ckey");
+static_assert(offsetof(EncodingFileState, ekey) == 0x2C, "EncodingFileState.ekey");
+static_assert(offsetof(EncodingFileState, _pad_44) == 0x44, "EncodingFileState._pad_44");
+static_assert(offsetof(EncodingFileState, buffer) == 0x48, "EncodingFileState.buffer");
+static_assert(offsetof(EncodingFileState, capacity) == 0x50, "EncodingFileState.capacity");
+static_assert(offsetof(EncodingFileState, filled) == 0x58, "EncodingFileState.filled");
+static_assert(offsetof(EncodingFileState, tick) == 0x60, "EncodingFileState.tick");
+static_assert(offsetof(EncodingFileState, busy) == 0x68, "EncodingFileState.busy");
+static_assert(offsetof(EncodingFileState, _pad_69) == 0x69, "EncodingFileState._pad_69");
+static_assert(offsetof(EncodingFileState, lock) == 0x70, "EncodingFileState.lock");
+
+// domain: content
+struct EncodingFileWriteState {  // 176 bytes (0xB0)
+    EncodingFileState base;
+    uint64_t field_78;  // zeroed by Init; use not traced
+    uint64_t field_80;
+    uint64_t write_offset;
+    uint64_t field_90;
+    uint64_t field_98;
+    BlteEncoder * encoder;
+    uint8_t flag_A8;
+    uint8_t _pad_A9[7];
+};
+static_assert(sizeof(EncodingFileWriteState) == 176, "EncodingFileWriteState");
+static_assert(offsetof(EncodingFileWriteState, base) == 0x0, "EncodingFileWriteState.base");
+static_assert(offsetof(EncodingFileWriteState, field_78) == 0x78, "EncodingFileWriteState.field_78");
+static_assert(offsetof(EncodingFileWriteState, field_80) == 0x80, "EncodingFileWriteState.field_80");
+static_assert(offsetof(EncodingFileWriteState, write_offset) == 0x88, "EncodingFileWriteState.write_offset");
+static_assert(offsetof(EncodingFileWriteState, field_90) == 0x90, "EncodingFileWriteState.field_90");
+static_assert(offsetof(EncodingFileWriteState, field_98) == 0x98, "EncodingFileWriteState.field_98");
+static_assert(offsetof(EncodingFileWriteState, encoder) == 0xA0, "EncodingFileWriteState.encoder");
+static_assert(offsetof(EncodingFileWriteState, flag_A8) == 0xA8, "EncodingFileWriteState.flag_A8");
+static_assert(offsetof(EncodingFileWriteState, _pad_A9) == 0xA9, "EncodingFileWriteState._pad_A9");
+
+// domain: content
+struct EncodingHandlerImpl {  // 2088 bytes (0x828)
+    SRWLOCK lock;
+    tactIQueryHandler * owner;  // query handler that stores the encoded data
+    Key24 ckey;
+    Key24 ekey;
+    uint64_t table_total_size;
+    uint64_t table_encoded_size;
+    EncodingTableRef * table_ref;
+    uint64_t lru_tick;
+    uint8_t use_read_pool;
+    uint8_t decoder_flag;
+    uint8_t _pad_62[6];
+    EncodingFileReadState * read_pool;
+    EncodingFileWriteState write_states[8];
+    tactKeyService * key_service;  // see blte.md, key-service link
+    tactIEKeyFilter * ekey_filter;  // optional candidate filter; opaque
+    uint64_t owner_id;
+    EncodingCKeyHint hints[16];
+    uint64_t hint_count;
+    SRWLOCK hint_lock;
+    uint32_t decoder_param;
+    uint8_t _pad_81C[4];
+    uint64_t block_cache_limit;  // default 512 KiB; 0 disables the block-tail cache
+};
+static_assert(sizeof(EncodingHandlerImpl) == 2088, "EncodingHandlerImpl");
+static_assert(offsetof(EncodingHandlerImpl, lock) == 0x0, "EncodingHandlerImpl.lock");
+static_assert(offsetof(EncodingHandlerImpl, owner) == 0x8, "EncodingHandlerImpl.owner");
+static_assert(offsetof(EncodingHandlerImpl, ckey) == 0x10, "EncodingHandlerImpl.ckey");
+static_assert(offsetof(EncodingHandlerImpl, ekey) == 0x28, "EncodingHandlerImpl.ekey");
+static_assert(offsetof(EncodingHandlerImpl, table_total_size) == 0x40, "EncodingHandlerImpl.table_total_size");
+static_assert(offsetof(EncodingHandlerImpl, table_encoded_size) == 0x48, "EncodingHandlerImpl.table_encoded_size");
+static_assert(offsetof(EncodingHandlerImpl, table_ref) == 0x50, "EncodingHandlerImpl.table_ref");
+static_assert(offsetof(EncodingHandlerImpl, lru_tick) == 0x58, "EncodingHandlerImpl.lru_tick");
+static_assert(offsetof(EncodingHandlerImpl, use_read_pool) == 0x60, "EncodingHandlerImpl.use_read_pool");
+static_assert(offsetof(EncodingHandlerImpl, decoder_flag) == 0x61, "EncodingHandlerImpl.decoder_flag");
+static_assert(offsetof(EncodingHandlerImpl, _pad_62) == 0x62, "EncodingHandlerImpl._pad_62");
+static_assert(offsetof(EncodingHandlerImpl, read_pool) == 0x68, "EncodingHandlerImpl.read_pool");
+static_assert(offsetof(EncodingHandlerImpl, write_states) == 0x70, "EncodingHandlerImpl.write_states");
+static_assert(offsetof(EncodingHandlerImpl, key_service) == 0x5F0, "EncodingHandlerImpl.key_service");
+static_assert(offsetof(EncodingHandlerImpl, ekey_filter) == 0x5F8, "EncodingHandlerImpl.ekey_filter");
+static_assert(offsetof(EncodingHandlerImpl, owner_id) == 0x600, "EncodingHandlerImpl.owner_id");
+static_assert(offsetof(EncodingHandlerImpl, hints) == 0x608, "EncodingHandlerImpl.hints");
+static_assert(offsetof(EncodingHandlerImpl, hint_count) == 0x808, "EncodingHandlerImpl.hint_count");
+static_assert(offsetof(EncodingHandlerImpl, hint_lock) == 0x810, "EncodingHandlerImpl.hint_lock");
+static_assert(offsetof(EncodingHandlerImpl, decoder_param) == 0x818, "EncodingHandlerImpl.decoder_param");
+static_assert(offsetof(EncodingHandlerImpl, _pad_81C) == 0x81C, "EncodingHandlerImpl._pad_81C");
+static_assert(offsetof(EncodingHandlerImpl, block_cache_limit) == 0x820, "EncodingHandlerImpl.block_cache_limit");
+
+// domain: content
+struct EncodingFileReadState {  // 184 bytes (0xB8)
+    EncodingFileState base;
+    uint64_t encoded_size;
+    uint8_t flag_80;  // size-query fallback taken (status 3) or stored size compared; not an independent "size known" flag
+    uint8_t _pad_81[7];
+    uint64_t window_start;
+    BlteDecoder * decoder;
+    uint8_t * cache_buf;
+    uint64_t cache_start;
+    uint64_t cache_capacity;
+    uint64_t cache_len;
+};
+static_assert(sizeof(EncodingFileReadState) == 184, "EncodingFileReadState");
+static_assert(offsetof(EncodingFileReadState, base) == 0x0, "EncodingFileReadState.base");
+static_assert(offsetof(EncodingFileReadState, encoded_size) == 0x78, "EncodingFileReadState.encoded_size");
+static_assert(offsetof(EncodingFileReadState, flag_80) == 0x80, "EncodingFileReadState.flag_80");
+static_assert(offsetof(EncodingFileReadState, _pad_81) == 0x81, "EncodingFileReadState._pad_81");
+static_assert(offsetof(EncodingFileReadState, window_start) == 0x88, "EncodingFileReadState.window_start");
+static_assert(offsetof(EncodingFileReadState, decoder) == 0x90, "EncodingFileReadState.decoder");
+static_assert(offsetof(EncodingFileReadState, cache_buf) == 0x98, "EncodingFileReadState.cache_buf");
+static_assert(offsetof(EncodingFileReadState, cache_start) == 0xA0, "EncodingFileReadState.cache_start");
+static_assert(offsetof(EncodingFileReadState, cache_capacity) == 0xA8, "EncodingFileReadState.cache_capacity");
+static_assert(offsetof(EncodingFileReadState, cache_len) == 0xB0, "EncodingFileReadState.cache_len");
+
+// domain: content
+struct EncodingHandlerParams {  // 120 bytes (0x78)
+    tactIQueryHandler * owner;
+    Key24 ckey;
+    Key24 ekey;
+    uint8_t use_read_pool;
+    uint8_t _pad_39[7];
+    tactKeyService * key_service;
+    tactIEKeyFilter * ekey_filter;
+    uint32_t decoder_param;
+    uint32_t _pad_54;
+    uint64_t table_total_size;
+    uint64_t table_encoded_size;
+    uint64_t block_cache_limit;
+    uint8_t decoder_flag;
+    uint8_t _pad_71[7];
+};
+static_assert(sizeof(EncodingHandlerParams) == 120, "EncodingHandlerParams");
+static_assert(offsetof(EncodingHandlerParams, owner) == 0x0, "EncodingHandlerParams.owner");
+static_assert(offsetof(EncodingHandlerParams, ckey) == 0x8, "EncodingHandlerParams.ckey");
+static_assert(offsetof(EncodingHandlerParams, ekey) == 0x20, "EncodingHandlerParams.ekey");
+static_assert(offsetof(EncodingHandlerParams, use_read_pool) == 0x38, "EncodingHandlerParams.use_read_pool");
+static_assert(offsetof(EncodingHandlerParams, _pad_39) == 0x39, "EncodingHandlerParams._pad_39");
+static_assert(offsetof(EncodingHandlerParams, key_service) == 0x40, "EncodingHandlerParams.key_service");
+static_assert(offsetof(EncodingHandlerParams, ekey_filter) == 0x48, "EncodingHandlerParams.ekey_filter");
+static_assert(offsetof(EncodingHandlerParams, decoder_param) == 0x50, "EncodingHandlerParams.decoder_param");
+static_assert(offsetof(EncodingHandlerParams, _pad_54) == 0x54, "EncodingHandlerParams._pad_54");
+static_assert(offsetof(EncodingHandlerParams, table_total_size) == 0x58, "EncodingHandlerParams.table_total_size");
+static_assert(offsetof(EncodingHandlerParams, table_encoded_size) == 0x60, "EncodingHandlerParams.table_encoded_size");
+static_assert(offsetof(EncodingHandlerParams, block_cache_limit) == 0x68, "EncodingHandlerParams.block_cache_limit");
+static_assert(offsetof(EncodingHandlerParams, decoder_flag) == 0x70, "EncodingHandlerParams.decoder_flag");
+static_assert(offsetof(EncodingHandlerParams, _pad_71) == 0x71, "EncodingHandlerParams._pad_71");
+
+// domain: content
+struct EncodingHandlerVtbl {  // 72 bytes (0x48)
+    void * deleting_dtor;
+    void * AddRef;
+    void * Release;
+    void * Query;
+    void * GetInfo;
+    void * GetEKeys;
+    void * GetESpec;
+    void * GetESpan;
+    void * GetCKeys;
+};
+static_assert(sizeof(EncodingHandlerVtbl) == 72, "EncodingHandlerVtbl");
+static_assert(offsetof(EncodingHandlerVtbl, deleting_dtor) == 0x0, "EncodingHandlerVtbl.deleting_dtor");
+static_assert(offsetof(EncodingHandlerVtbl, AddRef) == 0x8, "EncodingHandlerVtbl.AddRef");
+static_assert(offsetof(EncodingHandlerVtbl, Release) == 0x10, "EncodingHandlerVtbl.Release");
+static_assert(offsetof(EncodingHandlerVtbl, Query) == 0x18, "EncodingHandlerVtbl.Query");
+static_assert(offsetof(EncodingHandlerVtbl, GetInfo) == 0x20, "EncodingHandlerVtbl.GetInfo");
+static_assert(offsetof(EncodingHandlerVtbl, GetEKeys) == 0x28, "EncodingHandlerVtbl.GetEKeys");
+static_assert(offsetof(EncodingHandlerVtbl, GetESpec) == 0x30, "EncodingHandlerVtbl.GetESpec");
+static_assert(offsetof(EncodingHandlerVtbl, GetESpan) == 0x38, "EncodingHandlerVtbl.GetESpan");
+static_assert(offsetof(EncodingHandlerVtbl, GetCKeys) == 0x40, "EncodingHandlerVtbl.GetCKeys");
+
+// domain: content
+struct EncodingInfo {  // 80 bytes (0x50)
+    uint64_t ckey_size;
+    uint64_t ekey_size;
+    uint64_t total_size;
+    const char * trailing_espec;
+    Key24 ckey;
+    Key24 ekey;
+};
+static_assert(sizeof(EncodingInfo) == 80, "EncodingInfo");
+static_assert(offsetof(EncodingInfo, ckey_size) == 0x0, "EncodingInfo.ckey_size");
+static_assert(offsetof(EncodingInfo, ekey_size) == 0x8, "EncodingInfo.ekey_size");
+static_assert(offsetof(EncodingInfo, total_size) == 0x10, "EncodingInfo.total_size");
+static_assert(offsetof(EncodingInfo, trailing_espec) == 0x18, "EncodingInfo.trailing_espec");
+static_assert(offsetof(EncodingInfo, ckey) == 0x20, "EncodingInfo.ckey");
+static_assert(offsetof(EncodingInfo, ekey) == 0x38, "EncodingInfo.ekey");
+
+// domain: content
+struct EncodingOverride {  // 72 bytes (0x48)
+    Key24 ckey;
+    Key24 ekey;
+    char * espec;
+    uint64_t content_size;
+    uint64_t enc_size;
+};
+static_assert(sizeof(EncodingOverride) == 72, "EncodingOverride");
+static_assert(offsetof(EncodingOverride, ckey) == 0x0, "EncodingOverride.ckey");
+static_assert(offsetof(EncodingOverride, ekey) == 0x18, "EncodingOverride.ekey");
+static_assert(offsetof(EncodingOverride, espec) == 0x30, "EncodingOverride.espec");
+static_assert(offsetof(EncodingOverride, content_size) == 0x38, "EncodingOverride.content_size");
+static_assert(offsetof(EncodingOverride, enc_size) == 0x40, "EncodingOverride.enc_size");
+
+// domain: content
+struct EncodingReadSlot {  // 16 bytes (0x10)
+    tactRequestContext * ctx;
+    SRWLOCK lock;
+};
+static_assert(sizeof(EncodingReadSlot) == 16, "EncodingReadSlot");
+static_assert(offsetof(EncodingReadSlot, ctx) == 0x0, "EncodingReadSlot.ctx");
+static_assert(offsetof(EncodingReadSlot, lock) == 0x8, "EncodingReadSlot.lock");
+
+// domain: content
+struct EncodingTable {  // 528 bytes (0x210)
+    EncodingTableRef * ref;
+    tactIQueryHandler * handler;
+    Key24 ckey;
+    Key24 ekey;
+    uint32_t flags;
+    uint8_t _pad_44[4];
+    EncodingReadSlot slots[4];
+    uint64_t total_size;
+    uint64_t enc_size;
+    uint64_t ckey_size;
+    uint64_t ekey_size;
+    uint64_t ce_page_size;
+    uint64_t e_page_size;
+    uint64_t ce_page_count;
+    uint64_t e_page_count;
+    uint64_t espec_size;
+    uint64_t ce_index_off;
+    uint64_t ce_index_size;
+    uint64_t ce_index_stride;
+    uint64_t ce_pages_off;
+    uint64_t ce_pages_size;
+    uint64_t e_index_off;
+    uint64_t e_index_size;
+    uint64_t e_index_stride;
+    uint64_t e_pages_off;
+    uint64_t e_pages_size;
+    uint64_t trailer_off;
+    uint64_t trailer_size;
+    char * espec_block;
+    char ** espec_strs;
+    uint64_t espec_count;
+    EncodingCEEntry * ce_entries;
+    uint64_t ce_count;
+    uint8_t * key_blob;
+    EncodingEEntry * e_entries;
+    uint64_t e_count;
+    char * trailing_espec;
+    EncodingOverride ovr[2];
+    uint64_t ovr_count;
+};
+static_assert(sizeof(EncodingTable) == 528, "EncodingTable");
+static_assert(offsetof(EncodingTable, ref) == 0x0, "EncodingTable.ref");
+static_assert(offsetof(EncodingTable, handler) == 0x8, "EncodingTable.handler");
+static_assert(offsetof(EncodingTable, ckey) == 0x10, "EncodingTable.ckey");
+static_assert(offsetof(EncodingTable, ekey) == 0x28, "EncodingTable.ekey");
+static_assert(offsetof(EncodingTable, flags) == 0x40, "EncodingTable.flags");
+static_assert(offsetof(EncodingTable, _pad_44) == 0x44, "EncodingTable._pad_44");
+static_assert(offsetof(EncodingTable, slots) == 0x48, "EncodingTable.slots");
+static_assert(offsetof(EncodingTable, total_size) == 0x88, "EncodingTable.total_size");
+static_assert(offsetof(EncodingTable, enc_size) == 0x90, "EncodingTable.enc_size");
+static_assert(offsetof(EncodingTable, ckey_size) == 0x98, "EncodingTable.ckey_size");
+static_assert(offsetof(EncodingTable, ekey_size) == 0xA0, "EncodingTable.ekey_size");
+static_assert(offsetof(EncodingTable, ce_page_size) == 0xA8, "EncodingTable.ce_page_size");
+static_assert(offsetof(EncodingTable, e_page_size) == 0xB0, "EncodingTable.e_page_size");
+static_assert(offsetof(EncodingTable, ce_page_count) == 0xB8, "EncodingTable.ce_page_count");
+static_assert(offsetof(EncodingTable, e_page_count) == 0xC0, "EncodingTable.e_page_count");
+static_assert(offsetof(EncodingTable, espec_size) == 0xC8, "EncodingTable.espec_size");
+static_assert(offsetof(EncodingTable, ce_index_off) == 0xD0, "EncodingTable.ce_index_off");
+static_assert(offsetof(EncodingTable, ce_index_size) == 0xD8, "EncodingTable.ce_index_size");
+static_assert(offsetof(EncodingTable, ce_index_stride) == 0xE0, "EncodingTable.ce_index_stride");
+static_assert(offsetof(EncodingTable, ce_pages_off) == 0xE8, "EncodingTable.ce_pages_off");
+static_assert(offsetof(EncodingTable, ce_pages_size) == 0xF0, "EncodingTable.ce_pages_size");
+static_assert(offsetof(EncodingTable, e_index_off) == 0xF8, "EncodingTable.e_index_off");
+static_assert(offsetof(EncodingTable, e_index_size) == 0x100, "EncodingTable.e_index_size");
+static_assert(offsetof(EncodingTable, e_index_stride) == 0x108, "EncodingTable.e_index_stride");
+static_assert(offsetof(EncodingTable, e_pages_off) == 0x110, "EncodingTable.e_pages_off");
+static_assert(offsetof(EncodingTable, e_pages_size) == 0x118, "EncodingTable.e_pages_size");
+static_assert(offsetof(EncodingTable, trailer_off) == 0x120, "EncodingTable.trailer_off");
+static_assert(offsetof(EncodingTable, trailer_size) == 0x128, "EncodingTable.trailer_size");
+static_assert(offsetof(EncodingTable, espec_block) == 0x130, "EncodingTable.espec_block");
+static_assert(offsetof(EncodingTable, espec_strs) == 0x138, "EncodingTable.espec_strs");
+static_assert(offsetof(EncodingTable, espec_count) == 0x140, "EncodingTable.espec_count");
+static_assert(offsetof(EncodingTable, ce_entries) == 0x148, "EncodingTable.ce_entries");
+static_assert(offsetof(EncodingTable, ce_count) == 0x150, "EncodingTable.ce_count");
+static_assert(offsetof(EncodingTable, key_blob) == 0x158, "EncodingTable.key_blob");
+static_assert(offsetof(EncodingTable, e_entries) == 0x160, "EncodingTable.e_entries");
+static_assert(offsetof(EncodingTable, e_count) == 0x168, "EncodingTable.e_count");
+static_assert(offsetof(EncodingTable, trailing_espec) == 0x170, "EncodingTable.trailing_espec");
+static_assert(offsetof(EncodingTable, ovr) == 0x178, "EncodingTable.ovr");
+static_assert(offsetof(EncodingTable, ovr_count) == 0x208, "EncodingTable.ovr_count");
+
+// domain: content
+struct EncodingTableRef {  // 24 bytes (0x18)
+    uint64_t ckey_size_copy;  // copied from the table at creation; GetInfo reports it
+    uint64_t ekey_size_copy;  // same
+    EncodingTable * table;
+};
+static_assert(sizeof(EncodingTableRef) == 24, "EncodingTableRef");
+static_assert(offsetof(EncodingTableRef, ckey_size_copy) == 0x0, "EncodingTableRef.ckey_size_copy");
+static_assert(offsetof(EncodingTableRef, ekey_size_copy) == 0x8, "EncodingTableRef.ekey_size_copy");
+static_assert(offsetof(EncodingTableRef, table) == 0x10, "EncodingTableRef.table");
+
+// domain: content
+struct TactFormatContext {  // 40 bytes (0x28)
+    TactFormatContext * parent;
+    const char * fmt;
+    char * buf;
+    uint64_t cap;
+    uint64_t len;
+};
+static_assert(sizeof(TactFormatContext) == 40, "TactFormatContext");
+static_assert(offsetof(TactFormatContext, parent) == 0x0, "TactFormatContext.parent");
+static_assert(offsetof(TactFormatContext, fmt) == 0x8, "TactFormatContext.fmt");
+static_assert(offsetof(TactFormatContext, buf) == 0x10, "TactFormatContext.buf");
+static_assert(offsetof(TactFormatContext, cap) == 0x18, "TactFormatContext.cap");
+static_assert(offsetof(TactFormatContext, len) == 0x20, "TactFormatContext.len");
+
+// domain: content
+struct Key24Vec {  // 24 bytes (0x18)
+    Key24 * data;
+    uint64_t count;
+    uint64_t cap_flags;
+};
+static_assert(sizeof(Key24Vec) == 24, "Key24Vec");
+static_assert(offsetof(Key24Vec, data) == 0x0, "Key24Vec.data");
+static_assert(offsetof(Key24Vec, count) == 0x8, "Key24Vec.count");
+static_assert(offsetof(Key24Vec, cap_flags) == 0x10, "Key24Vec.cap_flags");
+
+// domain: content
+struct ByteSlice {  // 16 bytes (0x10)
+    const uint8_t * data;
+    size_t size;
+};
+static_assert(sizeof(ByteSlice) == 16, "ByteSlice");
+static_assert(offsetof(ByteSlice, data) == 0x0, "ByteSlice.data");
+static_assert(offsetof(ByteSlice, size) == 0x8, "ByteSlice.size");
+
+// domain: content
+struct TactNamedSlice {  // 24 bytes (0x18)
+    const char * name;
+    ByteSlice value;
+};
+static_assert(sizeof(TactNamedSlice) == 24, "TactNamedSlice");
+static_assert(offsetof(TactNamedSlice, name) == 0x0, "TactNamedSlice.name");
+static_assert(offsetof(TactNamedSlice, value) == 0x8, "TactNamedSlice.value");
+
+// domain: content
+struct PatchConfig {  // 40 bytes (0x28)
+    Key24 patch;
+    PatchConfigEntry * entries;
+    uint64_t entry_count;
+};
+static_assert(sizeof(PatchConfig) == 40, "PatchConfig");
+static_assert(offsetof(PatchConfig, patch) == 0x0, "PatchConfig.patch");
+static_assert(offsetof(PatchConfig, entries) == 0x18, "PatchConfig.entries");
+static_assert(offsetof(PatchConfig, entry_count) == 0x20, "PatchConfig.entry_count");
+
+// domain: content
+struct PatchConfigEntry {  // 104 bytes (0x68)
+    char type_name[16];
+    Key24 target_ckey;
+    uint64_t target_csize;
+    Key24 target_ekey;
+    uint64_t target_esize;
+    char * name;
+    PatchConfigRecord * records;
+    uint64_t record_count;
+};
+static_assert(sizeof(PatchConfigEntry) == 104, "PatchConfigEntry");
+static_assert(offsetof(PatchConfigEntry, type_name) == 0x0, "PatchConfigEntry.type_name");
+static_assert(offsetof(PatchConfigEntry, target_ckey) == 0x10, "PatchConfigEntry.target_ckey");
+static_assert(offsetof(PatchConfigEntry, target_csize) == 0x28, "PatchConfigEntry.target_csize");
+static_assert(offsetof(PatchConfigEntry, target_ekey) == 0x30, "PatchConfigEntry.target_ekey");
+static_assert(offsetof(PatchConfigEntry, target_esize) == 0x48, "PatchConfigEntry.target_esize");
+static_assert(offsetof(PatchConfigEntry, name) == 0x50, "PatchConfigEntry.name");
+static_assert(offsetof(PatchConfigEntry, records) == 0x58, "PatchConfigEntry.records");
+static_assert(offsetof(PatchConfigEntry, record_count) == 0x60, "PatchConfigEntry.record_count");
+
+// domain: content
+struct PatchConfigEntryList {  // 24 bytes (0x18)
+    PatchConfigEntryNode * first;
+    PatchConfigEntryNode * last;
+    uint64_t count;
+};
+static_assert(sizeof(PatchConfigEntryList) == 24, "PatchConfigEntryList");
+static_assert(offsetof(PatchConfigEntryList, first) == 0x0, "PatchConfigEntryList.first");
+static_assert(offsetof(PatchConfigEntryList, last) == 0x8, "PatchConfigEntryList.last");
+static_assert(offsetof(PatchConfigEntryList, count) == 0x10, "PatchConfigEntryList.count");
+
+// domain: content
+struct PatchConfigEntryNode {  // 120 bytes (0x78)
+    PatchConfigEntryNode * next;
+    PatchConfigEntryNode * prev;
+    PatchConfigEntry entry;
+};
+static_assert(sizeof(PatchConfigEntryNode) == 120, "PatchConfigEntryNode");
+static_assert(offsetof(PatchConfigEntryNode, next) == 0x0, "PatchConfigEntryNode.next");
+static_assert(offsetof(PatchConfigEntryNode, prev) == 0x8, "PatchConfigEntryNode.prev");
+static_assert(offsetof(PatchConfigEntryNode, entry) == 0x10, "PatchConfigEntryNode.entry");
+
+// domain: content
+struct PatchConfigRecord {  // 64 bytes (0x40)
+    Key24 base_ekey;
+    uint64_t base_size;
+    Key24 patch_ekey;
+    uint64_t patch_size;
+};
+static_assert(sizeof(PatchConfigRecord) == 64, "PatchConfigRecord");
+static_assert(offsetof(PatchConfigRecord, base_ekey) == 0x0, "PatchConfigRecord.base_ekey");
+static_assert(offsetof(PatchConfigRecord, base_size) == 0x18, "PatchConfigRecord.base_size");
+static_assert(offsetof(PatchConfigRecord, patch_ekey) == 0x20, "PatchConfigRecord.patch_ekey");
+static_assert(offsetof(PatchConfigRecord, patch_size) == 0x38, "PatchConfigRecord.patch_size");
+
+// domain: content
+struct TactQueryResult {  // 32 bytes (0x20)
+    int32_t status;
+    uint32_t _pad_4;
+    uint64_t transferred;  // bytes read / decoded
+    uint64_t size;  // size from a size query (encoded size) or a sized read
+    uint32_t field_18;
+    uint8_t field_1C;
+    uint8_t _pad_1D[3];
+};
+static_assert(sizeof(TactQueryResult) == 32, "TactQueryResult");
+static_assert(offsetof(TactQueryResult, status) == 0x0, "TactQueryResult.status");
+static_assert(offsetof(TactQueryResult, _pad_4) == 0x4, "TactQueryResult._pad_4");
+static_assert(offsetof(TactQueryResult, transferred) == 0x8, "TactQueryResult.transferred");
+static_assert(offsetof(TactQueryResult, size) == 0x10, "TactQueryResult.size");
+static_assert(offsetof(TactQueryResult, field_18) == 0x18, "TactQueryResult.field_18");
+static_assert(offsetof(TactQueryResult, field_1C) == 0x1C, "TactQueryResult.field_1C");
+static_assert(offsetof(TactQueryResult, _pad_1D) == 0x1D, "TactQueryResult._pad_1D");
+
+// domain: content
+struct TactQueryStateVtbl {  // 16 bytes (0x10)
+    void * deleting_dtor;
+    void * DeleteThis;
+};
+static_assert(sizeof(TactQueryStateVtbl) == 16, "TactQueryStateVtbl");
+static_assert(offsetof(TactQueryStateVtbl, deleting_dtor) == 0x0, "TactQueryStateVtbl.deleting_dtor");
+static_assert(offsetof(TactQueryStateVtbl, DeleteThis) == 0x8, "TactQueryStateVtbl.DeleteThis");
+
+// domain: content
+struct TactRequestDesc {  // 88 bytes (0x58)
+    uint32_t type;  // bit mask: 4 read, 8 size query, 12 read with size out; bits 0-1 write-side operations
+    Key24 key;
+    uint32_t _pad_1C;
+    uint64_t offset;
+    uint64_t length;
+    uint64_t size_30;  // operation-dependent size: 0 on reads, the expected encoded size on the initial write request, the re-allocation size for type 1
+    uint8_t * data_buf;
+    uint64_t async_token;  // opaque pass-through; meaning not verified
+    uint32_t flags;
+    uint32_t _pad_4C;
+    tactRequestContext * ctx;  // opaque request context (general TACT registry)
+};
+static_assert(sizeof(TactRequestDesc) == 88, "TactRequestDesc");
+static_assert(offsetof(TactRequestDesc, type) == 0x0, "TactRequestDesc.type");
+static_assert(offsetof(TactRequestDesc, key) == 0x4, "TactRequestDesc.key");
+static_assert(offsetof(TactRequestDesc, _pad_1C) == 0x1C, "TactRequestDesc._pad_1C");
+static_assert(offsetof(TactRequestDesc, offset) == 0x20, "TactRequestDesc.offset");
+static_assert(offsetof(TactRequestDesc, length) == 0x28, "TactRequestDesc.length");
+static_assert(offsetof(TactRequestDesc, size_30) == 0x30, "TactRequestDesc.size_30");
+static_assert(offsetof(TactRequestDesc, data_buf) == 0x38, "TactRequestDesc.data_buf");
+static_assert(offsetof(TactRequestDesc, async_token) == 0x40, "TactRequestDesc.async_token");
+static_assert(offsetof(TactRequestDesc, flags) == 0x48, "TactRequestDesc.flags");
+static_assert(offsetof(TactRequestDesc, _pad_4C) == 0x4C, "TactRequestDesc._pad_4C");
+static_assert(offsetof(TactRequestDesc, ctx) == 0x50, "TactRequestDesc.ctx");
+
+// domain: content
+struct TactSpan {  // 16 bytes (0x10)
+    uint64_t offset;
+    uint64_t length;
+};
+static_assert(sizeof(TactSpan) == 16, "TactSpan");
+static_assert(offsetof(TactSpan, offset) == 0x0, "TactSpan.offset");
+static_assert(offsetof(TactSpan, length) == 0x8, "TactSpan.length");
+
+// domain: content
+struct TactSrwLockGuard {  // 16 bytes (0x10)
+    uint8_t lock[8];  // PSRWLOCK
+    bool owned;
+    uint8_t _pad_9[7];
+};
+static_assert(sizeof(TactSrwLockGuard) == 16, "TactSrwLockGuard");
+static_assert(offsetof(TactSrwLockGuard, lock) == 0x0, "TactSrwLockGuard.lock");
+static_assert(offsetof(TactSrwLockGuard, owned) == 0x8, "TactSrwLockGuard.owned");
+static_assert(offsetof(TactSrwLockGuard, _pad_9) == 0x9, "TactSrwLockGuard._pad_9");
+
+// domain: content
+struct TactString {  // 24 bytes (0x18)
+    char * data;
+    uint64_t len;
+    uint64_t cap_flags;
+};
+static_assert(sizeof(TactString) == 24, "TactString");
+static_assert(offsetof(TactString, data) == 0x0, "TactString.data");
+static_assert(offsetof(TactString, len) == 0x8, "TactString.len");
+static_assert(offsetof(TactString, cap_flags) == 0x10, "TactString.cap_flags");
+
+// domain: content
+struct U64Vec {  // 24 bytes (0x18)
+    uint64_t * data;
+    uint64_t count;
+    uint64_t cap_flags;
+};
+static_assert(sizeof(U64Vec) == 24, "U64Vec");
+static_assert(offsetof(U64Vec, data) == 0x0, "U64Vec.data");
+static_assert(offsetof(U64Vec, count) == 0x8, "U64Vec.count");
+static_assert(offsetof(U64Vec, cap_flags) == 0x10, "U64Vec.cap_flags");
+
 #pragma pack(pop)
+
+int32_t NGDPBuildConfig_Compare(const uint8_t * cur_key, const uint8_t * new_key, const uint8_t * ref_key, SSOString8 * err_str, bool * out_is_newer, uint8_t * out_root_hash);
+
+bool NGDPBuildConfig_Fetch(const Key24 * key, NGDPBuildConfigData * out, SSOString8 * err_str);
+
+bool NGDPBuildConfig_FetchForKey(NGDPBuildConfigData * out, const uint8_t * content_key);
+
+uint8_t * NGDPBuildConfig_GetActiveKey(uint8_t * out);
+
+uint8_t * NGDPBuildConfig_GetReplayHash(uint8_t * out_replay_hash, const uint8_t * content_key);
+
+uint32_t NGDP_GetActiveBuildNumber();
+
+uint8_t * NGDP_GetActiveContentHash(uint8_t * out);
+
+NGDPVersionHandle ** NGDP_GetActiveVersionManifest(NGDPVersionHandle ** arg);
+
+/** CORRECTION 2026-11-12: virtual-method table+72 = tact::ClientHandler::GetBuildConfig (this+0x180); first member = the BuildConfig key (= .build.info Build Key), NOT the CASC root key (root is at +0x190). Live CN 96921: 80121a2d... Server NewV NgdpKeysUpdate later replaces the NGD records via NGDP::BuildVersion::InvokeApplyNgdpKeys -> Creep::Authentication::ApplyNgdpKeysUpdate. NGDP::GetRootKey: under the NGDP init global lock, if session_mode is 3/4 calls nngdp_session->virtual method (+72); TLV result [0]=len==16 -> memmove 16B root key. Returns the Null Hash128 global otherwise. Result feeds OUTGOING payload run_req_build_key (+0x3758). */
+uint8_t * NGDP_GetBuildConfigKey(uint8_t * out_key);
+
+int32_t MarArray_LoadDwordsFromStream(MarDwordArray * self, MarMapView * stream);
+
+void MarCharVec_PushBack(MarCharVec * self, const uint8_t * value);
+
+void MarCharVec_Reserve(MarCharVec * self, size_t min_capacity);
+
+int32_t MarConfig_Decode(MarConfig * self, uint32_t word);
+
+int32_t MarDbPtr_FindFile(MarDbPtr * self, MarSearcher * searcher, bool * found);
+
+int32_t MarDbPtr_GetFileNameCount(MarDbPtr * self, size_t * out_count);
+
+int32_t MarDbPtr_GetNameByIndex(MarDbPtr * self, MarSearcher * searcher);
+
+MarDbPtr * MarDbPtr_Init(MarDbPtr * self);
+
+int32_t MarDbPtr_Load(MarDbPtr * self, const uint8_t * buffer, size_t size);
+
+int32_t MarDbPtr_PredictiveSearch(MarDbPtr * self, MarSearcher * searcher, bool * found);
+
+void MarDbPtr_dtor(MarDbPtr * self);
+
+void MarDatabase_AppendFragment(const MarDatabase * self, MarSearcher * searcher, size_t fragment_index);
+
+void MarDatabase_AppendFragmentByIndex(const MarDatabase * self, MarSearcher * searcher, size_t fragment_index);
+
+/** marisa LoudsTrie::find_child (top-level trie, one step) */
+bool MarDatabase_ComparePathFragment(const MarDatabase * self, MarSearcher * searcher);
+
+/** marisa LoudsTrie::match_ (next trie, reversed walk to num_l1_nodes) */
+bool MarDatabase_ComparePathFragmentByIndex(const MarDatabase * self, MarSearcher * searcher, size_t fragment_index);
+
+bool MarDatabase_ComparePathFragmentDispatch(const MarDatabase * self, MarSearcher * searcher, size_t fragment_index);
+
+/** marisa LoudsTrie::lookup */
+bool MarDatabase_FindFile(const MarDatabase * self, MarSearcher * searcher);
+
+size_t MarDatabase_GetChildFragIndex(const MarDatabase * self, size_t lobits_index, size_t hibits_index);
+
+int32_t MarDatabase_GetNameByIndex(const MarDatabase * self, MarSearcher * searcher);
+
+int32_t MarDatabase_LoadFromStream(MarDatabase * self, MarMapView * stream);
+
+int32_t MarDatabase_LoadSigned(MarDatabase * self, MarMapView * stream);
+
+bool MarDatabase_MatchAndAppendFragment(const MarDatabase * self, MarSearcher * searcher, size_t fragment_index);
+
+bool MarDatabase_MatchAndAppendFragmentByIndex(const MarDatabase * self, MarSearcher * searcher, size_t fragment_index);
+
+bool MarDatabase_MatchHashedFragment(const MarDatabase * self, MarSearcher * searcher);
+
+bool MarDatabase_PredictiveSearch(const MarDatabase * self, MarSearcher * searcher);
+
+void MarDatabase_Swap(MarDatabase * self, MarDatabase * other);
+
+MarDatabase * MarDatabase_ctor(MarDatabase * self);
+
+void MarDatabase_dtor(MarDatabase * self);
+
+int32_t MarMapView_SetBuffer(MarMapView * self, const uint8_t * buffer, size_t size);
+
+void MarMapView_Swap(MarMapView * a, MarMapView * b);
+
+MarMapView * MarMapView_ctor(MarMapView * self);
+
+void MarMapView_dtor(MarMapView * self);
+
+void MarPathFragTable_Append(const MarPathFragTable * self, MarSearcher * searcher, size_t offset);
+
+/** marisa Tail::match (text mode: NUL-terminated; binary mode: end_flags) */
+bool MarPathFragTable_ComparePathFragment(const MarPathFragTable * self, MarSearcher * searcher, size_t offset);
+
+int32_t MarPathFragTable_Load(MarPathFragTable * self, MarMapView * stream);
+
+int32_t MarPathFragTable_LoadFromStream(MarPathFragTable * self, MarMapView * stream);
+
+bool MarPathFragTable_MatchAndAppend(const MarPathFragTable * self, MarSearcher * searcher, size_t offset);
+
+void MarPathFragTable_Swap(MarPathFragTable * self, MarPathFragTable * other);
+
+MarPathFragTable * MarPathFragTable_ctor(MarPathFragTable * self);
+
+void MarPathFragTable_dtor(MarPathFragTable * self);
+
+void MarPathStopVec_Reserve(MarPathStopVec * self, size_t min_capacity);
+
+int32_t MarSearcher_EnsureState(MarSearcher * self);
+
+void MarSearcher_SetIndex(MarSearcher * self, size_t index);
+
+int32_t MarSearcher_SetMask(MarSearcher * self, const char * mask, size_t mask_len);
+
+MarSearcher * MarSearcher_ctor(MarSearcher * self);
+
+void MarSearcher_dtor(MarSearcher * self);
+
+int32_t MarSparseArray_Load(MarSparseArray * self, MarMapView * stream);
+
+int32_t MarSparseArray_LoadFromStream(MarSparseArray * self, MarMapView * stream);
+
+size_t MarSparseArray_Rank(const MarSparseArray * self, size_t index);
+
+size_t MarSparseArray_SelectOne(const MarSparseArray * self, size_t n);
+
+size_t MarSparseArray_SelectZero(const MarSparseArray * self, size_t n);
+
+void MarSparseArray_Swap(MarSparseArray * self, MarSparseArray * other);
+
+void MarSparseArray_dtor(MarSparseArray * self);
+
+int32_t MarMapView_ReadView(MarMapView * stream, size_t size, const uint8_t ** out_view);
+
+int32_t MarMapView_Skip(MarMapView * stream, size_t size);
+
+MarSearcher * MndxRoot_AcquireSearcher(MndxRoot * self);
+
+const char * MndxFolderIterator_GetName(MndxFolderIterator * self);
+
+bool MndxFolderIterator_IsDone(MndxFolderIterator * self);
+
+int32_t MndxFolderIterator_Next(MndxFolderIterator * self);
+
+MndxFolderIterator * MndxFolderIterator_ctor(MndxFolderIterator * self, NGDPVersionHandle ** handle, const uint32_t * package_index, bool full_path);
+
+void MndxFolderIterator_dtor(MndxFolderIterator * self);
+
+/** (file index from MAR1, package index = NGDPEntry.sort_key = MAR0 index of the archive path) -> {CKey[16], size, flags6}. 24-byte record: u32 (pkg idx low24 | flags bits24-29 | bit31 last-in-group), CKey, u32 size. Verified 2026-11-30. */
+bool MndxRoot_GetContentByPackage(NGDPVersionHandle * handle, NGDPMndxContentRef * out, uint32_t file_index, const uint32_t * package_index);
+
+int32_t MndxRoot_GetContentByPackageList(NGDPVersionHandle * handle, NGDPMndxContentRef * out, uint32_t file_index, const uint32_t * package_list, uint32_t package_count);
+
+int32_t MndxRoot_LoadByKey(NGDPVersionHandle ** out_handle, const uint8_t * content_hash);
+
+/** Path -> MNDX file index: lowercase A-Z, '\\'->'/', strip trailing '/', MAR0 trie walk (an unnamed routine); out = searcher+36. No locale filter. (verified 2026-11-30) */
+bool MndxRoot_LookupPath(NGDPVersionHandle * handle, uint32_t * out_package_index, const MndxPathRange * path);
+
+const char * MndxPackageIterator_GetName(const MndxPackageIterator * self);
+
+bool MndxPackageIterator_IsEnd(const MndxPackageIterator * self);
+
+void MndxPackageIterator_Next(MndxPackageIterator * self);
+
+MndxPackageIterator * MndxPackageIterator_ctor(MndxPackageIterator * self, NGDPVersionHandle ** handle, bool skip_nested);
+
+void MndxPackageIterator_dtor(MndxPackageIterator * self);
+
+/** MNDX root parser (build-config root blob): 12-byte header 'MNDX'+ver+?, MAR table (<=3 entries x 20 B: type/size/offset -> MAR0 +64, MAR1 +72, MAR2 +80), then 24-byte records at ctx+88 grouped via ctx+96. Root ctx 136 B. (explorer E-R1 2026-11-30; header/strncmp verified) */
+int32_t MndxRoot_Parse(NGDPVersionHandle * handle, const uint8_t * content_hash);
+
+void MndxRoot_ReleaseSearcher(MndxSearcherLease * lease);
+
+void MndxRoot_Unload(NGDPVersionHandle * handle);
+
+bool NGDP_ReadViaSession(const uint8_t * content_key, const uint64_t * offset, uint64_t * io_size, uint8_t * dest, SSOStringHeader * err_str, int64_t nngdp_handle, bool no_cache);
+
+void NGDPTrace_LogRequest(uint32_t request_id, uint32_t priority_tag, int64_t file_offset, int64_t file_size, const uint8_t * content_hash, int64_t bytes_fetched, const PathView * path, const PathView * remote_key, const char * const* messages);
+
+NGDPVersionEntry * NGDPVersionEntry_ctor(NGDPVersionEntry * self, const uint8_t * root_key);
+
+NGDPVersionEntry * NGDPVersionEntry_dtor(NGDPVersionEntry * self, char flags);
+
+uint32_t NGDPVersionHandle_GetBuildId(const NGDPVersionHandle * self);
+
+uint32_t NGDPVersionHandle_GetDataBuildId(const NGDPVersionHandle * self);
+
+const uint8_t * NGDPVersionHandle_GetRootKey(const NGDPVersionHandle * self);
+
+NGDPVersionHandle * NGDPVersionHandle_dtor(NGDPVersionHandle * self, char flags);
+
+void NGDPVersionSlots_ReleaseAll();
+
+void NGDPVersionSlots_ReleaseAll2();
+
+int32_t NGDPVersionTable_AcquireByKey(NGDPVersionHandle ** out_handle, const uint8_t * content_hash);
+
+int32_t NGDPVersionTable_SetActiveByKey(const uint8_t * root_key, const uint8_t * content_hash);
+
+int32_t NGDPVersionTable_StagePendingByKey(const uint8_t * content_hash);
+
+uint64_t NNGDP_GetContentSize(const uint8_t * content_key);
+
+CFileHandleNGDP * CFileHandleNGDP_Ctor(CFileHandleNGDP * self, VFSCFileHandleBase ** owner_out, const PathView * path_info, CFileOpenFlags flags);
+
+void CFileHandleNGDP_Dtor(CFileHandleNGDP * self, char free_mem);
+
+bool CFileHandleNGDP_GetContentKey(CFileHandleNGDP * this_, uint8_t * out_ckey);
+
+SSOPath288 * CFileHandleNGDP_GetNormalizedPath(CFileHandleNGDP * this_, SSOPath288 * out);
+
+ReaderSlot * CFileHandleNGDP_GetOwnerSlot(CFileHandleNGDP * this_);
+
+uint64_t CFileHandleNGDP_GetPosition(CFileHandleNGDP * this_);
+
+uint64_t CFileHandleNGDP_GetSizeInfo(CFileHandleNGDP * this_, int32_t which);
+
+int32_t CFileHandleNGDP_GetType(CFileHandleNGDP * this_);
+
+bool CFileHandleNGDP_IsWritable(CFileHandleNGDP * this_);
+
+int32_t CFileHandleNGDP_Open(CFileHandleNGDP * this_, VFSNGDPPackageRef ** package_ref, const NGDPMndxContentRef * content_ref);
+
+bool CFileHandleNGDP_ReadFromStream(const uint8_t * content_key, const uint64_t * offset, uint64_t * io_size, uint8_t * dest, SSOStringHeader * err_str, int64_t * nngdp_handle_slot, bool no_cache, const VFSNGDPReadArg8 * unused, SSOStringHeader * log_str);
+
+bool CFileHandleNGDP_ReadImpl(CFileHandleNGDP * this_, uint8_t * dest, uint64_t * io_size, uint8_t flags, SSOStringHeader * log_str, SSOStringHeader * err_str);
+
+int32_t CFileHandleNGDP_Seek(CFileHandleNGDP * this_, uint64_t pos);
+
+int32_t CFileHandleNGDP_SeekToEnd(CFileHandleNGDP * this_);
+
+int32_t MPQDirReader_AddFileFromCFile(MPQDirReader * this_, const char ** name, VFSCFileHandleBase ** cfile, int64_t unused, uint8_t extra_flags);
+
+/** NGDPEntry ctor. Alloc 920 bytes. virtual-method table=vtbl_VFS::NGDPEntry. Extra fields: +904=sort_key(int,-1), +908=state_flags, +912=file_entry_ptr. */
+NGDPEntry * NGDPEntry_Ctor(NGDPEntry * this_, ReaderSlot * slot, int32_t serial_flags, const PathView * inner_path, const PathView * archive_path, const PathView * fs_path, const int32_t * open_flags2, int32_t priority, ReaderSlot * parent);
+
+void NGDPEntry_Dtor(NGDPEntry * self, char free_mem);
+
+bool NGDPEntry_FindFile(NGDPEntry * this_, const MndxPathRange * path);
+
+int32_t NGDPEntry_GetType(NGDPEntry * this_);
+
+bool NGDPEntry_IsEnabled(NGDPEntry * this_);
+
+uint32_t NGDPEntry_Open(NGDPEntry * self, uint32_t package_index);
+
+void NGDPEntry_SetEnabled(NGDPEntry * this_, bool enabled);
+
+ArchiveReader ** NGDPReader_GetFirst(ArchiveReader ** out_iter);
+
+ReaderSlot * NGDPReader_GetReaderSlot(ArchiveReader ** it);
+
+void NGDPReader_Next(ArchiveReader ** iter);
+
+int32_t VfsNGDP_ActivateSession();
+
+bool VfsNGDP_FindFile(NGDPVersionHandle * handle, uint32_t * out_file_index, const MndxPathRange * path);
+
+NGDPVersionHandle ** VfsNGDP_GetSession(NGDPVersionHandle ** out_handle);
+
+uint32_t * VfsNGDP_ResolvePathIndex(uint32_t * out_index, const PathView * path, ReaderSlot * parent);
+
+void PathEntryArray_GrowAndOpenGap(PathEntryArray * arr, uint32_t new_cap, uint32_t gap_index, uint32_t gap_count);
+
+int32_t StreamReader_Open(VFSStreamReader * self, const PathView * path, ReaderSlot * reader_slot);
+
+tactAccessComponent * AccessComponent_ctor(tactAccessComponent * self);
+
+void AccessComponent_dtor(tactAccessComponent * self);
+
+void Arc4_ClearKeyAndSbox(Arc4State * self);
+
+Arc4State * Arc4_Init(Arc4State * self);
+
+/** Verified 2026-12-10: BLTE cipher A: MD5 of BE64(chunk index) || first four IV bytes (zero-padded) || zero-padded 16-byte key. Initialize S[256], RC4 KSA with digest16, then advance768 PRGA steps. State274 bytes: key16, permutation256, i/j2. Static verification only; no encrypted fixture tested. */
+void Arc4_InitChunk(Arc4State * self, const uint8_t * iv4, uint64_t chunk_index);
+
+void Arc4_SetKey(Arc4State * self, const uint8_t * key, uint32_t key_bits);
+
+void Arc4_Skip(Arc4State * self, uint64_t count);
+
+/** Verified 2026-12-10: RC4 PRGA and XOR bytes in place, preserving i/j and permutation between calls; invoked for BLTE cipher A after InitChunk drops768 stream bytes. */
+void Arc4_XorBytes(Arc4State * self, uint8_t * data, uint64_t length);
+
+tactArchiveComponent * ArchiveComponent_ctor(tactArchiveComponent * self);
+
+void ArchiveComponent_dtor(tactArchiveComponent * self);
+
+ArmadilloKey * ArmadilloKey_FromHex(ArmadilloKey * out, const char * hex);
+
+int32_t ArmadilloKey_Load(TactString * name, TactString * dir, ArmadilloKey * out);
+
+void BlteChunkRec_ctor(BlteChunkRec * self);
+
+void BlteChunkRec_dtor(BlteChunkRec * self);
+
+int32_t BlteCodecEncoder_Encode(BlteCodecEncoder * self, const void * in, uint64_t * in_len, void * out, uint64_t * out_len, bool is_final);
+
+void BlteCodecEncoder_End(BlteCodecEncoder * self);
+
+BlteCodecEncoder * BlteCodecEncoder_PoolAcquire();
+
+void BlteCodecEncoder_PoolRelease(BlteCodecEncoder * self);
+
+BlteCodecEncoder * BlteCodecEncoder_ctor(BlteCodecEncoder * self, int32_t mode, uint64_t raw_size, int32_t level, int32_t window_bits);
+
+void BlteCodec_Finish(BlteCodec * self);
+
+BlteCodec * BlteCodec_PoolAcquire();
+
+void BlteCodec_PoolGrow(BlteCodec ** free_head);
+
+void BlteCodec_PoolRelease(BlteCodec * self);
+
+void BlteCodec_Reset(BlteCodec * self);
+
+void BlteCryptState_Clear(BlteCryptState * self);
+
+BlteCryptState * BlteCryptState_Init(BlteCryptState * self);
+
+void BlteCryptState_ResetArc4Stream(BlteCryptState * self);
+
+void BlteCryptState_SetBlockIndex(BlteCryptState * self, uint64_t block_index);
+
+void BlteCryptState_TransformArc4(BlteCryptState * self, void * data, uint64_t stream_offset, uint64_t length);
+
+void BlteCryptState_TransformSalsa20(const BlteCryptState * self, void * data, uint64_t stream_offset, uint64_t length);
+
+void BlteEncoderChunk_DeleteArray(BlteEncoderChunk ** array_slot);
+
+void BlteEncoderChunk_ctor(BlteEncoderChunk * self);
+
+void BlteEncoderChunk_dtor(BlteEncoderChunk * self);
+
+int32_t BlteEncoderFrame_Create(BlteEncoderFrame ** out, uint64_t total_size, uint32_t outer_wrap, const char * const* block_specs, uint64_t block_count, tactKeyService * key_service, tactRequestContext * request_ctx);
+
+int32_t BlteEncoderFrame_CreateSingle(BlteEncoderFrame ** out, uint64_t total_size, uint32_t outer_wrap, BlteEncoder * inner);
+
+void BlteEncoderFrame_Delete(BlteEncoderFrame ** owner_slot, BlteEncoderFrame * frame);
+
+int32_t BlteEncoderFrame_EncodeChunked(BlteEncoderFrame * self, const void * in, uint64_t * in_len, void * out, uint64_t * out_len);
+
+int32_t BlteEncoderFrame_EncodeSingle(BlteEncoderFrame * self, const void * in, uint64_t * in_len, void * out, uint64_t * out_len, bool is_final);
+
+BlteEncoderFrame * BlteEncoderFrame_PoolAcquire();
+
+void BlteEncoderFrame_PoolRelease(BlteEncoderFrame * self);
+
+void BlteEncoderFrame_ResetOwner(BlteEncoderFrame ** slot, BlteEncoderFrame * new_frame);
+
+BlteEncoderFrame * BlteEncoderFrame_ctor(BlteEncoderFrame * self);
+
+void BlteEncrypted_Delete(BlteEncrypted ** owner_slot, BlteEncrypted * obj);
+
+void BlteEncrypted_DisableHashing(BlteEncrypted * self);
+
+uint64_t BlteEncrypted_GetDecodedSize(const BlteEncrypted * self);
+
+uint64_t BlteEncrypted_GetInputSizeForOutput(const BlteEncrypted * self, uint64_t out_size);
+
+void BlteEncrypted_PoolRelease(BlteEncrypted * self);
+
+void BlteEncrypted_ResetStream(BlteEncrypted * self);
+
+int32_t BlteEncrypted_Seek(BlteEncrypted * self, uint64_t * enc_pos_out, uint64_t dec_pos, uint32_t flags);
+
+void BlteEncrypted_SetEncParam(BlteEncrypted * self, uint64_t chunk_index);
+
+void BlteEncrypted_SetKeepState(BlteEncrypted * self, bool keep);
+
+void BlteEncrypted_dtor(BlteEncrypted * self);
+
+bool BlteFrame_CanResume(const BlteFrame * self);
+
+void BlteFrame_CreateChunkDecoder(BlteFrame * self, BlteChunkRec * rec, uint64_t chunk_index);
+
+void BlteFrame_Delete(BlteFrame ** owner_slot, BlteFrame * frame);
+
+void BlteFrame_DisableHashing(BlteFrame * self);
+
+int32_t BlteFrame_FindBlockByDecodedOffset(const BlteFrame * self, uint64_t dec_offset, uint64_t * block_index_out);
+
+uint64_t BlteFrame_FindChunk(BlteFrame * self, uint64_t * enc_start_out, uint64_t * dec_start_out);
+
+int32_t BlteFrame_GetBlockBoundaries(const BlteFrame * self, uint64_t block_index, uint64_t * enc_off, uint64_t * enc_len, uint64_t * dec_off, uint64_t * dec_len);
+
+int32_t BlteFrame_GetBoundaries(const BlteFrame * self, uint64_t dec_offset, uint64_t * enc_off, uint64_t * dec_off, uint64_t * enc_len, uint64_t * dec_len);
+
+void BlteFrame_GetChunkRemainder(BlteFrame * self, uint64_t * enc_remaining_out, uint64_t * dec_remaining_out);
+
+uint64_t BlteFrame_GetDecodedSize(const BlteFrame * self);
+
+uint64_t BlteFrame_GetEncodedSize(const BlteFrame * self);
+
+int32_t BlteFrame_GetInputBlockSpan(const BlteFrame * self, uint64_t dec_off, uint64_t dec_len, uint64_t * enc_off_out, uint64_t * enc_len_out);
+
+uint64_t BlteFrame_GetInputSizeForOutput(BlteFrame * self, uint64_t out_size);
+
+int32_t BlteFrame_GetOutputBlockSpan(const BlteFrame * self, uint64_t enc_off, uint64_t enc_len, uint64_t * dec_off_out, uint64_t * dec_len_out);
+
+int32_t BlteFrame_GetSpan(BlteFrame * self, uint64_t dec_off, uint64_t dec_len, uint64_t * first_block_dec_off, uint64_t * enc_off, uint64_t * enc_len, uint64_t * first_block_enc_off, uint64_t * first_block_index_opt);
+
+bool BlteFrame_HasTable(const BlteFrame * self);
+
+bool BlteFrame_IsBlockAligned(const BlteFrame * self, uint64_t dec_off, uint64_t dec_len);
+
+bool BlteFrame_IsBlockBoundary(const BlteFrame * self, uint64_t encoded_offset, uint64_t decoded_offset);
+
+void BlteFrame_PoolGrow(BlteFrame ** free_head);
+
+void BlteFrame_PoolRelease(BlteFrame * self);
+
+void BlteFrame_ResetStream(BlteFrame * self);
+
+int32_t BlteFrame_Seek(BlteFrame * self, uint64_t * enc_pos_out, uint64_t dec_pos, uint32_t flags);
+
+void BlteFrame_SetKeepState(BlteFrame * self, bool keep);
+
+void BlteFrame_SetRecords(BlteFrame * self, BlteChunkRec * records);
+
+int32_t BlteFrame_VerifyEncoded(BlteFrame * self, uint64_t enc_off, const void * data, uint64_t * size_io, bool * done, uint32_t flags);
+
+int32_t BlteLz4HcStream_Encode(tactBlteLz4HcStream * self, const void * in, uint64_t * in_len, void * out, uint64_t * out_len);
+
+void BlteLz4HcStream_FreeState(tactLz4HcState ** owner_slot, tactLz4HcState * state);
+
+tactBlteLz4HcStream * BlteLz4HcStream_ctor(tactBlteLz4HcStream * self, uint64_t total_size, int32_t level, uint64_t block_size);
+
+int32_t BlteStoreEncoder_Encode(BlteStoreEncoder * self, const void * in, uint64_t * in_len, void * out, uint64_t * out_len);
+
+BlteStoreEncoder * BlteStoreEncoder_PoolAcquire();
+
+void BlteStoreEncoder_PoolRelease(BlteStoreEncoder * self);
+
+tactBlteStore * BlteStore_GetInstance();
+
+int32_t Blte_DecodeEncrypted(BlteEncrypted * self, const void * in, uint64_t * in_size_io, void * out, uint64_t * out_size_io, uint32_t flags);
+
+int32_t Blte_DecodeFrame(BlteFrame * self, const void * in, uint64_t * in_size_io, void * out, uint64_t * out_size_io, uint32_t flags);
+
+int32_t Blte_DecodeStore(tactBlteStore * self, const void * in, uint64_t * in_size_io, void * out, uint64_t * out_size_io);
+
+int32_t Blte_DecodeZlibOrLz4(BlteCodec * self, const void * in, uint64_t * in_size_io, void * out, uint64_t * out_size_io, uint32_t flags);
+
+void Blte_FinalizeHeader(BlteEncoderFrame * self);
+
+int32_t Blte_ParseEncryptedHeader(BlteEncrypted ** enc_io, const void * data, uint64_t size, uint64_t * header_size_out, uint64_t * bytes_needed_out, tactKeyService * key_service, tactRequestContext * request_ctx);
+
+int32_t Blte_ParseFrameHeader(BlteFrame ** frame_io, const void * data, uint64_t size, uint64_t * header_size_out, uint64_t * bytes_needed_out, tactKeyService * key_service, tactRequestContext * request_ctx);
+
+BuildConfig * BuildConfig_Init(BuildConfig * cfg);
+
+bool BuildConfig_Parse(BuildConfig * out, const char * buf, size_t size, const Key24 * key);
+
+bool CdnConfig_Parse(CdnConfig * cfg, const char * buf, size_t size);
+
+void CdnConfig_SetArchives(CdnConfig * cfg, const Key24 * hashes, const uint64_t * sizes, size_t count, bool patch);
+
+const char * ClientHandler_EevRepairToString(int32_t arg);
+
+const char * ClientHandler_InitStepToString(int32_t arg);
+
+size_t Config_CountTokens(const char * buf, size_t size, const char * key);
+
+size_t Config_DecodeHashToken(Key24 * out, const char * text, size_t len);
+
+int32_t Config_FindValue(const char * buf, size_t size, const char * key, const char ** out_value, size_t * out_len);
+
+const char * Config_NextLineAfterKey(const char * buf, size_t size, const char * key, size_t * out_remaining);
+
+int32_t Config_ParseHash1(const char * buf, size_t size, const char * key, Key24 * out);
+
+bool Config_ParseHashList(const char * buf, size_t size, const char * key, Key24Vec * out_hashes);
+
+int32_t Config_ParseHashTokens(const char * buf, size_t size, const char * key, Key24 * out, size_t count);
+
+bool Config_ParseSizeList(const char * buf, size_t size, const char * key, U64Vec * out_sizes);
+
+int32_t Config_SplitTokens(const char * buf, size_t size, const char * key, char ** out_tokens, size_t max_tokens, char * scratch, size_t scratch_size);
+
+bool Config_Validate(const char * buf, size_t size);
+
+int32_t BlteCryptEncoderState_Create(BlteCryptEncoderState ** out, uint32_t algorithm, const uint8_t * key_name, uint64_t key_name_len, const uint8_t * iv, uint64_t iv_len, uint64_t raw_size, const char * inner_spec, tactKeyService * key_service, tactRequestContext * request_ctx);
+
+void BlteCryptEncoderState_Delete(BlteCryptEncoderState ** owner_slot, BlteCryptEncoderState * state);
+
+int32_t BlteCryptEncoderState_Encode(BlteCryptEncoderState * self, const void * in, uint64_t * in_len, void * out, uint64_t * out_len);
+
+const uint8_t * BlteCryptEncoderState_GetHeaderData(BlteCryptEncoderState * self);
+
+void BlteCryptEncoderState_PoolRelease(BlteCryptEncoderState * self);
+
+void BlteCryptEncoderState_ResetOwner(BlteCryptEncoderState ** slot, BlteCryptEncoderState * new_state);
+
+void BlteCryptEncoderState_SetBlockIndex(BlteCryptEncoderState * self, uint64_t block_index);
+
+void BlteCryptEncoderState_dtor(BlteCryptEncoderState * self);
+
+int32_t BlteCryptEncoder_Create(BlteEncoder ** encoder_io, uint64_t total_in, const char * const* args, uint64_t argc, tactKeyService * key_service, tactRequestContext * request_ctx);
+
+bool BlteDecoder_AccumulateHeader(BlteDecoder * self, const void * data, uint64_t * size_io, uint32_t * status_io, uint32_t flags);
+
+bool BlteDecoder_CanResume(const BlteDecoder * self);
+
+bool BlteDecoder_CanSeekInPlace(const BlteDecoder * self);
+
+int32_t BlteDecoder_Decode(BlteDecoder * self, const void * data, uint64_t * size_io, void * out, uint64_t * out_size_io, uint32_t flags);
+
+int32_t BlteDecoder_DecodeAll(BlteDecoder * self, const void * data, uint64_t size, void ** out_buf_io, uint64_t * out_size, uint32_t flags);
+
+uint32_t BlteDecoder_DecodeBody(BlteDecoder * self, uint64_t enc_pos, uint64_t dec_pos, const void * in, uint64_t * in_size_io, void * out, uint64_t * out_size_io, uint32_t flags);
+
+int32_t BlteLz4Stream_DecompressFrame(tactLz4Stream * self, const void * in, uint64_t * in_size_io, void * out, uint64_t * out_size_io, bool final);
+
+void BlteDecoder_Destroy(BlteDecoder ** owner_slot, BlteDecoder * decoder);
+
+void BlteDecoder_DisableHashing(BlteDecoder * self);
+
+int32_t BlteDecoder_FindBlockByDecodedOffset(const BlteDecoder * self, uint64_t dec_offset, uint64_t * block_index_out);
+
+bool BlteDecoder_FinishHashVerify(BlteDecoder * self);
+
+int32_t BlteDecoder_GetBlockBoundaries(BlteDecoder * self, uint64_t block_index, uint64_t * enc_off, uint64_t * enc_len, uint64_t * dec_off, uint64_t * dec_len);
+
+uint64_t BlteDecoder_GetBlockCount(const BlteDecoder * self);
+
+int32_t BlteDecoder_GetBoundaries(const BlteDecoder * self, uint64_t dec_offset, uint64_t * enc_off, uint64_t * dec_off, uint64_t * enc_len, uint64_t * dec_len);
+
+bool BlteDecoder_GetChunkRemainder(const BlteDecoder * self, uint64_t * enc_remaining_out, uint64_t * dec_remaining_out);
+
+uint64_t BlteDecoder_GetDecodedSize(const BlteDecoder * self);
+
+Key24 * BlteDecoder_GetEKey(const BlteDecoder * self, Key24 * out);
+
+int32_t BlteDecoder_GetInputBlockSpan(const BlteDecoder * self, uint64_t dec_off, uint64_t dec_len, uint64_t * enc_off_out, uint64_t * enc_len_out);
+
+uint64_t BlteDecoder_GetInputSizeForOutput(BlteDecoder * self, uint64_t decoded_size);
+
+int32_t BlteDecoder_GetOutputBlockSpan(const BlteDecoder * self, uint64_t enc_off, uint64_t enc_len, uint64_t * dec_off_out, uint64_t * dec_len_out);
+
+int32_t BlteDecoder_GetPositions(const BlteDecoder * self, uint64_t * enc_pos_out, uint64_t * dec_pos_out);
+
+int32_t BlteDecoder_GetSpan(const BlteDecoder * self, uint64_t dec_off, uint64_t dec_len, uint64_t * first_block_dec_off, uint64_t * enc_off, uint64_t * enc_len, uint64_t * first_block_enc_off, uint64_t * first_block_index_opt);
+
+bool BlteDecoder_HashUpdate(BlteDecoder * self, uint64_t enc_pos, const void * data, uint64_t len);
+
+bool BlteDecoder_IsBlockAligned(const BlteDecoder * self, uint64_t dec_off, uint64_t dec_len);
+
+int32_t BlteDecoder_ParseModeByte(BlteDecoder * self, const uint8_t * data, uint64_t len, uint64_t * need_out);
+
+BlteDecoder * BlteDecoder_PoolAcquire();
+
+void BlteDecoder_PoolGrow(BlteDecoder ** free_head);
+
+void BlteDecoder_PoolRelease(BlteDecoder * self);
+
+int32_t BlteDecoder_ResetStream(BlteDecoder * self);
+
+void BlteDecoder_ResetToInitial(BlteDecoder * self);
+
+int32_t BlteDecoder_Seek(BlteDecoder * self, uint64_t * enc_pos_out, uint64_t dec_pos, uint32_t flags);
+
+uint32_t BlteDecoder_SeekInner(BlteDecoder * self, uint64_t * enc_pos_out, uint64_t dec_pos, uint32_t flags);
+
+int32_t BlteDecoder_SetEKey(BlteDecoder * self, const Key24 * ekey, uint64_t enc_size, uint64_t dec_size);
+
+void BlteDecoder_SetEncParam(BlteDecoder * self, uint64_t enc_param);
+
+void BlteDecoder_SetKeepState(BlteDecoder * self, bool keep);
+
+int32_t BlteDecoder_Verify(BlteDecoder * self, const void * data, uint64_t * size_io, bool * done, uint32_t flags);
+
+/** Verified 2026-12-10: BLTE frame decoder constructor: 264-byte payload; key-service pointer +0xE8, request context +0xF0. Normal game path supplies ClientHandler+0x380 tact::KeyRing, whose fallback at +0x20 is the TACT game singleton. */
+BlteDecoder * BlteDecoder_ctor(BlteDecoder * self, tactKeyService * key_service, tactRequestContext * request_ctx);
+
+/** Verified 2026-12-10: BLTE nested-chunk decoder constructor: same 264-byte payload and key-service/context fields +0xE8/+0xF0 as the frame decoder. Frame/encrypted parents propagate the pair. */
+BlteDecoder * BlteDecoder_ctorChunk(BlteDecoder * self, tactKeyService * key_service, tactRequestContext * request_ctx);
+
+tactDownloadComponent * DownloadComponent_ctor(tactDownloadComponent * self);
+
+void DownloadComponent_dtor(tactDownloadComponent * self);
+
+bool ESpec_ParseNode(char * espec, char ** name_out, char *** args_out, uint64_t * argc_out);
+
+int32_t BlteEncoder_Create(BlteEncoder ** encoder_io, uint64_t total_in, const char * espec, uint32_t wrap_in_frame, tactKeyService * key_service, tactRequestContext * request_ctx);
+
+void BlteEncoder_Destroy(BlteEncoder ** owner_slot, BlteEncoder * encoder);
+
+int32_t BlteEncoder_Encode(BlteEncoder * self, const void * in, uint64_t * in_size_io, void * out, uint64_t * out_size_io);
+
+const uint8_t * BlteEncoder_GetEKey(const BlteEncoder * self);
+
+const uint8_t * BlteEncoder_GetHeaderData(const BlteEncoder * self);
+
+uint64_t BlteEncoder_GetHeaderSize(const BlteEncoder * self);
+
+bool BlteEncoder_IsComplete(const BlteEncoder * self);
+
+BlteEncoder * BlteEncoder_PoolAcquire();
+
+void BlteEncoder_PoolGrow(BlteEncoder ** free_head);
+
+void BlteEncoder_PoolRelease(BlteEncoder * self);
+
+void BlteEncoder_SetBlockIndex(BlteEncoder * self, uint64_t block_index);
+
+EncodingFileReadState ** EncodingHandlerImpl_AcquireReadState(EncodingHandlerImpl * self, EncodingFileReadState ** state_out, const Key24 * ckey, const Key24 * ekey, bool try_lock, TactSrwLockGuard * guard);
+
+EncodingFileReadState ** EncodingHandlerImpl_AcquireReadStateForContext(EncodingHandlerImpl * self, EncodingFileReadState ** state_out, tactRequestContext * ctx, const Key24 * ckey, const Key24 * ekey, bool try_lock, TactSrwLockGuard * guard);
+
+EncodingFileWriteState ** EncodingHandlerImpl_AcquireWriteState(EncodingHandlerImpl * self, EncodingFileWriteState ** state_out, const Key24 * ckey, const Key24 * ekey, uint64_t offset, TactSrwLockGuard * guard);
+
+EncodingFileWriteState ** EncodingHandlerImpl_AcquireWriteStateForContext(EncodingHandlerImpl * self, EncodingFileWriteState ** state_out, tactRequestContext * ctx, const Key24 * ckey, const Key24 * ekey, uint64_t offset, TactSrwLockGuard * guard);
+
+BlteDecoder ** EncodingHandlerImpl_CreateDecoder(const EncodingHandlerImpl * self, BlteDecoder ** out, bool use_decoder_option);
+
+TactQueryResult * EncodingHandlerImpl_DecodeBlockTailToCache(EncodingHandlerImpl * self, TactQueryResult * result_out, EncodingFileReadState * state, uint32_t flags, uint64_t async_token, bool skip_cache);
+
+void EncodingHandlerImpl_Destroy(EncodingHandlerImpl ** impl_slot);
+
+TactQueryResult * EncodingHandlerImpl_EncodeAndWrite(EncodingHandlerImpl * self, TactQueryResult * result_out, const TactRequestDesc * request, uint64_t content_size, const Key24 * ekey);
+
+void EncodingFileReadState_AdvanceWindow(EncodingHandlerImpl * self, EncodingFileReadState * state, uint64_t offset);
+
+void EncodingFileReadState_Init(EncodingFileReadState * self, const Key24 * ckey, const Key24 * ekey, const EncodingHandlerImpl * impl);
+
+void EncodingFileReadState_Reset(EncodingFileReadState * self);
+
+void EncodingFileReadState_ctor(EncodingFileReadState * self);
+
+void * EncodingFileReadState_deleting_dtor(EncodingFileReadState * self, uint32_t flags);
+
+void EncodingFileReadState_dtor(EncodingFileReadState * self);
+
+void EncodingFileState_EnsureBufferCapacity(EncodingFileState * self, size_t min_capacity);
+
+EncodingFileState * EncodingFileState_ctor(EncodingFileState * self);
+
+EncodingFileState * EncodingFileState_deleting_dtor(EncodingFileState * self, uint32_t flags);
+
+void EncodingFileWriteState_Init(EncodingFileWriteState * self, const Key24 * ckey, const Key24 * ekey);
+
+void EncodingFileWriteState_Reset(EncodingFileWriteState * self);
+
+void EncodingFileWriteState_ctor(EncodingFileWriteState * self);
+
+EncodingFileWriteState * EncodingFileWriteState_deleting_dtor(EncodingFileWriteState * self, uint32_t flags);
+
+void EncodingFileWriteState_dtor(EncodingFileWriteState * self);
+
+EncodingFileReadState ** EncodingHandlerImpl_FindReadStateByEKey(EncodingHandlerImpl * self, EncodingFileReadState ** state_out, const Key24 * ekey, TactSrwLockGuard * guard);
+
+int32_t EncodingHandlerImpl_GetESpan(EncodingHandlerImpl * self, const Key24 * ekey, const TactSpan * in_span, TactSpan * out_span, uint32_t flags, tactRequestContext * ctx);
+
+int32_t EncodingHandlerImpl_InvalidateEKey(EncodingHandlerImpl * self, const Key24 * ekey, uint32_t flags, uint64_t stored_size, uint64_t expected_size);
+
+TactQueryResult * EncodingHandlerImpl_Query(EncodingHandlerImpl * self, TactQueryResult * result_out, const TactRequestDesc * request);
+
+TactQueryResult * EncodingHandlerImpl_QueryEKey(EncodingHandlerImpl * self, TactQueryResult * result_out, const TactRequestDesc * request, const Key24 * ekey, uint64_t content_size);
+
+TactQueryResult * EncodingHandlerImpl_QueryOwnerFiltered(EncodingHandlerImpl * self, TactQueryResult * result_out, EncodingFileReadState * state, const TactRequestDesc * request, uint32_t flags);
+
+TactQueryResult * EncodingHandlerImpl_QueryOwnerRead(EncodingHandlerImpl * self, TactQueryResult * result_out, const Key24 * ekey, uint32_t flags, uint8_t * data_buf, uint64_t offset, uint64_t async_token, uint64_t * length_io, uint64_t * encoded_size_io);
+
+TactQueryResult * EncodingHandlerImpl_ReadBlteHeader(EncodingHandlerImpl * self, TactQueryResult * result_out, EncodingFileReadState * state, uint32_t flags, bool * decoded_out, uint64_t content_size, uint64_t async_token);
+
+TactQueryResult * EncodingHandlerImpl_ReadDecodeSpan(EncodingHandlerImpl * self, TactQueryResult * result_out, EncodingFileReadState * state, uint64_t chunk_limit, uint32_t flags, uint64_t async_token, uint8_t * dst, uint64_t * produced_io);
+
+TactQueryResult * EncodingHandlerImpl_ReadEKey(EncodingHandlerImpl * self, TactQueryResult * result_out, const TactRequestDesc * request, uint64_t * content_size_io, const Key24 * ekey);
+
+TactQueryResult * EncodingHandlerImpl_ReadEncoded(EncodingHandlerImpl * self, TactQueryResult * result_out, EncodingFileReadState * state, uint32_t flags, uint64_t async_token, uint64_t offset, uint64_t length, uint64_t * transferred_out);
+
+int32_t EncodingHandlerImpl_ScanAndRepairEKey(EncodingHandlerImpl * self, const TactSpan * span, uint64_t content_size, const Key24 * ekey, uint32_t flags);
+
+void EncodingHandlerImpl_SetCKeyHint(EncodingHandlerImpl * self, const Key24 * ckey, uint64_t ekey_index);
+
+EncodingHandler ** EncodingHandler_Create(EncodingHandler ** out, const EncodingHandlerParams * params, int32_t * status);
+
+int32_t EncodingHandler_GetCKeys(EncodingHandler * self, const Key24 * ekeys, Key24 * ckeys_out, size_t count);
+
+int32_t EncodingHandler_GetEKeys(EncodingHandler * self, const Key24 * ckey, uint64_t * content_size_out, Key24 * ekeys_out, size_t ekeys_cap, size_t * ekey_count_out);
+
+int32_t EncodingHandler_GetESpan(EncodingHandler * self, const Key24 * ekey, const TactSpan * in_span, TactSpan * out_span, uint32_t flags, tactRequestContext * ctx);
+
+int32_t EncodingHandler_GetESpec(EncodingHandler * self, const Key24 * ekey, char * espec_out, size_t espec_cap, size_t * espec_len_out, uint64_t * encoded_size_out);
+
+int32_t EncodingHandler_GetInfo(const EncodingHandler * self, EncodingInfo * info_out);
+
+EncodingTableRef * EncodingHandler_GetTableRef(const EncodingHandler * self);
+
+TactQueryResult * EncodingHandler_Query(EncodingHandler * self, TactQueryResult * result_out, const TactRequestDesc * request);
+
+EncodingHandler * EncodingHandler_ctor(EncodingHandler * self, tactIQueryHandler * const* owner, const Key24 * ckey, const Key24 * ekey, tactKeyService * key_service);
+
+EncodingHandler * EncodingHandler_deleting_dtor(EncodingHandler * self, uint32_t flags);
+
+void EncodingOverride_ctor(EncodingOverride * self);
+
+void EncodingOverride_dtor(EncodingOverride * self);
+
+void EncodingReadSlot_ctor(EncodingReadSlot * self);
+
+void EncodingReadSlot_dtor(EncodingReadSlot * self);
+
+bool EncodingTableRef_AddOverride(EncodingTableRef * self, const Key24 * ckey, const Key24 * ekey, uint64_t content_size, uint64_t encoded_size, const char * espec);
+
+void EncodingTableRef_Destroy(EncodingTableRef * self);
+
+int32_t EncodingTableRef_GetEKeys(EncodingTableRef * self, const Key24 * ckey, uint64_t * content_size_out, Key24 * ekeys_out, size_t ekeys_cap, size_t * ekey_count_out);
+
+int32_t EncodingTableRef_GetESpec(EncodingTableRef * self, const Key24 * ekey, char * espec_out, size_t espec_cap, size_t * espec_len_out, uint64_t * encoded_size_out);
+
+int32_t EncodingTableRef_GetEncodedSize(EncodingTableRef * self, const Key24 * ekey, uint64_t * encoded_size_out);
+
+uint64_t EncodingTableRef_GetTotalSize(EncodingTableRef * self);
+
+const char * EncodingTableRef_GetTrailingESpec(EncodingTableRef * self);
+
+tactRequestContext * EncodingTable_AcquireReadContext(EncodingTable * self, tactRequestContext ** overflow_out, TactSrwLockGuard * guard);
+
+bool EncodingTable_AddOverride(EncodingTable * self, const Key24 * ckey, const Key24 * ekey, uint64_t content_size, uint64_t encoded_size, const char * espec);
+
+int32_t EncodingTable_Create(EncodingTableRef ** out_ref, tactIQueryHandler * handler, const Key24 * ckey, const Key24 * ekey, uint32_t flags, uint64_t total_size, uint64_t encoded_size);
+
+int32_t EncodingTable_GetCKeys(EncodingTable * self, const Key24 * ekeys, Key24 * ckeys_out, size_t count);
+
+/** Verified 2026-12-10: output capacity counts Key24 elements; normal lookup reports full available count and copies min(capacity,count). Zero capacity supports a null output/count-only query. Element-count bounds do not replace per-key byte-width validation. Caller allocation capacities not assessed here. */
+int32_t EncodingTable_GetEKeys(EncodingTable * self, const Key24 * ckey, uint64_t * content_size_out, Key24 * ekeys_out, size_t ekeys_cap, size_t * ekey_count_out);
+
+int32_t EncodingTable_GetESpec(EncodingTable * self, const Key24 * ekey, char * espec_out, size_t espec_cap, size_t * espec_len_out, uint64_t * encoded_size_out);
+
+int32_t EncodingTable_LoadCEPages(EncodingTable * self);
+
+int32_t EncodingTable_LoadESpecAndEKeyPages(EncodingTable * self);
+
+int32_t EncodingTable_LoadHeader(EncodingTable * self);
+
+int32_t EncodingTable_LoadTrailingESpec(EncodingTable * self);
+
+int32_t EncodingTable_VerifyHeader(EncodingTable * self);
+
+bool EncodingTable_VerifyPageHash(EncodingTable * self, const uint8_t * page, size_t page_size, const uint8_t * expected_md5, const TactSpan * span);
+
+int32_t HandlerFactory_FetchConfigFile(const char * name, const Key24 * key, char ** buf_out, size_t * size_out, tactIQueryHandler * handler, const tactConfigValidator * validator, uint32_t flags);
+
+void TactIQueryHandler_dtor(tactIQueryHandler * self);
+
+Key24 * Key24_CopyFrom(Key24 * dst, const ByteSlice * src);
+
+Key24 * Key24_FromSlice(Key24 * out, const ByteSlice * slice);
+
+/** Verified 2026-12-10: KeyRing key lookup: search 48-byte key-id/value records; on miss delegate virtual-method table+8 to fallback service at KeyRing+0x20. Game startup supplies singleton (virtual-method table ) as fallback, not as the direct decoder key-service object. */
+uint64_t KeyRing_GetKey(tactKeyRing * self, const void * key_id, uint64_t key_id_len, void * out, uint64_t out_cap, tactRequestContext * request_ctx);
+
+TactFormatContext * TactLog_AppendErrorName(TactFormatContext * msg, int32_t error);
+
+TactFormatContext * TactLog_AppendKey24Hex(TactFormatContext * msg, const Key24 * key);
+
+TactFormatContext * TactLog_AppendKey24HexFromSlice(TactFormatContext * msg, const ByteSlice * slice);
+
+TactFormatContext * TactLog_AppendNamedSlice(TactFormatContext * ctx, const TactNamedSlice * item);
+
+void BlteLz4Stream_FreeContext(tactLz4StreamDecode ** owner_slot, tactLz4StreamDecode * ctx);
+
+tactLz4Stream * BlteLz4Stream_ctor(tactLz4Stream * self);
+
+void PatchConfig_ClearEntryList(PatchConfigEntryList * list);
+
+bool PatchConfig_Parse(PatchConfig * out, const char * buf, size_t size, const Key24 * config_key);
+
+PatchConfigEntry * PatchConfigEntry_Assign(PatchConfigEntry * dst, const PatchConfigEntry * src);
+
+void PatchConfigEntry_Init(PatchConfigEntry * entry);
+
+char * TactPath_Join(char * out, const char * base, const char * rel);
+
+char * TactPath_Normalize(char * path, bool allow_leading_dotdot);
+
+void TactQueryState_DeleteThis(TactQueryState * self);
+
+TactQueryState * TactQueryState_deleting_dtor(TactQueryState * self, uint32_t flags);
+
+void TactQueryState_dtor(TactQueryState * self);
+
+int32_t TactReadDecodeAndHash(const Key24 * ekey, uint64_t encoded_size, Key24 * hash_out, uint64_t * decoded_size_out, tactIQueryHandler * reader, uint32_t flags);
+
+void RepairMarker_PostEvent(const char * name, int32_t marker);
+
+int32_t StorageComponent_CreateMemoryHandlers(tactStorageComponent * self);
+
+tactStorageComponent * StorageComponent_ctor(tactStorageComponent * self);
+
+void StorageComponent_dtor(tactStorageComponent * self);
+
+tactStreamingComponent * StreamingComponent_ctor(tactStreamingComponent * self);
+
+void StreamingComponent_dtor(tactStreamingComponent * self);
+
+char * TactTime_FormatIso8601Utc(char * out, time64_t t, bool compact);
+
+bool TactTime_IsLeapYear(uint32_t year);
 
 }  // namespace sc2

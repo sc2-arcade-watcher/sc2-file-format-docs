@@ -8,11 +8,32 @@
 
 namespace sc2 {
 
-struct NGDPVersionHandle;
+struct FilesystemDirWatcher;
+struct TaggedListHead;
 struct VFSArchiveReadervtbl;
+struct VFSCFileHandleBase;
 struct VFSCFileHandleMPQDirvtbl;
 struct VFSCFileHandleNGDPvtbl;
+struct VFSNGDPPackageRef;
+struct VFSNGDPReadArg8;
+struct VFSStreamReader;
 struct RTL_CRITICAL_SECTION_DEBUG;
+struct tactAccessComponent;
+struct tactArchiveComponent;
+struct tactBlteLz4HcStream;
+struct tactBlteStore;
+struct tactConfigValidator;
+struct tactDownloadComponent;
+struct tactIEKeyFilter;
+struct tactIQueryHandler;
+struct tactKeyRing;
+struct tactKeyService;
+struct tactLz4HcState;
+struct tactLz4Stream;
+struct tactLz4StreamDecode;
+struct tactRequestContext;
+struct tactStorageComponent;
+struct tactStreamingComponent;
 struct ArchiveDatabase;
 struct ArchiveSubSlot;
 struct ReaderSlot;
@@ -60,11 +81,13 @@ struct EncodingCEKeyEntryHead;
 struct EncodingEKeySpecEntry;
 struct EncodingHeader;
 struct EncodingPageIndexEntry;
+struct MndxHeaderV1;
 struct MndxHeader;
 struct MndxMarEntry;
 struct GFX_ShaderCacheHeader;
 struct GFX_ShaderCacheIndexRec;
 struct GameEditorCommand;
+struct Md5Context;
 struct LaunchCtx;
 struct LauncherLocaleResult;
 struct LocaleModEntry;
@@ -79,28 +102,45 @@ struct NGDPDownloadRequest;
 struct NGDPCoordGlobals;
 struct NGDPInitGlobals;
 struct MarBaseValue;
-struct NGDPMarBaseValueArray;
-struct NGDPMarDwordArray;
-struct NGDPMarBitEntryArray;
-struct NGDPMarByteArray;
+struct MarBaseValueArray;
+struct MarDwordArray;
+struct MarBitEntryArray;
+struct MarByteArray;
+struct MarCharVec;
 struct MarConfig;
-struct NGDPMarHashArray;
-struct NGDPMarMapView;
-struct NGDPMarSparseArray;
-struct NGDPMarPathFragTable;
+struct MarHashArray;
+struct MarMapView;
+struct MarSparseArray;
+struct MarPathFragTable;
 struct MarDatabase;
+struct MarDbPtr;
 struct MarHashEntry;
+struct MarPathStopVec;
 struct MarSearchHistory;
+struct MarSearchState;
+struct MarSearcher;
 struct NGDPMndxContentRef;
+struct MndxMar;
+struct MndxPathRange;
 struct MndxRecord;
+struct MndxRoot;
+struct PathStr288;
+struct MndxFolderIterator;
+struct MndxPackageIterator;
+struct MndxSearcherLease;
 struct NGDPVersionEntry;
+struct NGDPVersionHandle;
+struct NGDPVersionHandleVtbl;
 struct NamedSharedMem;
 struct PathRoot;
 struct PlacedObjCmd;
 struct PointEntityCmd;
 struct ProductEntry;
+struct RTL_SRWLOCK_2;
 struct ReverbSlot;
 struct ArchiveHandle;
+struct Sha256Ctx;
+struct SSOStringHeader;
 struct StrView;
 struct SubArchiveNode;
 struct TerrainPatchCell;
@@ -108,11 +148,15 @@ struct TerrainVertex;
 struct TerrainZone;
 struct TextMarkupConstant;
 struct TextTagAttr;
+struct ThreadStartDesc;
 struct ArchiveReader;
 struct CFileHandleMPQDir;
 struct CFileHandleNGDP;
 struct MPQDirReader;
 struct NGDPEntry;
+struct PathEntry312;
+struct PathEntryArray;
+struct PathView;
 struct VersionInfo;
 struct XmlEntityPair;
 struct t3CellFlagsHeader;
@@ -131,24 +175,59 @@ struct t3VertColEntry;
 struct t3VertColHeader;
 struct t3WaterHeader;
 struct t3WaterWaveRecord;
+struct Arc4State;
+struct ArmadilloKey;
+struct BlteChunkRec;
+struct BlteCodec;
+struct BlteCodecEncoder;
+struct BlteCryptState;
+struct BlteEncoderChunk;
+struct BlteEncoderFrame;
+struct BlteEncrypted;
+struct BlteFrame;
+struct BlteStoreEncoder;
 struct Key24;
+struct BuildConfig;
+struct CdnConfig;
+struct BlteCryptEncoderState;
+union BlteDecoderInner;
+struct BlteDecoder;
+union BlteEncoderInner;
+struct BlteEncoder;
 struct EncodingCEEntry;
+struct EncodingCKeyHint;
 struct EncodingEEntry;
+struct EncodingHandler;
+struct TactQueryState;
+struct EncodingFileState;
+struct EncodingFileWriteState;
+struct EncodingHandlerImpl;
+struct EncodingFileReadState;
+struct EncodingHandlerParams;
+struct EncodingHandlerVtbl;
+struct EncodingInfo;
+struct EncodingOverride;
+struct EncodingReadSlot;
+struct EncodingTable;
+struct EncodingTableRef;
+struct TactFormatContext;
+struct Key24Vec;
+struct ByteSlice;
+struct TactNamedSlice;
+struct PatchConfig;
+struct PatchConfigEntry;
+struct PatchConfigEntryList;
+struct PatchConfigEntryNode;
+struct PatchConfigRecord;
+struct TactQueryResult;
+struct TactQueryStateVtbl;
+struct TactRequestDesc;
+struct TactSpan;
+struct TactSrwLockGuard;
+struct TactString;
+struct U64Vec;
 
 #pragma pack(push, 1)
-
-// domain: engine
-struct PathMeta16 {  // 16 bytes (0x10)
-    uint32_t len;
-    uint32_t dirEnd;
-    uint32_t fileStart;
-    uint32_t extStart;
-};
-static_assert(sizeof(PathMeta16) == 16, "PathMeta16");
-static_assert(offsetof(PathMeta16, len) == 0x0, "PathMeta16.len");
-static_assert(offsetof(PathMeta16, dirEnd) == 0x4, "PathMeta16.dirEnd");
-static_assert(offsetof(PathMeta16, fileStart) == 0x8, "PathMeta16.fileStart");
-static_assert(offsetof(PathMeta16, extStart) == 0xC, "PathMeta16.extStart");
 
 // domain: platform
 typedef int32_t LONG;
@@ -227,140 +306,34 @@ static_assert(offsetof(SSOString300, size_x4) == 0x0, "SSOString300.size_x4");
 static_assert(offsetof(SSOString300, cap_flags) == 0x4, "SSOString300.cap_flags");
 static_assert(offsetof(SSOString300, data) == 0x8, "SSOString300.data");
 
-// domain: content
-struct NGDPMarBaseValueArray {  // 48 bytes (0x30)
-    void * owned_buf;
-    void * owned_aux;
-    MarBaseValue * data;
-    uint64_t count;
-    uint64_t capacity;
-    uint8_t borrowed;
-    uint8_t _pad_29[7];
-};
-static_assert(sizeof(NGDPMarBaseValueArray) == 48, "NGDPMarBaseValueArray");
-static_assert(offsetof(NGDPMarBaseValueArray, owned_buf) == 0x0, "NGDPMarBaseValueArray.owned_buf");
-static_assert(offsetof(NGDPMarBaseValueArray, owned_aux) == 0x8, "NGDPMarBaseValueArray.owned_aux");
-static_assert(offsetof(NGDPMarBaseValueArray, data) == 0x10, "NGDPMarBaseValueArray.data");
-static_assert(offsetof(NGDPMarBaseValueArray, count) == 0x18, "NGDPMarBaseValueArray.count");
-static_assert(offsetof(NGDPMarBaseValueArray, capacity) == 0x20, "NGDPMarBaseValueArray.capacity");
-static_assert(offsetof(NGDPMarBaseValueArray, borrowed) == 0x28, "NGDPMarBaseValueArray.borrowed");
-static_assert(offsetof(NGDPMarBaseValueArray, _pad_29) == 0x29, "NGDPMarBaseValueArray._pad_29");
+// domain: unknown
+typedef uint64_t size_t;
 
-// domain: content
-struct NGDPMarDwordArray {  // 48 bytes (0x30)
-    void * owned_buf;
-    void * owned_aux;
-    uint32_t * data;
-    uint64_t count;
-    uint64_t capacity;
-    uint8_t borrowed;
-    uint8_t _pad_29[7];
+// domain: platform
+struct RTL_SRWLOCK_2 {  // 8 bytes (0x8)
+    uint8_t Ptr[8];  // PVOID
 };
-static_assert(sizeof(NGDPMarDwordArray) == 48, "NGDPMarDwordArray");
-static_assert(offsetof(NGDPMarDwordArray, owned_buf) == 0x0, "NGDPMarDwordArray.owned_buf");
-static_assert(offsetof(NGDPMarDwordArray, owned_aux) == 0x8, "NGDPMarDwordArray.owned_aux");
-static_assert(offsetof(NGDPMarDwordArray, data) == 0x10, "NGDPMarDwordArray.data");
-static_assert(offsetof(NGDPMarDwordArray, count) == 0x18, "NGDPMarDwordArray.count");
-static_assert(offsetof(NGDPMarDwordArray, capacity) == 0x20, "NGDPMarDwordArray.capacity");
-static_assert(offsetof(NGDPMarDwordArray, borrowed) == 0x28, "NGDPMarDwordArray.borrowed");
-static_assert(offsetof(NGDPMarDwordArray, _pad_29) == 0x29, "NGDPMarDwordArray._pad_29");
+static_assert(sizeof(RTL_SRWLOCK_2) == 8, "RTL_SRWLOCK_2");
+static_assert(offsetof(RTL_SRWLOCK_2, Ptr) == 0x0, "RTL_SRWLOCK_2.Ptr");
 
-// domain: content
-struct NGDPMarBitEntryArray {  // 72 bytes (0x48)
-    NGDPMarDwordArray data;
-    uint64_t bits_per_entry;
-    uint32_t mask;
-    uint32_t _pad_3C;
-    uint64_t entry_count;
-};
-static_assert(sizeof(NGDPMarBitEntryArray) == 72, "NGDPMarBitEntryArray");
-static_assert(offsetof(NGDPMarBitEntryArray, data) == 0x0, "NGDPMarBitEntryArray.data");
-static_assert(offsetof(NGDPMarBitEntryArray, bits_per_entry) == 0x30, "NGDPMarBitEntryArray.bits_per_entry");
-static_assert(offsetof(NGDPMarBitEntryArray, mask) == 0x38, "NGDPMarBitEntryArray.mask");
-static_assert(offsetof(NGDPMarBitEntryArray, _pad_3C) == 0x3C, "NGDPMarBitEntryArray._pad_3C");
-static_assert(offsetof(NGDPMarBitEntryArray, entry_count) == 0x40, "NGDPMarBitEntryArray.entry_count");
+// domain: platform
+typedef RTL_SRWLOCK_2 RTL_SRWLOCK;
 
-// domain: content
-struct NGDPMarByteArray {  // 48 bytes (0x30)
-    void * owned_buf;
-    void * owned_aux;
-    uint8_t * data;
-    uint64_t count;
-    uint64_t capacity;
-    uint8_t borrowed;
-    uint8_t _pad_29[7];
-};
-static_assert(sizeof(NGDPMarByteArray) == 48, "NGDPMarByteArray");
-static_assert(offsetof(NGDPMarByteArray, owned_buf) == 0x0, "NGDPMarByteArray.owned_buf");
-static_assert(offsetof(NGDPMarByteArray, owned_aux) == 0x8, "NGDPMarByteArray.owned_aux");
-static_assert(offsetof(NGDPMarByteArray, data) == 0x10, "NGDPMarByteArray.data");
-static_assert(offsetof(NGDPMarByteArray, count) == 0x18, "NGDPMarByteArray.count");
-static_assert(offsetof(NGDPMarByteArray, capacity) == 0x20, "NGDPMarByteArray.capacity");
-static_assert(offsetof(NGDPMarByteArray, borrowed) == 0x28, "NGDPMarByteArray.borrowed");
-static_assert(offsetof(NGDPMarByteArray, _pad_29) == 0x29, "NGDPMarByteArray._pad_29");
+// domain: platform
+typedef RTL_SRWLOCK SRWLOCK;
 
-// domain: content
-struct NGDPMarHashArray {  // 48 bytes (0x30)
-    void * owned_buf;
-    void * owned_aux;
-    MarHashEntry * data;
-    uint64_t count;
-    uint64_t capacity;
-    uint8_t borrowed;
-    uint8_t _pad_29[7];
-};
-static_assert(sizeof(NGDPMarHashArray) == 48, "NGDPMarHashArray");
-static_assert(offsetof(NGDPMarHashArray, owned_buf) == 0x0, "NGDPMarHashArray.owned_buf");
-static_assert(offsetof(NGDPMarHashArray, owned_aux) == 0x8, "NGDPMarHashArray.owned_aux");
-static_assert(offsetof(NGDPMarHashArray, data) == 0x10, "NGDPMarHashArray.data");
-static_assert(offsetof(NGDPMarHashArray, count) == 0x18, "NGDPMarHashArray.count");
-static_assert(offsetof(NGDPMarHashArray, capacity) == 0x20, "NGDPMarHashArray.capacity");
-static_assert(offsetof(NGDPMarHashArray, borrowed) == 0x28, "NGDPMarHashArray.borrowed");
-static_assert(offsetof(NGDPMarHashArray, _pad_29) == 0x29, "NGDPMarHashArray._pad_29");
-
-// domain: content
-struct NGDPMarMapView {  // 48 bytes (0x30)
-    const uint8_t * cursor;
-    void * mapped_view;
-    uint64_t remaining;
-    uint64_t field_18;
-    void * mapping_handle;
-    void * file_handle;
-};
-static_assert(sizeof(NGDPMarMapView) == 48, "NGDPMarMapView");
-static_assert(offsetof(NGDPMarMapView, cursor) == 0x0, "NGDPMarMapView.cursor");
-static_assert(offsetof(NGDPMarMapView, mapped_view) == 0x8, "NGDPMarMapView.mapped_view");
-static_assert(offsetof(NGDPMarMapView, remaining) == 0x10, "NGDPMarMapView.remaining");
-static_assert(offsetof(NGDPMarMapView, field_18) == 0x18, "NGDPMarMapView.field_18");
-static_assert(offsetof(NGDPMarMapView, mapping_handle) == 0x20, "NGDPMarMapView.mapping_handle");
-static_assert(offsetof(NGDPMarMapView, file_handle) == 0x28, "NGDPMarMapView.file_handle");
-
-// domain: content
-struct NGDPMarSparseArray {  // 208 bytes (0xD0)
-    NGDPMarDwordArray item_bits;
-    uint64_t total_count;
-    uint64_t valid_count;
-    NGDPMarBaseValueArray base_values;
-    NGDPMarDwordArray select_index0;
-    NGDPMarDwordArray select_index1;
-};
-static_assert(sizeof(NGDPMarSparseArray) == 208, "NGDPMarSparseArray");
-static_assert(offsetof(NGDPMarSparseArray, item_bits) == 0x0, "NGDPMarSparseArray.item_bits");
-static_assert(offsetof(NGDPMarSparseArray, total_count) == 0x30, "NGDPMarSparseArray.total_count");
-static_assert(offsetof(NGDPMarSparseArray, valid_count) == 0x38, "NGDPMarSparseArray.valid_count");
-static_assert(offsetof(NGDPMarSparseArray, base_values) == 0x40, "NGDPMarSparseArray.base_values");
-static_assert(offsetof(NGDPMarSparseArray, select_index0) == 0x70, "NGDPMarSparseArray.select_index0");
-static_assert(offsetof(NGDPMarSparseArray, select_index1) == 0xA0, "NGDPMarSparseArray.select_index1");
-
-// domain: content
-struct NGDPMarPathFragTable {  // 256 bytes (0x100)
-    NGDPMarByteArray fragments;
-    NGDPMarSparseArray path_marks;
-};
-static_assert(sizeof(NGDPMarPathFragTable) == 256, "NGDPMarPathFragTable");
-static_assert(offsetof(NGDPMarPathFragTable, fragments) == 0x0, "NGDPMarPathFragTable.fragments");
-static_assert(offsetof(NGDPMarPathFragTable, path_marks) == 0x30, "NGDPMarPathFragTable.path_marks");
+// domain: unknown
+typedef int64_t time64_t;
 
 #pragma pack(pop)
+
+/** SHA-256 Init - Sets initial hash values H0..H7 per FIPS 180-4. H0=0x6A09E667, H1=0xBB67AE85, H2=0x3C6EF372, H3=0xA54FF53A, H4=0x510E527F, H5=0x9B05688C, H6=0x1F83D9AB, H7=0x5BE0CD19. State layout: [0] = bit count (u64), [8..39] = H0..H7, [40..103] = block buffer. */
+void SHA256_Init(Sha256Ctx * ctx);
+
+void SHA256_Update(Sha256Ctx * ctx, const uint8_t * data, size_t len);
+
+void SHA256_UpdateCStr(Sha256Ctx * ctx, const char * s);
+
+void TaggedList_Clear(TaggedListHead * head);
 
 }  // namespace sc2
