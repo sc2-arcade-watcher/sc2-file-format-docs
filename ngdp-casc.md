@@ -120,15 +120,42 @@ An object holds the two content keys of the currently active CASC build; a proce
 ```c
 struct NGDPVersionEntry {              // 64 bytes (0x40)
     /* +0x00 */ (object header, 8 bytes)
-    /* +0x08 */ uint32_t  ref_count;     // shared ownership count
+    /* +0x08 */ uint32_t  refcount;     // shared ownership count
     /* +0x0C */ uint32_t  _pad;
-    /* +0x10 */ int32_t   build_number;  // from the version-info header (format version >= 2); -1 = not loaded
-    /* +0x14 */ uint32_t  version_aux;   // the 32-bit value stored next to the build number in the header; meaning unknown
-    /* +0x18 */ uint8_t   version_key[16];  // key the version table is searched by (compared in the acquire-by-key lookup)
-    /* +0x28 */ uint8_t   active_key[16];   // active content key: the 16-byte key used to fetch the live build config
-    /* +0x38 */ void     *version_handle;   // 24-byte handle (ref-counted) pointing at the 136-byte parsed version info
+    /* +0x10 */ int32_t   data_build_id;  // from the version-info header (format version >= 2); -1 = not loaded
+    /* +0x14 */ uint32_t  build_id;   // the 32-bit value stored next to the build number in the header; meaning unknown
+    /* +0x18 */ uint8_t   content_hash[16];  // key the version table is searched by (compared in the acquire-by-key lookup)
+    /* +0x28 */ uint8_t   root_key[16];     // active content key: the 16-byte key used to fetch the live build config
+    /* +0x38 */ NGDPVersionHandle *handle;   // 24-byte handle (ref-counted) pointing at the 136-byte parsed version info
 };
 ```
+
+When the entry has no active key, the build-config key getter (see [Functions](#functions-501596921)) supplies it; it returns the build
+config key, not the CASC root key.
+
+The handle is a 24-byte reference-counted object: the reference count at `+0x08` and, at `+0x10`, the parsed MNDX root
+(136 bytes, see [mndx-root.md](mndx-root.md)). The last release destroys the parsed root and its databases.
+
+```c
+struct NGDPVersionHandle {              // 24 bytes (0x18)
+    /* +0x000 */ (object header, 8 bytes)
+    /* +0x008 */ uint32_t         refcount;
+    /* +0x00C */ uint32_t         _pad;
+    /* +0x010 */ MndxRoot *       root;
+};
+
+struct NGDPVersionHandleVtbl {          // 56 bytes (0x38)
+    /* +0x000 */ NGDPVersionHandle *(*)(NGDPVersionHandle *self, char flags) Dtor;
+    /* +0x008 */ unsigned int (*)(NGDPVersionHandle *self) GetRefCount;
+    /* +0x010 */ void (*)(NGDPVersionHandle *self) AddRef;
+    /* +0x018 */ void (*)(NGDPVersionHandle *self) Release;
+    /* +0x020 */ void (*)(NGDPVersionHandle *self, int count) SetRefCount;
+    /* +0x028 */ void (*)(NGDPVersionHandle *self) DeleteThis;
+    /* +0x030 */ void (*)(NGDPVersionHandle *self) OnFirstRef;
+};
+```
+
+The handle's virtual-method table has seven slots (above), 56 bytes.
 
 ### `build-fixed-hash` vs `build-replay-hash`
 
@@ -253,20 +280,20 @@ struct NGDPDownloadRequest {    // 848 bytes, aligned 8
     /* +0x050 */ uint64_t          field_50;           // init=64; role TBD
     /* +0x058 */ uint32_t          request_id;         // sequential id per request
     /* +0x05C */ uint32_t          _pad_5C;
-    // SSOPath288: SSOString260 (272B) + {byte_len, dot_pos, field_118, field_11C} (16B) = 288 bytes
+    // SSOPath288: SSOString260 (272B) + {byte_len, root_end, file_start, ext_start} (16B) = 288 bytes
     /* +0x060 */ SSOPath288        path;               // local file path
     //   path.str.size_x4   @ +0x060  packed len (actual = >> 2)
     //   path.str.cap_flags @ +0x064  flags (bit 1 = heap ptr at +0x068)
     //   path.str.data[264] @ +0x068  inline SSO buffer
     //   path.byte_len      @ +0x170  cached byte count (written by RequestFile)
-    //   path.dot_pos       @ +0x174  position of '.' in filename (-1 = not found)
-    //   path.field_118     @ +0x178  role TBD (init -1)
-    //   path.field_11C     @ +0x17C  role TBD (init -1)
+    //   path.root_end      @ +0x174  end of the drive / UNC root prefix (-1 = not computed)
+    //   path.file_start    @ +0x178  start of the last path segment (init -1)
+    //   path.ext_start     @ +0x17C  index of the last '.' of the last segment, else the length (init -1)
     /* +0x180 */ SSOPath288        remote_key;         // remote CDN key / hash string
     //   remote_key.byte_len  @ +0x290  cached byte count
-    //   remote_key.dot_pos   @ +0x294  role TBD (init -1)
-    //   remote_key.field_118 @ +0x298  role TBD (init -1)
-    //   remote_key.field_11C @ +0x29C  role TBD (init -1)
+    //   remote_key.root_end   @ +0x294  as path.root_end (init -1)
+    //   remote_key.file_start @ +0x298  as path.file_start (init -1)
+    //   remote_key.ext_start  @ +0x29C  as path.ext_start (init -1)
     /* +0x2A0 */ __int128          ngdp_content_hash;  // 16-byte NGDP content hash (low 16 bytes of the content key)
     /* +0x2B0 */ __int128          ngdp_content_hash2; // high 16 bytes + flags (BYTE8 = -1 if valid)
     /* +0x2C0 */ uint64_t          ngdp_handle;        // NNGDP async operation handle
@@ -295,15 +322,15 @@ struct NGDPDownloadRequest {    // 848 bytes, aligned 8
 };
 ```
 
-`SSOPath288` is an `SSOString260` (272 bytes, see [sso-string.md](sso-string.md)) followed by a 16-byte tail:
+`SSOPath288` is an `SSOString260` (272 bytes, see [sso-string.md](sso-string.md)) followed by a 16-byte tail, the lazily computed path metadata (`-1` = not computed yet; `root_end` is the end of the root prefix, not the last directory separator; the same quad is `PathMeta16` and the path-view type in [archive-system.md](archive-system.md#path-and-helper-types)):
 
 ```c
 struct SSOPath288 {                // 288 bytes (0x120)
     /* +0x000 */ SSOString260 str;     // size_x4 @ +0x00, cap_flags @ +0x04, data[264] @ +0x08
     /* +0x110 */ uint32_t  byte_len;   // cached byte count
-    /* +0x114 */ int32_t   dot_pos;    // position of '.' in the name (-1 = not found)
-    /* +0x118 */ int32_t   field_118;  // role TBD (init -1)
-    /* +0x11C */ int32_t   field_11C;  // role TBD (init -1)
+    /* +0x114 */ int32_t   root_end;   // end of the drive / UNC root prefix (X:, X:\, \\srv\share\); -1 = not computed
+    /* +0x118 */ int32_t   file_start;   // start of the last path segment; -1 = not computed
+    /* +0x11C */ int32_t   ext_start;   // index of the last '.' of the last segment, else the length; -1 = not computed
 };
 ```
 
@@ -468,3 +495,30 @@ Residency is tracked in the CASC data directory, not in a separate download cach
 ## File Handle
 
 When an archive open resolves to the NGDP backend, the file-open path constructs a 400-byte per-open read handle; its layout, interface slots and read path are in [archive-system.md](archive-system.md). The handle keeps no path-lookup state: the (package, path) to content resolution has already happened, and the open copies the resolved content reference (content key, content size, tier) whole into the handle and acquires an NNGDP session handle. Reads go through the streaming store described above (see Streaming Fetch Protocol) unless the content is already resident in memory.
+
+---
+
+## Functions (5.0.15.96921)
+
+Helpers of the streaming and trace layer. The path-view type in the prototypes and the file-handle and reader functions of the same code range are in [archive-system.md](archive-system.md#functions-501596921).
+
+| Public name | Internal name | Prototype |
+|---|---|---|
+| `SSOString_AppendHex32` | `SSOString__AppendHex32` | `SSOStringHeader * SSOString_AppendHex32(SSOStringHeader * str, uint32_t value);` |
+| `NGDPTrace_LogRequest` | `NGDP__Trace__LogRequest` | `void NGDPTrace_LogRequest(uint32_t request_id, uint32_t priority_tag, int64_t file_offset, int64_t file_size, const uint8_t * content_hash, int64_t bytes_fetched, const PathView * path, const PathView * remote_key, const char * const* messages);` — appends two C strings (`messages[0]`, `messages[1]`) to the trace record; its only caller is the streaming coordinator's cancel-request routine |
+| `Thread_RunDescriptor` | `Thread__RunDescriptor` | `uint32_t Thread_RunDescriptor(ThreadStartDesc * desc);` — start routine of the streaming coordinator and watchdog threads; applies name, affinity and priority from the descriptor (the creator uses the stack size) and frees it |
+| `TaggedList_Clear` | `TaggedList__Clear` | `void TaggedList_Clear(TaggedListHead * head);` |
+| `NGDP_GetBuildConfigKey` | `NGDP__GetBuildConfigKey` | `uint8_t * NGDP_GetBuildConfigKey(uint8_t * out_key);` — returns the build config key, not the CASC root key |
+| `NNGDP_GetContentSize` | `NNGDP__GetContentSize` | `uint64_t NNGDP_GetContentSize(const uint8_t * content_key);` |
+| `NGDP_ReadViaSession` | `NGDP__ReadViaSession` | `bool NGDP_ReadViaSession(const uint8_t * content_key, const uint64_t * offset, uint64_t * io_size, uint8_t * dest, SSOStringHeader * err_str, int64_t nngdp_handle, bool no_cache);` |
+
+```c
+struct ThreadStartDesc {                // 56 bytes (0x38)
+    /* +0x000 */ void (*)(void)   fn;
+    /* +0x008 */ char             name[32];
+    /* +0x028 */ uint32_t         stack_size;
+    /* +0x02C */ uint32_t         affinity_mask;  // 0 = unchanged; else SetThreadAffinityMask (masked by the process mask)
+    /* +0x030 */ uint32_t         priority;
+    /* +0x034 */ uint32_t         _pad;
+};
+```

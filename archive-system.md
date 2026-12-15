@@ -81,10 +81,10 @@ Each opened top-level archive is tracked as a handle holding its path, a root re
 
 ```c
 struct ModArchiveHandle {                    // 912 bytes (0x390)
-    /* +0x000 */ char              path[16];   // SSOString header — mod archive path
+    /* +0x000 */ char              path_header[16];   // SSOString header — mod archive path
     /* +0x010 */ ReaderSlot        root_slot;  // 16 B — root archive reader
-    /* +0x020 */ ArchiveSubSlot    sub[27];    // 864 B — sub-archive slots (32 B × 27)
-    /* +0x380 */ int               parent_index; // index in ArchiveDatabase.handles[]
+    /* +0x020 */ ArchiveSubSlot    sub_archives[27];    // 864 B — sub-archive slots (32 B × 27)
+    /* +0x380 */ int               slot_index;   // index in ArchiveDatabase.handles[]
     /* +0x384 */ char              is_new;     // 1 if freshly allocated
     /* +0x385 */ char              _pad[3];
     /* +0x388 */ int64_t           hash_next;  // hash cache linked list
@@ -533,7 +533,7 @@ When any file is requested through the VFS:
 
 1. **Build sorted reader list** — collect all open readers from all archive handles and sort them descending by `priority`, then by `serial` (tie-break).
 2. **Advance to first enabled reader** — disabled readers are skipped.
-3. **Walk highest-priority-first** — for each enabled reader, ask it to find the file by name hash.
+3. **Walk highest-priority-first** — for each enabled reader, ask it to find the file by path (`FindFile` takes the path as a `{ptr, len}` pair; see [mpq-format.md](mpq-format.md#reader-base-class)).
 4. **Return first match or error** — the first reader that finds the file provides it. If no reader matches, error `537067531` ("not found") is returned.
 
 ### Reader Backends
@@ -607,7 +607,23 @@ The path metadata of the shared base (`PathMeta16 path_meta`, 16 bytes at `+0x12
 **Read path.** The read is clamped to `content_ref.content_size` given `read_pos`; at end of content it returns 0. If `mem_data` is set the read is a `memmove` from `mem_data + read_pos` (resident content); on the streaming path observed here `mem_data` is always 0, so the read goes to the NGDP streaming store (see [ngdp-casc.md](ngdp-casc.md)) using `ngdp_handle`. `read_pos` advances and `read_pos >> 14` (16 KB page) is cached in `last_page_idx`. `no_cache_hint` is persistent: set by read-flag bit 0 and, at open, by a `.ogg` or `.wav` path. The per-read hint passed to the streaming read is `no_cache_hint`, or, for a non-`.dds` path only, true when the read stays within the current 16 KB page; a `.dds` path suppresses that same-page shortcut. The streaming read maps the hint to request flag `0x80`.
 
 
-The file-handle interface has 11 slots; the NGDP overrides diverge from the generic slot names, so read them by behaviour: `Dtor` (releases `ngdp_handle` and `package_ref`, frees the path block), `GetLength` (returns the constant 2, the NGDP type tag, not a length), `ReadImpl(buf, size*, flags, ...)` (see Read path above), `GetPosition` (returns `read_pos`), `Seek` (sets `read_pos`), `Write` (sets `read_pos = content_ref.content_size`, a seek-to-end, not a write), `GetPath` (returns 0, a stub), `Close` (copies and normalises the path; not a close), `GetDownloadProgress` (returns a field of the package object at `package_ref + 0x10`, not download progress), `GetStreamInfo(query)` (size accessor: 0 = `content_ref.content_size`, 1 = `session_content_size`, otherwise 0) and `GetContentState(out)` (copies the 16-byte content key `content_ref.ckey` out and returns 1). The MPQ/DIR handle's slots are listed in [mpq-format.md](mpq-format.md#file-handles).
+The file-handle interface has 11 slots, shared with the MPQ/DIR handle (the base interface implements only the destructor; slots 1 to 10 are pure virtual). Slot names follow behaviour; the NGDP implementations carry these names (former names in brackets):
+
+| Slot | Name | Behaviour |
+|---|---|---|
+| 0 | `Dtor(free_mem)` | releases `ngdp_handle` and `package_ref`, frees the path block |
+| 1 | `GetType()` [GetLength] | the constant 2 (NGDP; the MPQ/DIR handle returns 1) |
+| 2 | `ReadImpl(dest, io_size*, flags, log_str, err_str)` | returns bool; see Read path above; the log and error arguments are SSO strings |
+| 3 | `GetPosition()` | `read_pos` |
+| 4 | `Seek(pos)` | sets `read_pos = pos`, returns 0 |
+| 5 | `SeekToEnd()` [Write] | `read_pos = content_ref.content_size` (a seek-to-end, not a write) |
+| 6 | `IsWritable()` [GetPath] | false (MPQ/DIR: `is_writable`) |
+| 7 | `GetNormalizedPath(out)` [Close] | copies and normalises the path into `out` (not a close) |
+| 8 | `GetOwnerSlot()` [GetDownloadProgress] | the owner slot of the package object (`package_ref` + 0x10); not download progress |
+| 9 | `GetSizeInfo(which)` [GetStreamInfo] | 0: `content_ref.content_size`, 1: `session_content_size` |
+| 10 | `GetContentKey(out_ckey)` [GetContentState] | copies the 16-byte `content_ref.ckey` out, returns true |
+
+The MPQ/DIR handle's slots have the same contracts and are listed in [mpq-format.md](mpq-format.md#file-handles). No caller of slots 5 and 7 was found; their contracts rest on the NGDP implementation and the MPQ/DIR sibling.
 
 ### Reader Selection Logic
 
@@ -638,6 +654,83 @@ void OpenReader(ArchiveSlot *slot, string path, int *flags,
 | Enumeration | MPQ hash table walk (144-byte enumerator) | `FindFirstFile`/`FindNextFile` (128-byte enumerator) |
 
 The MPQ directory reader's read buffer defaults to 256 entries.
+
+---
+
+## Functions (5.0.15.96921)
+
+Reader, file-handle and path helpers of the VFS. The four `Path_Get*AppDir` getters copy a system folder (temp, local application data, documents, roaming application data, as obtained from the OS folder-path and temp-path calls) and, with `*flags & 8`, append `Blizzard Entertainment\` (local and roaming only) and the product directory; `*flags & 1` creates it. `NGDPEntry_FindFile` keeps the minimal `{ptr, len}` path contract of the reader base interface (callers pass a `PathView`; see [mpq-format.md](mpq-format.md#reader-base-class)).
+
+| Public name | Internal name | Prototype |
+|---|---|---|
+| `Path_GetTempAppDir` | `Path__GetTempAppDir` | `void Path_GetTempAppDir(PathStr288 * out, const uint32_t * flags);` |
+| `Path_MakeUniqueFilename` | `Path__MakeUniqueFilename` | `bool Path_MakeUniqueFilename(PathStr288 * path);` |
+| `Path_GetLocalAppDataAppDir` | `Path__GetLocalAppDataAppDir` | `void Path_GetLocalAppDataAppDir(PathStr288 * out, const uint32_t * flags);` |
+| `Path_GetDocumentsAppDir` | `Path__GetDocumentsAppDir` | `void Path_GetDocumentsAppDir(PathStr288 * out, const uint32_t * flags);` |
+| `Path_GetRoamingAppDataAppDir` | `Path__GetRoamingAppDataAppDir` | `void Path_GetRoamingAppDataAppDir(PathStr288 * out, const uint32_t * flags);` |
+| `Path_GetCurrentDirectoryNormalized` | `Path__GetCurrentDirectoryNormalized` | `void Path_GetCurrentDirectoryNormalized(PathStr288 * out);` |
+| `Path_CopyCachedCurrentDirectory` | `Path__CopyCachedCurrentDirectory` | `void Path_CopyCachedCurrentDirectory(PathStr288 * dst);` |
+| `Path_SetCurrentDirectoryCached` | `Path__SetCurrentDirectoryCached` | `void Path_SetCurrentDirectoryCached(const PathView * dir);` |
+| `PathEntryArray_GrowAndOpenGap` | `VFS__PathEntryArray__GrowAndOpenGap` | `void PathEntryArray_GrowAndOpenGap(PathEntryArray * arr, uint32_t new_cap, uint32_t gap_index, uint32_t gap_count);` |
+| `Filesystem_DirWatcher_SetPath` | `Filesystem__DirWatcher__SetPath` | `uint32_t Filesystem_DirWatcher_SetPath(FilesystemDirWatcher * watcher, const PathView * path, bool recursive, bool force);` |
+| `Filesystem_DirWatcher_OnChange` | `Filesystem__DirWatcher__OnChange` | `void Filesystem_DirWatcher_OnChange(FilesystemDirWatcher * watcher, uint8_t timer_or_wait_fired);` |
+| `StreamReader_Open` | `VFS__StreamReader__Open` | `int32_t StreamReader_Open(VFSStreamReader * self, const PathView * path, ReaderSlot * reader_slot);` |
+| `NGDPReader_GetFirst` | `VFS__NGDPReader__GetFirst` | `ArchiveReader ** NGDPReader_GetFirst(ArchiveReader ** out_iter);` |
+| `NGDPEntry_Ctor` | `VFS__NGDPEntry__Ctor` | `NGDPEntry * NGDPEntry_Ctor(NGDPEntry * this, ReaderSlot * slot, int32_t serial_flags, const PathView * inner_path, const PathView * archive_path, const PathView * fs_path, const int32_t * open_flags2, int32_t priority, ReaderSlot * parent);` |
+| `NGDPEntry_Dtor` | `VFS__NGDPEntry__Dtor` | `void NGDPEntry_Dtor(NGDPEntry * self, char free_mem);` |
+| `NGDPEntry_FindFile` | `VFS__NGDPEntry__FindFile` | `bool NGDPEntry_FindFile(NGDPEntry * this, const MndxPathRange * path);` |
+| `NGDPReader_GetReaderSlot` | `VFS__NGDPReader__GetReaderSlot` | `ReaderSlot * NGDPReader_GetReaderSlot(ArchiveReader ** it);` |
+| `NGDPEntry_SetEnabled` | `VFS__NGDPEntry__SetEnabled` | `void NGDPEntry_SetEnabled(NGDPEntry * this, bool enabled);` |
+| `VfsNGDP_ResolvePathIndex` | `VFS__NGDP__ResolvePathIndex` | `uint32_t * VfsNGDP_ResolvePathIndex(uint32_t * out_index, const PathView * path, ReaderSlot * parent);` |
+| `NGDPEntry_GetType` | `VFS__NGDPEntry__GetType` | `int32_t NGDPEntry_GetType(NGDPEntry * this);` |
+| `NGDPEntry_IsEnabled` | `VFS__NGDPEntry__IsEnabled` | `bool NGDPEntry_IsEnabled(NGDPEntry * this);` |
+| `NGDPEntry_Open` | `VFS__NGDPEntry__Open` | `uint32_t NGDPEntry_Open(NGDPEntry * self, uint32_t package_index);` |
+| `NGDPReader_Next` | `VFS__NGDPReader__Next` | `void NGDPReader_Next(ArchiveReader ** iter);` |
+| `MPQDirReader_AddFileFromCFile` | `VFS__MPQDirReader__AddFileFromCFile` | `int32_t MPQDirReader_AddFileFromCFile(MPQDirReader * this, const char ** name, VFSCFileHandleBase ** cfile, int64_t unused, uint8_t extra_flags);` |
+| `CFileHandleNGDP_Ctor` | `VFS__CFileHandle__NGDP__Ctor` | `CFileHandleNGDP * CFileHandleNGDP_Ctor(CFileHandleNGDP * self, VFSCFileHandleBase ** owner_out, const PathView * path_info, CFileOpenFlags flags);` |
+| `CFileHandleNGDP_Dtor` | `VFS__CFileHandle__NGDP__Dtor` | `void CFileHandleNGDP_Dtor(CFileHandleNGDP * self, char free_mem);` |
+| `CFileHandleNGDP_GetNormalizedPath` | `VFS__CFileHandle__NGDP__GetNormalizedPath` | `SSOPath288 * CFileHandleNGDP_GetNormalizedPath(CFileHandleNGDP * this, SSOPath288 * out);` |
+| `CFileHandleNGDP_GetContentKey` | `VFS__CFileHandle__NGDP__GetContentKey` | `bool CFileHandleNGDP_GetContentKey(CFileHandleNGDP * this, uint8_t * out_ckey);` |
+| `CFileHandleNGDP_GetType` | `VFS__CFileHandle__NGDP__GetType` | `int32_t CFileHandleNGDP_GetType(CFileHandleNGDP * this);` |
+| `CFileHandleNGDP_IsWritable` | `VFS__CFileHandle__NGDP__IsWritable` | `bool CFileHandleNGDP_IsWritable(CFileHandleNGDP * this);` |
+| `CFileHandleNGDP_ReadFromStream` | `VFS__CFileHandle__NGDP__ReadFromStream` | `bool CFileHandleNGDP_ReadFromStream(const uint8_t * content_key, const uint64_t * offset, uint64_t * io_size, uint8_t * dest, SSOStringHeader * err_str, int64_t * nngdp_handle_slot, bool no_cache, const VFSNGDPReadArg8 * unused, SSOStringHeader * log_str);` |
+| `CFileHandleNGDP_Open` | `VFS__CFileHandle__NGDP__Open` | `int32_t CFileHandleNGDP_Open(CFileHandleNGDP * this, VFSNGDPPackageRef ** package_ref, const NGDPMndxContentRef * content_ref);` |
+| `CFileHandleNGDP_GetOwnerSlot` | `VFS__CFileHandle__NGDP__GetOwnerSlot` | `ReaderSlot * CFileHandleNGDP_GetOwnerSlot(CFileHandleNGDP * this);` |
+| `CFileHandleNGDP_GetPosition` | `VFS__CFileHandle__NGDP__GetPosition` | `uint64_t CFileHandleNGDP_GetPosition(CFileHandleNGDP * this);` |
+| `CFileHandleNGDP_ReadImpl` | `VFS__CFileHandle__NGDP__ReadImpl` | `bool CFileHandleNGDP_ReadImpl(CFileHandleNGDP * this, uint8_t * dest, uint64_t * io_size, uint8_t flags, SSOStringHeader * log_str, SSOStringHeader * err_str);` |
+| `CFileHandleNGDP_Seek` | `VFS__CFileHandle__NGDP__Seek` | `int32_t CFileHandleNGDP_Seek(CFileHandleNGDP * this, uint64_t pos);` |
+| `CFileHandleNGDP_SeekToEnd` | `VFS__CFileHandle__NGDP__SeekToEnd` | `int32_t CFileHandleNGDP_SeekToEnd(CFileHandleNGDP * this);` |
+| `CFileHandleNGDP_GetSizeInfo` | `VFS__CFileHandle__NGDP__GetSizeInfo` | `uint64_t CFileHandleNGDP_GetSizeInfo(CFileHandleNGDP * this, int32_t which);` |
+
+### Path and helper types
+
+The path metadata is computed lazily; `-1` means not computed yet. `root_end` is the end of the drive or UNC root prefix (`X:`, `X:\`, `\\srv\share\`), not the last directory separator. `PathEntry312` is the element layout of `PathEntryArray` (the array holds a pointer to them). The 16-byte metadata quad and the 288-byte path string that embeds it are in [sso-string.md](sso-string.md#path-helpers). Types known by name only (layout not documented here): the stream reader (104 bytes, partly mapped), the polymorphic file-handle base in a CFile slot, the NGDP package reference (24 bytes: refcount `u32` at +0x08, owner `ReaderSlot` pointer at +0x10; body deferred), an 8-byte NGDP read argument, the directory watcher and the tagged-list head.
+
+```c
+struct PathView {                       // 24 bytes (0x18)
+    /* +0x000 */ const char *     ptr;
+    /* +0x008 */ uint32_t         byte_len;
+    /* +0x00C */ int32_t          root_end;
+    /* +0x010 */ int32_t          file_start;
+    /* +0x014 */ int32_t          ext_start;
+};
+
+struct PathEntry312 {                   // 312 bytes (0x138)
+    /* +0x000 */ PathStr288       path;
+    /* +0x120 */ uint32_t         attrs;
+    /* +0x124 */ uint32_t         _pad;
+    /* +0x128 */ uint64_t         field_128;
+    /* +0x130 */ uint64_t         field_130;
+};
+
+struct PathEntryArray {                 // 24 bytes (0x18)
+    /* +0x000 */ uint32_t         count;
+    /* +0x004 */ uint32_t         _pad;
+    /* +0x008 */ uint32_t         capacity;
+    /* +0x00C */ uint32_t         grow_quantum;
+    /* +0x010 */ PathEntry312 *   data;
+};
+```
 
 ---
 

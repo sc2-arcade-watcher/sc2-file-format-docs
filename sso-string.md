@@ -21,6 +21,25 @@ struct SSOStringN {                      // total = 8 + align(capacity, 8)
 | 0 | Case-insensitive comparison flag (set when the string is initialized with `case_flag == 1`) |
 | 1 | Heap-allocated — `data[0..7]` is a `void*` to heap memory, not inline characters |
 
+**Bit 0 also gates heap growth (C).** When an append needs more than the inline capacity, the append checks
+`cap_flags & 1` and does not grow the string when it is clear. Whether bit 0 also selects case-insensitive comparison (the
+reading above, from an initializer parameter name) is not re-verified. Bit 1 of `size_x4` is a sticky error flag: appends
+return early while it is set, and clearing the string resets it.
+
+**Common header type.** Functions that take a string of any capacity are typed with the 8-byte header alone:
+
+```c
+struct SSOStringHeader {                // 8 bytes (0x8)
+    /* +0x000 */ uint32_t         size_x4;
+    /* +0x004 */ uint32_t         cap_flags;
+};
+```
+
+`size_x4` is `(len << 2) | flags`, with bit 1 the sticky error flag; `cap_flags` is `(capacity << 2) | flags`, with bit 0 =
+may grow to the heap and bit 1 = data is a heap pointer. The header alone is not a string object: inline storage of the
+declared capacity, or the 8-byte heap pointer, always follows at `+0x08`, so never allocate or copy a bare header. The
+hex-append helper and the NGDP stream-read paths take this type; their callers pass 32-, 64- and 512-capacity strings.
+
 **`data`** — when `cap_flags & 2 == 0`, characters are stored inline starting at offset 0x08. When `cap_flags & 2 != 0`, `*(void**)(self + 8)` is the heap pointer.
 
 ## Size Variants
@@ -160,5 +179,22 @@ Assignment from a `{begin_ptr, end_ptr}` pair:
 | Append string | Appends another SSOString |
 
 ### Path helpers
+
+A path string is a 260-capacity string followed by its 16-byte path metadata cache (length, root-prefix end, filename start,
+extension-dot index; -1 = not computed; see [mpq-format.md](mpq-format.md#file-handles)):
+
+```c
+struct PathStr288 {                     // 288 bytes (0x120)
+    /* +0x000 */ SSOString260     str;
+    /* +0x110 */ PathMeta16       meta;
+};
+
+struct PathMeta16 {                     // 16 bytes (0x10)
+    /* +0x000 */ uint32_t         len;
+    /* +0x004 */ int32_t          root_end;
+    /* +0x008 */ int32_t          file_start;
+    /* +0x00C */ int32_t          ext_start;
+};
+```
 
 The extension-separator finder searches `[start, end)` for the `.` and returns its position (nonzero if found). A matching directory-separator finder exists.

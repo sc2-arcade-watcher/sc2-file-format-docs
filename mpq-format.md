@@ -293,7 +293,9 @@ The path members are [SSOString260](sso-string.md) values. The base reader inter
 | `GetType()` | returns 1 (both MPQ and DIR) | returns 2 |
 | `SetEnabled(en)` | calls the archive enable/disable routine; updates `sfile_state` bit 0 | updates `state_flags` |
 | `IsEnabled()` | `(sfile_state & 1) == 0` | reads `state_flags` |
-| `FindFile(name_hash, flags, out)` | hash/block table search or filesystem lookup | CDN content lookup |
+| `FindFile(path)` | hash/block table search or filesystem lookup | CDN content lookup |
+
+`FindFile` takes the path as a `{ptr, len}` pair: the leading part of a `PathView` ([archive-system.md](archive-system.md#path-and-helper-types)), which is what callers pass. The reader, file-handle and path helper functions of this code range are catalogued in [archive-system.md](archive-system.md#functions-501596921).
 
 The MPQ directory reader extends the base by 40 bytes:
 
@@ -388,7 +390,7 @@ enum CFileOpenFlags : uint32_t {   // bit flags
 
 The base declares the path metadata as one 16-byte `PathMeta16 path_meta` at `+0x120`: the path byte length (`+0x120`) followed by three cached ints (`+0x124`, `+0x128`, `+0x12C`). The three ints are a lazy path-meta cache over the path string, copied from the open's path view and filled on demand; -1 means "not computed". `+0x124` (`path_dir_end`) is the end of the root prefix (`X:`, `X:\`, or `\\server\share\`) and is 0 for an ordinary relative path; it is not a directory-separator position. `+0x128` (`path_file_start`) is the index where the filename starts. `+0x12C` (`path_ext_start`) is the index of the extension dot, or the path length if there is no extension. The derived MPQ/DIR and NGDP handle layouts show the same bytes as separate ints (`path_byte_len`, `path_dir_end`, `path_file_start`, `path_ext_start`) and copy them verbatim.
 
-The MPQ/DIR file handle interface:
+The MPQ/DIR file handle interface (11 slots). The slot contracts are shared with the NGDP handle, whose slots carry behaviour-based names in [archive-system.md](archive-system.md#reader-backends): slot 1 returns the type tag (1 here, 2 for NGDP), slot 6 reports the writable flag (`is_writable` here, false for NGDP):
 
 | Method | Notes |
 |--------|-------|
