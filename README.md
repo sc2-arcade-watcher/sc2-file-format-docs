@@ -4,7 +4,7 @@ File format specifications for files stored inside StarCraft II archives (SC2Map
 
 A partial research publication: findings from reverse engineering of the SC2 client, edited for portability (tooling-specific details such as addresses and internal symbol names are removed). Coverage is selective and grows with interest and available time; no support or release schedule is implied.
 
-> Source: sc2-ida-mcp-setup @ `5f541e4618a65a3004e1adb577a5119da8323b87` (private), commit 2071 of 2026-12-13
+> Source: sc2-ida-mcp-setup @ `59766c63af2f73b4967d3f4ee67933d45c6d294d` (private), commit 2132 of 2026-12-15
 
 ---
 
@@ -24,15 +24,15 @@ This information is shared discreetly and in good faith with the StarCraft II mo
 
 | File | Covers |
 |------|--------|
-| [archive-system.md](archive-system.md) | SC2 archive system: archive types (SC2Map/SC2Mod/SC2Campaign/SC2Replay/SC2Archive), **27-slot sub-archive structure** with numbered variants (`<stem>_%03u`), dependency ordering and load pipeline, `-testmod` / `extramods`, **archive priority** (`100*(db_slot+1) + 10*subtype + tier`), file resolution, lookup cache, locale flags, key paths |
+| [archive-system.md](archive-system.md) | SC2 archive system: archive types (SC2Map/SC2Mod/SC2Campaign/SC2Replay/SC2Archive), **27-slot sub-archive structure** with numbered variants (`<stem>_%03u`), dependency ordering and load pipeline, `-testmod` / `extramods`, **archive priority** (`100*(db_slot+1) + 10*subtype + tier`), file resolution, lookup cache, locale flags, key paths, file-handle slots, VFS path helper catalog and path types |
 | [mpq-format.md](mpq-format.md) | MPQ archive format as used by SC2: header (magic `0x1A51504D`, versions 0–3+, user-data block), hash and block tables, **SC2-specific divergences** from StormLib, archive handle (header-mirror fields), MPQ vs directory mode, archive enumeration |
 | [ngdp-casc.md](ngdp-casc.md) | NGDP/CASC content delivery: **`.build.info`** schema, build-config manifest keys, CDN config, fixed vs replay build hashes, download-state machine, streaming modes, CDN URL arguments, ranged streaming fetch, on-disk `.idx`, trace/error-report formats |
-| [casc-config.md](casc-config.md) | CASC config files (build, CDN, patch): plain-text grammar and token census, the **5 build-config fields** read by the game's NGDP code, the full key set of the TACT reader, CDN config archive lists, real-file census |
-| [encoding-table.md](encoding-table.md) | CASC ENCODING table: **CKey → EKey / ESpec** map, page and entry layout, lookup rules, real-file verification (builds 98745, 94137, 89720) |
-| [blte.md](blte.md) | BLTE encoded-file container: chunk table, per-chunk stored / compressed / encrypted modes, chunk ciphers (Salsa20, RC4-drop768) and the key-service and keyring chain (no key values), streaming decode |
+| [casc-config.md](casc-config.md) | CASC config files (build, CDN, patch): plain-text grammar and token census, the **5 build-config fields** read by the game's NGDP code, the full key set of the TACT reader, CDN config archive lists, patch-config keys, function catalog and in-memory config types, real-file census |
+| [encoding-table.md](encoding-table.md) | CASC ENCODING table: **CKey → EKey / ESpec** map, page and entry layout, lookup rules, key-width validation, the handler layer (query and read / write states), function catalog and in-memory types, real-file verification (builds 98745, 94137, 89720) |
+| [blte.md](blte.md) | BLTE encoded-file container: chunk table, per-chunk stored / compressed / encrypted modes, chunk ciphers (Salsa20, RC4-drop768) and the key-service and keyring chain (no key values), codec objects, streaming decode, function catalog and in-memory decoder / encoder types |
 | [depot-cache.md](depot-cache.md) | Battle.net depot cache: cache handles and on-disk naming, depot URL construction, `index`, `s2sites`, `ZpmC`, `.unlk` / `ldpt` / `s2ql` resolution |
-| [mndx-root.md](mndx-root.md) | MNDX root (the SC2 / Heroes CASC root manifest): header, MAR table, 24 B records (package index, **6-bit download tier**, last-in-group), groups, nested packages, game path normalization (260 B truncation, one trailing separator), package-list order, measured counts |
-| [mar-database.md](mar-database.md) | MAR name databases: **marisa-trie 0.2 `LoudsTrie` serializations with a `MAR\0` header** (verified with the stock library), stream grammar, marisa / CascLib name crosswalk, exact lookup and reversed next-trie matching, rank / select, rules for building a MAR |
+| [mndx-root.md](mndx-root.md) | MNDX root (the SC2 / Heroes CASC root manifest): header, MAR table, 24 B records (package index, **6-bit download tier**, last-in-group), groups, nested packages, game path normalization (260 B truncation, one trailing separator), package-list order, function catalog and in-memory root / iterator types, measured counts |
+| [mar-database.md](mar-database.md) | MAR name databases: **marisa-trie 0.2 `LoudsTrie` serializations with a `MAR\0` header** (verified with the stock library), stream grammar, marisa / CascLib name crosswalk, exact lookup and reversed next-trie matching, rank / select, rules for building a MAR, function catalog and in-memory database / searcher types |
 | [mndx-evidence.md](mndx-evidence.md) | Historic test matrix: every MNDX root found (383: SC2 root builds 38215–98745, Heroes 39153–89754), checked by an independent reader, a sample by the spec-only readers and stock marisa-trie; links to copies of roots the CDN no longer serves |
 | [data/include-coverage-layouts-96921.json](data/include-coverage-layouts-96921.json) | Fixed-size on-disk record layouts of the MNDX root, ENCODING and BLTE formats (build 96921): struct names, field offsets, sizes and kinds; the source of the `bindings/` files |
 
@@ -133,7 +133,7 @@ This information is shared discreetly and in good faith with the StarCraft II mo
 
 | File | Covers |
 |------|--------|
-| [sso-string.md](sso-string.md) | SSOString container: 3 size variants (8/32/260 B inline), `size_x4` / `cap_flags` / data layout, inline vs heap, capacity rules |
+| [sso-string.md](sso-string.md) | SSOString container: 3 size variants (8/32/260 B inline), `size_x4` / `cap_flags` / data layout, inline vs heap, capacity rules, the common header type, path strings |
 
 ## Modding Evidence
 
@@ -170,6 +170,7 @@ All scripts are MIT-licensed, standard-library Python unless noted.
 | [scripts/mar_ref.py](scripts/mar_ref.py) | Reference MNDX reader: enumerates every MAR, runs the client's exact lookup on every key, expands records; compares two roots or a listing |
 | [scripts/mar_marisa_check.py](scripts/mar_marisa_check.py) | Loads MNDX MARs into stock marisa-trie (header swapped): ids, restored keys, byte round trip, default-build comparison (needs `marisa-trie`) |
 | [scripts/mar_fixture_gen.py](scripts/mar_fixture_gen.py) | Synthetic multi-level MAR fixtures (no Blizzard data) built with stock marisa-trie, fixed seed (needs `marisa-trie`) |
+| [scripts/mar_dump.py](scripts/mar_dump.py) | Bounded MAR trie dump (subtree at a prefix, node / byte budgets checked before writing, JSON or DOT) and a streaming audit that hashes every key of every MAR |
 | [scripts/mndx_fixture_gen.py](scripts/mndx_fixture_gen.py) | Synthetic MNDX root (no Blizzard data) from a small JSON description, MARs built with stock marisa-trie; writes a manifest with the CKey, item ids and records (needs `marisa-trie`) |
 | [scripts/bnet_cache.py](scripts/bnet_cache.py) | Depot cache reader: index, verify, show, portraits (Pillow optional), resolve and fetch depot files |
 | [scripts/map_titles.py](scripts/map_titles.py) | Map id → title table from map header (s2mh) handles |
