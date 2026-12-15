@@ -173,6 +173,40 @@ class MndxHeader(NamedTuple):
         )
 
 
+MNDX_HEADER_V1_SIZE = 40
+assert sum((4, 4, 4, 4, 4, 4, 4, 4, 4, 4,)) == MNDX_HEADER_V1_SIZE
+
+
+class MndxHeaderV1(NamedTuple):
+    magic: bytes  # +0x0, 4B bytes
+    header_version: int  # +0x4, 4B le_uint
+    format_version: int  # +0x8, 4B le_uint
+    mar_table_offset: int  # +0xC, 4B le_uint
+    mar_count: int  # +0x10, 4B le_uint
+    mar_entry_size: int  # +0x14, 4B le_uint
+    record_table_offset: int  # +0x18, 4B le_uint
+    record_count: int  # +0x1C, 4B le_uint
+    group_count: int  # +0x20, 4B le_uint
+    record_size: int  # +0x24, 4B le_uint
+
+    @classmethod
+    def parse(cls, buf: bytes, off: int = 0) -> "MndxHeaderV1":
+        if off < 0 or len(buf) - off < MNDX_HEADER_V1_SIZE:
+            raise ValueError("bad offset or short buffer for MndxHeaderV1")
+        return cls(
+            bytes(buf[off + 0:off + 4]),
+            int.from_bytes(buf[off + 4:off + 8], "little"),
+            int.from_bytes(buf[off + 8:off + 12], "little"),
+            int.from_bytes(buf[off + 12:off + 16], "little"),
+            int.from_bytes(buf[off + 16:off + 20], "little"),
+            int.from_bytes(buf[off + 20:off + 24], "little"),
+            int.from_bytes(buf[off + 24:off + 28], "little"),
+            int.from_bytes(buf[off + 28:off + 32], "little"),
+            int.from_bytes(buf[off + 32:off + 36], "little"),
+            int.from_bytes(buf[off + 36:off + 40], "little"),
+        )
+
+
 MNDX_MAR_ENTRY_SIZE = 20
 assert sum((4, 8, 8,)) == MNDX_MAR_ENTRY_SIZE
 
@@ -201,5 +235,6 @@ LAYOUTS = {
     "EncodingHeader": ENCODING_HEADER_SIZE,
     "EncodingPageIndexEntry": ENCODING_PAGE_INDEX_ENTRY_SIZE,
     "MndxHeader": MNDX_HEADER_SIZE,
+    "MndxHeaderV1": MNDX_HEADER_V1_SIZE,
     "MndxMarEntry": MNDX_MAR_ENTRY_SIZE,
 }

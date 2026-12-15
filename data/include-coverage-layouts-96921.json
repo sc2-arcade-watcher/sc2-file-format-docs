@@ -253,6 +253,71 @@
     }
    ]
   },
+  "MndxHeaderV1": {
+   "size": 40,
+   "fields": [
+    {
+     "name": "magic",
+     "off": 0,
+     "size": 4,
+     "kind": "bytes"
+    },
+    {
+     "name": "header_version",
+     "off": 4,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "format_version",
+     "off": 8,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "mar_table_offset",
+     "off": 12,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "mar_count",
+     "off": 16,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "mar_entry_size",
+     "off": 20,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "record_table_offset",
+     "off": 24,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "record_count",
+     "off": 28,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "group_count",
+     "off": 32,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "record_size",
+     "off": 36,
+     "size": 4,
+     "kind": "le_uint"
+    }
+   ]
+  },
   "MndxMarEntry": {
    "size": 20,
    "fields": [

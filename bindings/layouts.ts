@@ -299,6 +299,66 @@ export class MndxHeader {
     }
 }
 
+export class MndxHeaderV1 {
+    static readonly SIZE = 40;
+
+    constructor(private readonly view: DataView, private readonly base: number = 0) {
+        if (!Number.isSafeInteger(base) || base < 0 || base + MndxHeaderV1.SIZE > view.byteLength) {
+            throw new RangeError("MndxHeaderV1: offset out of DataView bounds");
+        }
+    }
+
+    /** +0x0, 4B bytes */
+    get magic(): Uint8Array {
+        return new Uint8Array(this.view.buffer, this.view.byteOffset + this.base + 0, 4);
+    }
+
+    /** +0x4, 4B le_uint */
+    get header_version(): number {
+        return this.view.getUint32(this.base + 4, true);
+    }
+
+    /** +0x8, 4B le_uint */
+    get format_version(): number {
+        return this.view.getUint32(this.base + 8, true);
+    }
+
+    /** +0xC, 4B le_uint */
+    get mar_table_offset(): number {
+        return this.view.getUint32(this.base + 12, true);
+    }
+
+    /** +0x10, 4B le_uint */
+    get mar_count(): number {
+        return this.view.getUint32(this.base + 16, true);
+    }
+
+    /** +0x14, 4B le_uint */
+    get mar_entry_size(): number {
+        return this.view.getUint32(this.base + 20, true);
+    }
+
+    /** +0x18, 4B le_uint */
+    get record_table_offset(): number {
+        return this.view.getUint32(this.base + 24, true);
+    }
+
+    /** +0x1C, 4B le_uint */
+    get record_count(): number {
+        return this.view.getUint32(this.base + 28, true);
+    }
+
+    /** +0x20, 4B le_uint */
+    get group_count(): number {
+        return this.view.getUint32(this.base + 32, true);
+    }
+
+    /** +0x24, 4B le_uint */
+    get record_size(): number {
+        return this.view.getUint32(this.base + 36, true);
+    }
+}
+
 export class MndxMarEntry {
     static readonly SIZE = 20;
 

@@ -327,6 +327,78 @@ const _: () = assert!(core::mem::offset_of!(MndxHeader, record_size_raw) == 44);
 
 #[repr(C, packed)]
 #[derive(Clone, Copy)]
+pub struct MndxHeaderV1 {
+    pub magic_raw: [u8; 4], // +0x0 bytes
+    pub header_version_raw: [u8; 4], // +0x4 le_uint
+    pub format_version_raw: [u8; 4], // +0x8 le_uint
+    pub mar_table_offset_raw: [u8; 4], // +0xC le_uint
+    pub mar_count_raw: [u8; 4], // +0x10 le_uint
+    pub mar_entry_size_raw: [u8; 4], // +0x14 le_uint
+    pub record_table_offset_raw: [u8; 4], // +0x18 le_uint
+    pub record_count_raw: [u8; 4], // +0x1C le_uint
+    pub group_count_raw: [u8; 4], // +0x20 le_uint
+    pub record_size_raw: [u8; 4], // +0x24 le_uint
+}
+
+impl MndxHeaderV1 {
+    pub const SIZE: usize = 40;
+
+    pub fn magic(&self) -> &[u8] {
+        &self.magic_raw
+    }
+
+    pub fn header_version(&self) -> u64 {
+        le_u64(&self.header_version_raw)
+    }
+
+    pub fn format_version(&self) -> u64 {
+        le_u64(&self.format_version_raw)
+    }
+
+    pub fn mar_table_offset(&self) -> u64 {
+        le_u64(&self.mar_table_offset_raw)
+    }
+
+    pub fn mar_count(&self) -> u64 {
+        le_u64(&self.mar_count_raw)
+    }
+
+    pub fn mar_entry_size(&self) -> u64 {
+        le_u64(&self.mar_entry_size_raw)
+    }
+
+    pub fn record_table_offset(&self) -> u64 {
+        le_u64(&self.record_table_offset_raw)
+    }
+
+    pub fn record_count(&self) -> u64 {
+        le_u64(&self.record_count_raw)
+    }
+
+    pub fn group_count(&self) -> u64 {
+        le_u64(&self.group_count_raw)
+    }
+
+    pub fn record_size(&self) -> u64 {
+        le_u64(&self.record_size_raw)
+    }
+
+}
+
+const _: () = assert!(core::mem::size_of::<MndxHeaderV1>() == MndxHeaderV1::SIZE);
+const _: () = assert!(core::mem::offset_of!(MndxHeaderV1, magic_raw) == 0);
+const _: () = assert!(core::mem::offset_of!(MndxHeaderV1, header_version_raw) == 4);
+const _: () = assert!(core::mem::offset_of!(MndxHeaderV1, format_version_raw) == 8);
+const _: () = assert!(core::mem::offset_of!(MndxHeaderV1, mar_table_offset_raw) == 12);
+const _: () = assert!(core::mem::offset_of!(MndxHeaderV1, mar_count_raw) == 16);
+const _: () = assert!(core::mem::offset_of!(MndxHeaderV1, mar_entry_size_raw) == 20);
+const _: () = assert!(core::mem::offset_of!(MndxHeaderV1, record_table_offset_raw) == 24);
+const _: () = assert!(core::mem::offset_of!(MndxHeaderV1, record_count_raw) == 28);
+const _: () = assert!(core::mem::offset_of!(MndxHeaderV1, group_count_raw) == 32);
+const _: () = assert!(core::mem::offset_of!(MndxHeaderV1, record_size_raw) == 36);
+
+#[repr(C, packed)]
+#[derive(Clone, Copy)]
 pub struct MndxMarEntry {
     pub kind_raw: [u8; 4], // +0x0 le_uint
     pub size_raw: [u8; 8], // +0x4 le_uint
