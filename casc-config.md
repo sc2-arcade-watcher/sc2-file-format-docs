@@ -22,7 +22,8 @@ One shared lookup routine implements it.
   - The value runs to the trimmed line end.
 - **Lookup.** Keys are matched by exact length and case-sensitive bytes, and the first occurrence wins. A lookup returns -1
   (syntax error), 0 (absent) or 1 (found). Unknown keys are ignored.
-- **Validation.** Validation is a lookup with no key, so it syntax-checks every line.
+- **Validation.** Validation is a lookup with no key, so it syntax-checks every line. An empty buffer passes; the buffer need
+  not be NUL-terminated.
 - **Values.**
   - A value is split on whitespace into tokens. Extra tokens are ignored; too few is an error.
   - **Hash token:** a non-empty, even run of hex digits (either case), at most 46 digits. It is stored as `{u8 len; u8 data[23]}`.
@@ -68,7 +69,209 @@ active `.build.info` row, written when the client reads `.build.info`. Its layou
 | `file-index`, `file-index-size` | +0x88, +0xA0 | the size is required with the key |
 | `patch-file-index`, `...-size` | +0xA8, +0xC0 | absent ends the parse successfully |
 
-The arrays hold 24-byte hashes and 8-byte sizes.
+The arrays hold 24-byte hashes and 8-byte sizes. The routine that sets them takes a last argument that picks the set:
+`false` = archives (+0x18), `true` = patch archives (+0x30); a count of 0 frees and clears the set.
+
+## Patch config keys (C)
+
+The patch-config parser fills a 40-byte `PatchConfig`. Its caller fetches the file named by the build config's `patch-config`
+key, which is also the `%s` in every error. It validates the text first (`invalid patch configuration '%s'`).
+
+| Key | Output | Rule |
+|---|---|---|
+| `patch` | `patch` (+0x00, `Key24`) | at most one (`multiple 'patch' keys ...`); one hash (`bad 'patch' key ...`) |
+| `patch-entry` | `entries` (+0x18), `entry_count` (+0x20) | repeated, one line per entry; token count `n >= 10` and `n % 4 == 2` |
+
+Each `patch-entry` line becomes a `PatchConfigEntry` (104 B). The parser walks the repeated lines with the next-line-after-key
+helper, builds a list of entries, then moves them into a heap array allocated with array-new (the list is freed by the
+clear-entry-list helper).
+
+| Token | Field | Error |
+|---|---|---|
+| 0 | `type_name` (+0x00, char[16], truncated to 15) | - |
+| 1 | `target_ckey` (+0x10, `Key24`) | `invalid target C-key ...` |
+| 2 | `target_csize` (+0x28) | `invalid target C-size ...` |
+| 3 | `target_ekey` (+0x30, `Key24`) | `invalid target E-key ...` |
+| 4 | `target_esize` (+0x48) | `invalid target E-size ...` |
+| 5 | `name` (+0x50, heap copy) | - |
+| 6 + 4i ... 9 + 4i | `records[i]` (+0x58, count +0x60): `PatchConfigRecord` (64 B) `base_ekey`, `base_size`, `patch_ekey`, `patch_size` | `invalid base file E-key / base file size / patch key / patch size ... record %d` |
+
+The real files have 10-22 tokens per line (1-4 records); the code has no upper bound.
+
+## Functions (5.0.15.96921)
+
+Prototypes of the config readers. Lookups return -1 (syntax error), 0 (absent) or 1 (found).
+
+| Public name | Internal name | Prototype |
+|---|---|---|
+| `Config_FindValue` | `tact__Config__FindValue` | `int32_t Config_FindValue(const char * buf, size_t size, const char * key, const char ** out_value, size_t * out_len);` |
+| `Config_CountTokens` | `tact__Config__CountTokens` | `size_t Config_CountTokens(const char * buf, size_t size, const char * key);` — 0 when absent or on error |
+| `Config_SplitTokens` | `tact__Config__SplitTokens` | `int32_t Config_SplitTokens(const char * buf, size_t size, const char * key, char ** out_tokens, size_t max_tokens, char * scratch, size_t scratch_size);` |
+| `Config_DecodeHashToken` | `tact__Config__DecodeHashToken` | `size_t Config_DecodeHashToken(Key24 * out, const char * text, size_t len);` — digits consumed, 0 on failure |
+| `Config_ParseHashTokens` | `tact__Config__ParseHashTokens` | `int32_t Config_ParseHashTokens(const char * buf, size_t size, const char * key, Key24 * out, size_t count);` |
+| `Config_ParseHash1` | `tact__Config__ParseHash1` | `int32_t Config_ParseHash1(const char * buf, size_t size, const char * key, Key24 * out);` — the multi-hash parser with count 1 |
+| `Config_ParseHashList` | `tact__Config__ParseHashList` | `bool Config_ParseHashList(const char * buf, size_t size, const char * key, Key24Vec * out_hashes);` |
+| `Config_ParseSizeList` | `tact__Config__ParseSizeList` | `bool Config_ParseSizeList(const char * buf, size_t size, const char * key, U64Vec * out_sizes);` |
+| `Config_NextLineAfterKey` | `tact__Config__NextLineAfterKey` | `const char * Config_NextLineAfterKey(const char * buf, size_t size, const char * key, size_t * out_remaining);` |
+| `Config_Validate` | `tact__Config__Validate` | `bool Config_Validate(const char * buf, size_t size);` |
+| `BuildConfig_Init` | `tact__BuildConfig__Init` | `BuildConfig * BuildConfig_Init(BuildConfig * cfg);` |
+| `BuildConfig_Parse` | `tact__BuildConfig__Parse` | `bool BuildConfig_Parse(BuildConfig * out, const char * buf, size_t size, const Key24 * key);` |
+| `CdnConfig_Parse` | `tact__CdnConfig__Parse` | `bool CdnConfig_Parse(CdnConfig * cfg, const char * buf, size_t size);` |
+| `CdnConfig_SetArchives` | `tact__CdnConfig__SetArchives` | `void CdnConfig_SetArchives(CdnConfig * cfg, const Key24 * hashes, const uint64_t * sizes, size_t count, bool patch);` |
+| `PatchConfig_Parse` | `tact__PatchConfig__Parse` | `bool PatchConfig_Parse(PatchConfig * out, const char * buf, size_t size, const Key24 * config_key);` |
+| `Key24_CopyFrom` | `tact__Key24__CopyFrom` | `Key24 * Key24_CopyFrom(Key24 * dst, const ByteSlice * src);` — length not checked against 23 |
+| `Key24_FromSlice` | `tact__Key24__FromSlice` | `Key24 * Key24_FromSlice(Key24 * out, const ByteSlice * slice);` |
+| `PatchConfig_ClearEntryList` | `tact__PatchConfig__ClearEntryList` | `void PatchConfig_ClearEntryList(PatchConfigEntryList * list);` |
+| `PatchConfigEntry_Init` | `tact__PatchEntry__Ctor` | `void PatchConfigEntry_Init(PatchConfigEntry * entry);` |
+| `PatchConfigEntry_Assign` | `tact__PatchEntry__Assign` | `PatchConfigEntry * PatchConfigEntry_Assign(PatchConfigEntry * dst, const PatchConfigEntry * src);` |
+| `ArmadilloKey_FromHex` | `tact__ArmadilloKey__FromHex` | `ArmadilloKey * ArmadilloKey_FromHex(ArmadilloKey * out, const char * hex);` — 32 or 64 hex digits |
+| `ArmadilloKey_Load` | `tact__ArmadilloKey__Load` | `int32_t ArmadilloKey_Load(TactString * name, TactString * dir, ArmadilloKey * out);` — returns 0, or 19 (`E_INVALID_ARMADILLOKEY`) |
+| `TactLog_AppendErrorName` | `tact__Log__AppendErrorName` | `TactFormatContext * TactLog_AppendErrorName(TactFormatContext * msg, int32_t error);` |
+| `TactLog_AppendKey24Hex` | `tact__Log__AppendKey24Hex` | `TactFormatContext * TactLog_AppendKey24Hex(TactFormatContext * msg, const Key24 * key);` |
+| `TactLog_AppendKey24HexFromSlice` | `tact__Log__AppendKey24HexFromSlice` | `TactFormatContext * TactLog_AppendKey24HexFromSlice(TactFormatContext * msg, const ByteSlice * slice);` |
+| `TactPath_Join` | `tact__PathOps__Join` | `char * TactPath_Join(char * out, const char * base, const char * rel);` |
+| `TactPath_Normalize` | `tact__PathOps__Normalize` | `char * TactPath_Normalize(char * path, bool allow_leading_dotdot);` |
+| `TactTime_IsLeapYear` | `tact__Time__IsLeapYear` | `bool TactTime_IsLeapYear(uint32_t year);` |
+| `TactTime_FormatIso8601Utc` | `tact__Time__FormatIso8601Utc` | `char * TactTime_FormatIso8601Utc(char * out, time64_t t, bool compact);` |
+
+The path-join / normalize and ISO-8601 UTC time helpers in the same code range are shared utilities. The Armadillo key reader loads
+`<dir>/<name>.ak`: 20 or 36 bytes = a 16- or 32-byte key plus a 4-byte MD5 check. `Load` takes ownership of both strings
+and frees each one whose buffer it owns.
+
+## In-memory types (C)
+
+Layouts as observed on 5.0.15.96921. `Key24` is the 24-byte key object (1-byte length, 23 data bytes) described in
+[encoding-table.md](encoding-table.md).
+
+```c
+struct BuildConfig {                    // 488 bytes (0x1E8)
+    /* +0x000 */ Key24            self_key;
+    /* +0x018 */ Key24            root;
+    /* +0x030 */ Key24            patch[2];
+    /* +0x060 */ Key24            patch_config;
+    /* +0x078 */ Key24            download[2];
+    /* +0x0A8 */ Key24            size[2];
+    /* +0x0D8 */ Key24            partial_priority;
+    /* +0x0F0 */ Key24            install[2];
+    /* +0x120 */ Key24            encoding[2];
+    /* +0x150 */ Key24            vfs_root[2];
+    /* +0x180 */ uint64_t         encoding_size[2];
+    /* +0x190 */ uint64_t         patch_size[2];
+    /* +0x1A0 */ uint64_t         download_size[2];
+    /* +0x1B0 */ uint64_t         size_size[2];
+    /* +0x1C0 */ uint64_t         install_size[2];
+    /* +0x1D0 */ uint64_t         vfs_root_size[2];
+    /* +0x1E0 */ uint8_t          plain_data_mode;
+    /* +0x1E1 */ uint8_t          _pad[7];
+};
+
+struct CdnConfig {                      // 200 bytes (0xC8)
+    /* +0x000 */ Key24            self_key;
+    /* +0x018 */ Key24 *          archives;
+    /* +0x020 */ uint64_t *       archive_sizes;
+    /* +0x028 */ uint64_t         archive_count;
+    /* +0x030 */ Key24 *          patch_archives;
+    /* +0x038 */ uint64_t *       patch_archive_sizes;
+    /* +0x040 */ uint64_t         patch_archive_count;
+    /* +0x048 */ Key24            archive_group;
+    /* +0x060 */ Key24            patch_archive_group;
+    /* +0x078 */ uint64_t         archive_group_index_size;
+    /* +0x080 */ uint64_t         patch_archive_group_index_size;
+    /* +0x088 */ Key24            file_index;
+    /* +0x0A0 */ uint64_t         file_index_size;
+    /* +0x0A8 */ Key24            patch_file_index;
+    /* +0x0C0 */ uint64_t         patch_file_index_size;
+};
+```
+
+```c
+struct PatchConfig {                    // 40 bytes (0x28)
+    /* +0x000 */ Key24            patch;
+    /* +0x018 */ PatchConfigEntry * entries;
+    /* +0x020 */ uint64_t         entry_count;
+};
+
+struct PatchConfigEntry {               // 104 bytes (0x68)
+    /* +0x000 */ char             type_name[16];
+    /* +0x010 */ Key24            target_ckey;
+    /* +0x028 */ uint64_t         target_csize;
+    /* +0x030 */ Key24            target_ekey;
+    /* +0x048 */ uint64_t         target_esize;
+    /* +0x050 */ char *           name;
+    /* +0x058 */ PatchConfigRecord * records;
+    /* +0x060 */ uint64_t         record_count;
+};
+
+struct PatchConfigRecord {              // 64 bytes (0x40)
+    /* +0x000 */ Key24            base_ekey;
+    /* +0x018 */ uint64_t         base_size;
+    /* +0x020 */ Key24            patch_ekey;
+    /* +0x038 */ uint64_t         patch_size;
+};
+
+struct PatchConfigEntryList {           // 24 bytes (0x18)
+    /* +0x000 */ PatchConfigEntryNode * first;
+    /* +0x008 */ PatchConfigEntryNode * last;
+    /* +0x010 */ uint64_t         count;
+};
+
+struct PatchConfigEntryNode {           // 120 bytes (0x78)
+    /* +0x000 */ PatchConfigEntryNode * next;
+    /* +0x008 */ PatchConfigEntryNode * prev;
+    /* +0x010 */ PatchConfigEntry entry;
+};
+```
+
+`entries` is a heap array with its 8-byte element-count cookie at -8. The list head is the circular sentinel: an empty list
+points both links at the head itself, and the head is only 24 bytes, so a link that equals the head must not be read as a
+node (there is no `entry` behind it). New nodes are pushed at the front; the parser copies entries out from `last` through
+`prev`, which is insertion order.
+
+```c
+struct Key24Vec {                       // 24 bytes (0x18)
+    /* +0x000 */ Key24 *          data;
+    /* +0x008 */ uint64_t         count;
+    /* +0x010 */ uint64_t         cap_flags;
+};
+
+struct U64Vec {                         // 24 bytes (0x18)
+    /* +0x000 */ uint64_t *       data;
+    /* +0x008 */ uint64_t         count;
+    /* +0x010 */ uint64_t         cap_flags;
+};
+
+struct TactString {                     // 24 bytes (0x18)
+    /* +0x000 */ char *           data;
+    /* +0x008 */ uint64_t         len;
+    /* +0x010 */ uint64_t         cap_flags;
+};
+
+struct ByteSlice {                      // 16 bytes (0x10)
+    /* +0x000 */ const uint8_t *  data;
+    /* +0x008 */ size_t           size;
+};
+
+struct ArmadilloKey {                   // 36 bytes (0x24)
+    /* +0x000 */ uint8_t          key[32];
+    /* +0x020 */ uint32_t         len;
+};
+
+struct TactFormatContext {              // 40 bytes (0x28)
+    /* +0x000 */ TactFormatContext * parent;
+    /* +0x008 */ const char *     fmt;
+    /* +0x010 */ char *           buf;
+    /* +0x018 */ uint64_t         cap;
+    /* +0x020 */ uint64_t         len;
+};
+```
+
+- **`cap_flags`** (vectors and `TactString`): the low 63 bits are the capacity; bit 63 set means the buffer is not owned
+  (inline or borrowed) and is never freed. Growing allocates `max(cap + cap/2, n)` and clears bit 63.
+- **`TactString`** is the 24-byte header only. Callers often place a 16-byte inline buffer right after it on the stack
+  (`cap_flags = 0x800000000000000F`); that tail belongs to the caller's object, not to the type. The data is NUL-terminated.
+- **`TactFormatContext`** is the formatting header that the logging helpers append to. A log record (568 bytes) embeds one at
+  +0, followed by `level` (+40), `category` (+48) and a 512-byte buffer (+56). Nested contexts (format `"|%s=%s"`) point
+  `parent` at the enclosing header and write into its free space; finishing a context adds its length to the parent's.
 
 ## Real files (D)
 
