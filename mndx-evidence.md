@@ -4,30 +4,30 @@ Evidence for [mndx-root.md](mndx-root.md) and [mar-database.md](mar-database.md)
 
 ## Availability
 
-Sources: 115 build configurations from a local mirror of the public CDN and from the public CDN itself, and a scan of the mirror's data files for every BLTE blob that decodes to an MNDX root (integrity: these roots carry a chunk table, so the EKey equals the MD5 of the BLTE header, and the MD5 of the content is the CKey). Distinct roots: StarCraft II 176 (root header builds 38215–98745), Heroes of the Storm 207 (root header builds 39153–89754).
+Sources: 115 build configurations from a local mirror of the public CDN and from the public CDN itself, and a scan of the mirror's data files for every BLTE blob that decodes to an MNDX root (integrity: these roots carry a chunk table, so the EKey equals the MD5 of the BLTE header, and the MD5 of the content is the CKey). Distinct roots: StarCraft II 181 (root header builds 38215–98745), Heroes of the Storm 207 (root header builds 39153–89754).
 
-Not obtained: 7 build configurations whose root is held only inside CDN archives not present locally; no older root was found. On 2026-12-02 the public CDN served 356 of these roots by EKey and refused 23 (StarCraft II 22, Heroes of the Storm 1); a copy of each is linked in the table (original BLTE, named by EKey; a single private server that may not keep them indefinitely or at that address). The other 4 were fetched from the CDN on 2026-12-01 and are not in the mirror. Header versions 0 / 1 and other MAR configuration words do not occur, so they are covered by synthetic fixtures only (`scripts/mar_fixture_gen.py`).
+Not obtained: 2 build configurations whose root is held only inside CDN archives not present locally and is not served loose by the CDN; no older root was found. On 2026-12-02 the public CDN served 356 of these roots by EKey and refused 23 (StarCraft II 22, Heroes of the Storm 1); a copy of each is linked in the table (original BLTE, named by EKey; a single private server that may not keep them indefinitely or at that address). The other 9 were fetched from the CDN (4 on 2026-12-01, 5 on 2026-12-19) and are not in the mirror. Header versions 0 / 1 and other MAR configuration words do not occur, so they are covered by synthetic fixtures only (`scripts/mar_fixture_gen.py`).
 
 Copies: every copy link shares one base, `https://dist.sc2arcade.com/projects/whiteoutlib@mndx/`, laid out as on the CDN (`{sc2,hots}/{data,config}/xx/yy/<key>`) with a `SHA256SUMS` file. They are provided only so the checks on this page can be reproduced; they are Blizzard's files, not part of this repository and not covered by its licence, and may be withdrawn or moved without notice. Each file can be verified without trusting the host: these roots carry a chunk table, so the EKey is the MD5 of the BLTE header (a tableless blob would instead be keyed by the MD5 of the whole encoded blob), and the MD5 of the decoded content is the CKey (both are in the table below). Fetch note: the host serves the text `config/`
 files gzip-encoded to clients that send `Accept-Encoding: gzip` — use `curl --compressed` (or omit `Accept-Encoding`) so the
 saved bytes match `SHA256SUMS`; the `data/` BLTE blobs are served uncompressed and are unaffected.
 
-Attribution: a build configuration names its product; a root found only by the scan is attributed to a game by the mirror directory, and its version comes from a build list entry with the same root key or, marked †, the same build number. Version source counts: build_id 177, root_key 124, config 71, none 11.
+Attribution: a build configuration names its product; a root found only by the scan is attributed to a game by the mirror directory, and its version comes from a build list entry with the same root key or, marked †, the same build number. Version source counts: build_id 177, root_key 128, config 72, none 11.
 
 ## Summary
 
 | Check | Roots passing |
 |---|---|
-| Independent reader (WhiteoutLib): parse, MAR invariants, byte-exact MAR round trip, every package / file / full name looks up to its own id | 383 / 383 |
-| Spec-only readers (`mar_stream.py`, `mar_index_check.py`, `mar_ref.py`: byte-exact stream, rank / select rebuild, the client's lookup on every key) | 94 / 94 run |
-| Stock marisa-trie 1.4.2 loads every MAR, ids and restored keys agree for every key, byte round trip (`mar_marisa_check.py`) | 94 / 94 run |
-| Stock marisa-trie default build from the key lists equals the stored MARs (differences only in unused padding bits) | 91 / 94 run |
+| Independent reader (WhiteoutLib): parse, MAR invariants, byte-exact MAR round trip, every package / file / full name looks up to its own id | 388 / 388 |
+| Spec-only readers (`mar_stream.py`, `mar_index_check.py`, `mar_ref.py`: byte-exact stream, rank / select rebuild, the client's lookup on every key) | 99 / 99 run |
+| Stock marisa-trie 1.4.2 loads every MAR, ids and restored keys agree for every key, byte round trip (`mar_marisa_check.py`) | 99 / 99 run |
+| Stock marisa-trie default build from the key lists equals the stored MARs (differences only in unused padding bits) | 96 / 99 run |
 
 The spec readers and marisa ran on every root named by a build configuration through 2026-12-01 and on a sample of the other roots spread over the build range, the oldest root of each game included; `–` in the table means not run.
 
 Not equal to the stock build: Heroes of the Storm 88936, Heroes of the Storm 89566, Heroes of the Storm 89754. In each (rerun by hand: HotS 88936, 89566, 89754) only MAR2 differs: the built trie has the same length, and 10 bytes differ in the first two levels' label and link arrays, where the stored and built bytes are the same labels in a different order (a different order among siblings). Which builder rule causes it is not known. The stored tries still load in marisa-trie, and every key id and restored key agrees.
 
-Header (version, format): (2, 2) × 383. MAR configuration words (MAR0, MAR1, MAR2): ('0x21001', '0x21001', '0x21005') × 383. Nested tries per MAR: (0, 0, 4) × 383 (MAR2 has 5 levels).
+Header (version, format): (2, 2) × 388. MAR configuration words (MAR0, MAR1, MAR2): ('0x21001', '0x21001', '0x21005') × 388. Nested tries per MAR: (0, 0, 4) × 388 (MAR2 has 5 levels).
 
 ## Per root
 
@@ -158,6 +158,7 @@ Header (version, format): (2, 2) × 383. MAR configuration words (MAR0, MAR1, MA
 | StarCraft II | 91046 | 5.0.12.91046 | `2807941f267f3d7496b225d7c8f668a6` | `d58b334bb040e3d130773c7d649160cc` | 674167 | 5561 | 197932 | 665010 | pass | pass | load + stock build | yes (fetched 2026-12-01) |
 | StarCraft II | 91115 | 5.0.12.91115 | `7857a76754feb47c823d18993c476bf0` | `b54c3fc24b48052246899237ba360105` | 674164 | 5561 | 197929 | 665007 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/b5/4c/b54c3fc24b48052246899237ba360105) |
 | StarCraft II | 91959 | 5.0.13.91959 | `b8e54dd272a66e1cf3185cf657d9dc06` | `288bda49b69445ca4a03b9bdac57b11c` | 674298 | 5561 | 198063 | 665141 | pass | pass | load + stock build | yes |
+| StarCraft II | 92028 | 5.0.13.92028 | `2b7746a6706f919775ef1badfc95ea1c` | `88870241368af6a8a771b4763c302069` | 674295 | 5561 | 198060 | 665138 | pass | pass | load + stock build | yes (fetched 2026-12-19) |
 | StarCraft II | 92138 | 5.0.13.92138 | `d6b5bb5033a820b05c39cc615ae6f77b` | `f9aeae51d36511c83c4f539449437a66` | 674426 | 5561 | 198191 | 665269 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/f9/ae/f9aeae51d36511c83c4f539449437a66) |
 | StarCraft II | 92174 | 5.0.13.92174 | `d44e66924a56b2d4bc94786d8a7eb5b8` | `7d36f644557e56d098f81dedfe16c4bb` | 674557 | 5561 | 198322 | 665400 | pass | pass | load + stock build | yes |
 | StarCraft II | 92440 | 5.0.13.92440 | `79f6d78e27ed069d2d84fb14288b88b9` | `95807b4c1539aeb7f6c987485dc585ff` | 674688 | 5561 | 198453 | 665531 | pass | pass | load + stock build | yes |
@@ -192,16 +193,20 @@ Header (version, format): (2, 2) × 383. MAR configuration words (MAR0, MAR1, MA
 | StarCraft II | 95841 | 5.0.15.95841 | `536442325aec578b31b2482f733396d5` | `af72a333de410ef396222aa3dede6bfc` | 675217 | 5561 | 198977 | 666060 | pass | pass | load + stock build | yes |
 | StarCraft II | 96163 | 5.0.15.96163 | `77c990ef126d964ac326dafa457dac3e` | `c8aea37f9b63fe7d95c82defe90ee39c` | 675235 | 5561 | 198995 | 666078 | pass | pass | load + stock build | yes |
 | StarCraft II | 96238 | 5.0.15.96238 | `4ec3e50812e9dbff244b403857c0f343` | `58a5f329978dcdcc2b148cb5d625c751` | 675237 | 5561 | 199002 | 666080 | pass | pass | load + stock build | no; [copy](https://dist.sc2arcade.com/projects/whiteoutlib@mndx/sc2/data/58/a5/58a5f329978dcdcc2b148cb5d625c751) |
+| StarCraft II | 96242 | 5.0.15.96242 | `5e87172fcf3c11407207c1cf3faed7cb` | `03b2f30d07c20eeb807f6fbe0d36bca7` | 675237 | 5561 | 199002 | 666080 | pass | pass | load + stock build | yes (fetched 2026-12-19) |
 | StarCraft II | 96314 | 5.0.15.96314 | `74445ffc50a6c3933594d6be0769d2f7` | `5b786b13402ec24476d0c8882318096d` | 675250 | 5561 | 199011 | 666093 | pass | pass | load + stock build | yes |
 | StarCraft II | 96516 | 5.0.15.96516 | `b5a551ed8b1a137fffcc2ba50ec63173` | `8dec48806940d82eaa6a0be0c11dc4a1` | 675252 | 5561 | 199013 | 666095 | pass | pass | load + stock build | yes |
 | StarCraft II | 96592 | 5.0.15.96592 | `ac2e912ba9feb25765fc69b171e1a58f` | `281907c64d4bedce95d26fb839385832` | 675350 | 5561 | 199110 | 666193 | pass | pass | load + stock build | yes |
 | StarCraft II | 96826 | 5.0.15.96826 | `5d10117d04366221cd4c22f8054bab62` | `52c4cc5cccacf097b504325110276f2e` | 675352 | 5561 | 199112 | 666195 | pass | pass | load + stock build | yes |
 | StarCraft II | 96883 | 5.0.15.96883 | `b49da51995ba9767f4c624034c211342` | `44f8466edaa310060870176b41787e40` | 675352 | 5561 | 199112 | 666195 | pass | pass | load + stock build | yes |
 | StarCraft II | 96921 | 5.0.15.96921 | `c83ecff50a077219461434cf97bb5497` | `945f3ea330646fb85f2555f5c9c0bb78` | 675259 | 5561 | 199019 | 666102 | pass | pass | load + stock build | yes |
+| StarCraft II | 96999 | 5.0.15.96999 | `23b8c46c24575b941b6bcc81763c11ee` | `4c0e786d0e3175c97f3804a174a4c47b` | 675262 | 5561 | 199023 | 666105 | pass | pass | load + stock build | yes (fetched 2026-12-19) |
 | StarCraft II | 97172 | 5.0.16.97172 | `43d3e6abdc0ea96c86170e8ef828e204` | `83586c22aa6a2ed26aefbf5044163818` | 675093 | 5561 | 198853 | 665936 | pass | pass | load + stock build | yes (fetched 2026-12-01) |
 | StarCraft II | 97337 | 5.0.16.97337 | `17ddc00ffb6141c21bc3ad259f5d70e9` | `fb74adea7267b7b7bc171ffd51a03acb` | 675224 | 5561 | 198984 | 666067 | pass | pass | load + stock build | yes (fetched 2026-12-01) |
 | StarCraft II | 97364 | 5.0.16.97364 | `9305dcf6e5680ffebd8b679ef05c947f` | `9710267f5abeca76cd695bda95935fec` | 675483 | 5561 | 199243 | 666326 | pass | pass | load + stock build | yes |
+| StarCraft II | 97377 | 5.0.16.97377 | `63f7f03b5c81b65e34dfa7f9d61b136a` | `f765763dbe6cc690fe241ceeab9d1256` | 675264 | 5561 | 199025 | 666107 | pass | pass | load + stock build | yes (fetched 2026-12-19) |
 | StarCraft II | 97425 | 5.0.16.97425 | `0f8662fb3166f81670574d8e620e4340` | `19fb43ea1f8760dd53d9077f014f3324` | 675614 | 5561 | 199374 | 666457 | pass | pass | load + stock build | yes |
+| StarCraft II | 97426 | 5.0.16.97426 | `c3de662d9ca80bb03970fddc112b5723` | `d20b2248a337484c4926c5939158fa7e` | 675266 | 5561 | 199027 | 666109 | pass | pass | load + stock build | yes (fetched 2026-12-19) |
 | StarCraft II | 97563 | 5.0.16.97563 | `f364d7c8bb1a0444abc9bee547b3fbb3` | `c61c93fc71312a72d57668d9cf8050e5` | 675745 | 5561 | 199505 | 666588 | pass | pass | load + stock build | yes |
 | StarCraft II | 97579 | 5.0.16.97579 | `ca45995a39d1bc3967b2ab29fa1c0a73` | `e5912dd1fff1df8b663154df647ee4d7` | 675268 | 5561 | 199029 | 666111 | pass | pass | load + stock build | yes (fetched 2026-12-01) |
 | StarCraft II | 98274 | 5.0.17.98274 | `68290e964bfa93ef04cbc6a1124171ad` | `0077cea80714ee767238ef49f481f545` | 675355 | 5561 | 199115 | 666198 | pass | pass | load + stock build | yes |
