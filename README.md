@@ -4,7 +4,7 @@ File format specifications for files stored inside StarCraft II archives (SC2Map
 
 A partial research publication: findings from reverse engineering of the SC2 client, edited for portability (tooling-specific details such as addresses and internal symbol names are removed). Coverage is selective and grows with interest and available time; no support or release schedule is implied.
 
-> Source: sc2-ida-mcp-setup @ `73872fa4caa8b7716b976791ce9c90d1f6380d41` (private), commit 2137 of 2026-12-19
+> Source: sc2-ida-mcp-setup @ `59edb82ce6a2a6c2b61168156a47a2ec9f7f9797` (private), commit 2142 of 2026-12-19
 
 ---
 
