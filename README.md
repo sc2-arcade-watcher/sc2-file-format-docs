@@ -4,7 +4,7 @@ File format specifications for files stored inside StarCraft II archives (SC2Map
 
 A partial research publication: findings from reverse engineering of the SC2 client, edited for portability (tooling-specific details such as addresses and internal symbol names are removed). Coverage is selective and grows with interest and available time; no support or release schedule is implied.
 
-> Source: sc2-ida-mcp-setup @ `59766c63af2f73b4967d3f4ee67933d45c6d294d` (private), commit 2132 of 2026-12-15
+> Source: sc2-ida-mcp-setup @ `73872fa4caa8b7716b976791ce9c90d1f6380d41` (private), commit 2137 of 2026-12-19
 
 ---
 
@@ -33,7 +33,7 @@ This information is shared discreetly and in good faith with the StarCraft II mo
 | [depot-cache.md](depot-cache.md) | Battle.net depot cache: cache handles and on-disk naming, depot URL construction, `index`, `s2sites`, `ZpmC`, `.unlk` / `ldpt` / `s2ql` resolution |
 | [mndx-root.md](mndx-root.md) | MNDX root (the SC2 / Heroes CASC root manifest): header, MAR table, 24 B records (package index, **6-bit download tier**, last-in-group), groups, nested packages, game path normalization (260 B truncation, one trailing separator), package-list order, function catalog and in-memory root / iterator types, measured counts |
 | [mar-database.md](mar-database.md) | MAR name databases: **marisa-trie 0.2 `LoudsTrie` serializations with a `MAR\0` header** (verified with the stock library), stream grammar, marisa / CascLib name crosswalk, exact lookup and reversed next-trie matching, rank / select, rules for building a MAR, function catalog and in-memory database / searcher types |
-| [mndx-evidence.md](mndx-evidence.md) | Historic test matrix: every MNDX root found (383: SC2 root builds 38215–98745, Heroes 39153–89754), checked by an independent reader, a sample by the spec-only readers and stock marisa-trie; links to copies of roots the CDN no longer serves |
+| [mndx-evidence.md](mndx-evidence.md) | Historic test matrix: every MNDX root found (388: SC2 root builds 38215–98745, Heroes 39153–89754), checked by an independent reader, a sample by the spec-only readers and stock marisa-trie; links to copies of roots the CDN no longer serves |
 | [data/include-coverage-layouts-96921.json](data/include-coverage-layouts-96921.json) | Fixed-size on-disk record layouts of the MNDX root, ENCODING and BLTE formats (build 96921): struct names, field offsets, sizes and kinds; the source of the `bindings/` files |
 
 ## Product & Dependency
