@@ -59,7 +59,7 @@ state 2), which carry no local header — a header check must skip records whose
 ## Bucket index files (`.idx`)
 
 **Name:** `<%02x bucket><%08x generation>.idx` (`._idx` = commit temp); the highest generation per bucket is current (the client scans
-the directory for it). The client keeps older generations and preallocates files (128 / 192 KiB seen).
+the directory for it; generations may differ across buckets — live in [ngdp-casc.md](ngdp-casc.md#client-local-store-read-side-and-validation)). The client keeps older generations and preallocates files (128 / 192 KiB seen).
 
 **Bucket of a key** (the index bucket function, C): `x = key[0] ^ … ^ key[8]`; `bucket = (channel + ((x ^ (x >> 4)) & 0xFF)) & 0xF`;
 channel 0 for data entries, 1 for the reconstruction headers.

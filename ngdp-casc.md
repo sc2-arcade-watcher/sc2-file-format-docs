@@ -566,7 +566,10 @@ measured on a client-built store; 2026-12-20). Layouts: [casc-local-store.md](ca
   at the same offset, otherwise the container fails to open (C).
 - **`.idx` bind checks:** block-1 length >= 16 and its hash, version 7, bucket = the file name's, field sizes 4 / 5 / 9, equal offset bits
   in all buckets, the entries-block hash, room for a journal region of at least 0x7800 bytes, and every journal slot's hash. The span at
-  +0x10 is not validated (it feeds the free-space table end). D: files preallocated, three generations kept per bucket. A missing bucket
+  +0x10 is not validated (it feeds the free-space table end). D: files preallocated, three generations kept per bucket. Live (D, 2026-12-22,
+  98370): with `shmem` deleted and 3 buckets at generation 2 (old records plus new ones, journal carried over) beside 13 at generation 1, the
+  client booted offline from a build config whose root, ENCODING and one override blob exist only in the generation-2 files, and showed the
+  overridden text: per-bucket generations may differ, and each bucket's highest one is read. A missing bucket
   file is created empty in writable mode and fails in read-only mode. **The stock client uses the writable mode** (C): the read-only and
   alternate flags stay clear, and the reconstruction-header check runs at every open (its skip bit is never set). The index is opened with
   the `0x4000000000` span seen at `.idx` +0x10.
