@@ -4,7 +4,7 @@ File format specifications for files stored inside StarCraft II archives (SC2Map
 
 A partial research publication: findings from reverse engineering of the SC2 client, edited for portability (tooling-specific details such as addresses and internal symbol names are removed). Coverage is selective and grows with interest and available time; no support or release schedule is implied.
 
-> Source: sc2-ida-mcp-setup @ `b673b29f5ed7d26a6e0c25d96e777f8efb1f96f6` (private), commit 2146 of 2026-12-19
+> Source: sc2-ida-mcp-setup @ `5fdff02d340f73794ffc834d35061e3f213f18c6` (private), commit 2293 of 2026-12-22
 
 ---
 
@@ -31,7 +31,7 @@ This information is shared discreetly and in good faith with the StarCraft II mo
 | [encoding-table.md](encoding-table.md) | CASC ENCODING table: **CKey → EKey / ESpec** map, page and entry layout, lookup rules, key-width validation, the handler layer (query and read / write states), function catalog and in-memory types, real-file verification (builds 98745, 94137, 89720) |
 | [blte.md](blte.md) | BLTE encoded-file container: chunk table, per-chunk stored / compressed / encrypted modes, chunk ciphers (Salsa20, RC4-drop768) and the key-service and keyring chain (no key values), codec objects, streaming decode, function catalog and in-memory decoder / encoder types |
 | [casc-local-store.md](casc-local-store.md) | Local CASC store byte formats (`SC2Data\data`): `data.NNN` segments, the **30-byte local header** (+0x16 lookup3 hash, +0x1A fold with its table), the 16 segment-start reconstruction headers, `.idx` bucket files (**bucket rule**, header, 18 B records, journal slots, generations), `shmem`; an all-entries header census of a client-built store |
-| [depot-cache.md](depot-cache.md) | Battle.net depot cache: cache handles and on-disk naming, depot URL construction, `index`, `s2sites`, `ZpmC`, `.unlk` / `ldpt` / `s2ql` resolution |
+| [depot-cache.md](depot-cache.md) | Battle.net depot cache: cache handles and on-disk naming, depot URL construction, `index`, `s2sites`, `ZpmC`, `.unlk` / `ldpt` / `s2ql` resolution, map image request triggers |
 | [mndx-root.md](mndx-root.md) | MNDX root (the SC2 / Heroes CASC root manifest): header, MAR table, 24 B records (package index, **6-bit download tier**, last-in-group), groups, nested packages, game path normalization (260 B truncation, one trailing separator), package-list order, function catalog and in-memory root / iterator types, measured counts |
 | [mar-database.md](mar-database.md) | MAR name databases: **marisa-trie 0.2 `LoudsTrie` serializations with a `MAR\0` header** (verified with the stock library), stream grammar, marisa / CascLib name crosswalk, exact lookup and reversed next-trie matching, rank / select, rules for building a MAR, function catalog and in-memory database / searcher types |
 | [mndx-evidence.md](mndx-evidence.md) | Historic test matrix: every MNDX root found (388: SC2 root builds 38215–98745, Heroes 39153–89754), checked by an independent reader, a sample by the spec-only readers and stock marisa-trie; links to copies of roots the CDN no longer serves |
