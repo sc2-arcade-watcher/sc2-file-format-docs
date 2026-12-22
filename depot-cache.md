@@ -1,7 +1,7 @@
 # Depot files and the Battle.net client cache
 
 How a 40-byte `Cache::Handle` names a depot file, how the depot URL is built, and how the SC2 client stores those
-files on disk. Also the formats of the cache bookkeeping files (`index`, `s2sites`), the `ZpmC` wrapper, and how an
+files on disk. Also the formats of the cache bookkeeping files (`index`, `s2sites`), the `ZpmC` wrapper, how map images are requested, and how an
 unlockable id is resolved through `.unlk`, `ldpt`, `ldpl` and `s2ql` files.
 
 Observed on S2C 96921 and Global 96883; the logic below was read on 96921 only. Tool:
@@ -136,14 +136,17 @@ struct CacheIndexFile {            // little-endian
   INFERRED: a file placed in `Cache\` by another tool is still served, but the index does not count it until the next
   crawl.
 
-**`s2sites`** (`%ProgramData%\Blizzard Entertainment\Battle.net\s2sites`) is **not cache data**. CONFIRMED 96921. It
-is the persisted latency history of the client's game-site pinger and matters only for game-site selection.
+**`s2sites`** (`%ProgramData%\Blizzard Entertainment\Battle.net\s2sites`) sits beside the depot `Cache` directory.
+CONFIRMED on 96921 and 96883. It is the persisted latency history of the client's game-site pinger.
 - **Format:** CRLF text lines.
   - `<SITE>=<samples>` holds menu pings; `IN_GAME_<SITE>=<samples>` holds in-game pings.
   - Samples are comma-separated `value@unixSeconds[:a.b]`, where `a` and `b` are two optional bytes.
   - INFERRED: `value` is the ping in ms and `a.b` tags the client network.
   - Example: `US10-S2=297@1791423031:178.43`.
-- **Retention:** only sites whose last sample is under **7 days** old (604,800 s) are written.
+- **Retention.** Both save paths (the menu line and the `IN_GAME_` line) check the last **menu** sample before writing
+  either line. They skip the site when its age exceeds **7 days** (604,800 s, signed comparison). A sample exactly that
+  old still qualifies. A recent in-game sample alone cannot keep a stale menu entry.
+- The history file alone cannot establish current availability of a site or a lobby's requested site.
 
 `bnet_cache.py` covers both files read-only: `index` summarizes the index; `verify` re-hashes `Cache\` and reports bad,
 missing and unindexed files; `show` unwraps ZpmC and decodes PFTY; `s2sites` parses the ping history.
@@ -301,3 +304,27 @@ In the client's image frame the atlas grid is held as `rows` at +1060 and `cols`
 
 Open: which `.unlk` version a session uses (offline = newest by id); what the `DFLT` program's 17-entry PORT file is
 for.
+
+## 8. Map images: who requests them, and what reaches disk
+
+CONFIRMED on 96921 (static); the request logic matches on Global 96883 where stated.
+
+**Request triggers.** Images are fetched one slot at a time, on demand. Loading a map record or header does not fetch
+the `m_visualFiles` entries by itself.
+
+| Trigger | Slot requested |
+|---|---|
+| A `CBattleMapIcon` frame is given a map (`MapHandle`) | one: `m_mapIcon`, else `m_bigMap`, else `m_mapThumbnail` |
+| `CBattleMapGameInfoScreenshotTileList` is given a map | every `m_gameInfoScreenshots` entry |
+| `CBattleMapHowToPlayScreenshotTileList` is given a map | every `m_howToPlayScreenshots` entry |
+| Game start (the load step of the launcher session) | `m_bigMap`, flagged optional |
+
+- All UI requests end in one routine that calls the maps cache-request routine, then the Creep 10/0 `Cache::Resolve`
+  and the `ReadTask` of section 2.
+- [layouts] `BattleMapIcon` is part of the Arcade list row, the open-lobby list row, the bookmark row and the map page
+  (`CustomGamesTemplates`, `CustomGamesLobbies`, `LobbyListTemplates`, `ScreenBattleMapProfile`), so showing a row is
+  enough; no click or join is needed. Whether off-screen rows are bound was not checked.
+- **Failure:** the result handler removes the pending entry only on success. A failed slot stays pending, so the same
+  map object does not ask again. The icon frame stays in `IconState` `Hide`. At game start a failed optional entry is
+  skipped.
+
