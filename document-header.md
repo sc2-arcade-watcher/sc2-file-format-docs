@@ -29,19 +29,26 @@ Offset  Size  Field               Version  Notes
 ---     4     field_28             all
 ---     4     dep_count            >= 7     Dependency entry count
   per dep:
-    ---  var   dep_name                    Null-terminated string → SSOString256
-    ---  var   dep_path_name               Null-terminated string → SSOString256 (validated)
-    ---  8     dep_id                      uint64 identifier
-    ---  var   dep_path                    Null-terminated string → SSOString260
-    ---  16    dep_path_meta               4× uint32 (byte_len, dir_sep, reserved, ext_sep)
+    ---  var   dep_string                  ONE NUL-terminated string, `bnet:<Name>/<maj>.<min>/<id>[,file:<path>]`
+                                            (parsed in memory into DocHeaderDep name / id / path, see below)
 ---     4     locale_count         >= 4    Locale entry count
   per locale:
-    ---  var   locale_key                  Null-terminated string → SSOString16
-    ---  4     locale_id                   uint32 (region/locale identifier)
-    ---  var   locale_value                Null-terminated string → SSOString8
+    ---  2+n   locale_key                  u16 length + chars, no NUL (e.g. `0c00` "DocInfo/Name")
+    ---  4     locale_id                   uint32 locale FourCC (bytes `SUne` = enUS)
+    ---  2+n   locale_value                u16 length + chars, no NUL
 ---     4     (extra dword)        < 6     Skipped in v6+
 ---     14    (v4-5 legacy)        4–5     5 fields: DWORD, BYTE, BYTE, DWORD, DWORD
 ```
+
+**Corrected 2026-12-20** (C, the DocumentHeader reader, checked against a real v8 file): each dependency is a single
+NUL-terminated string. The former `dep_name` / `dep_path_name` / `dep_id` / `dep_path` / `dep_path_meta` rows described the
+in-memory `DocHeaderDep`, not the file. The reader splits the string on `,`; the first part is matched against the `bnet:` prefix
+(then name / `maj.min` u16 pair / numeric id, default 999) and the second against the `file:` prefix (path checked by the
+engine's path validator); a string that fails to parse is dropped silently. The locale strings are u16-length-prefixed (the
+length-prefixed branch of the string read primitive; the construction of the target SSOStrings was not checked, the bytes show
+it). Real v8 example (user map): fourcc `H2CS`, version 8, flags `0x5332`, build `01 04 0a 04` / `0x12C0B` / `0x12C0B`,
+field_18 0, field_1C = field_20, field_24 3, field_28 0, one dependency `bnet:Liberty (Mod)/0.0/999,file:Mods/Liberty.SC2Mod`,
+13 locale entries. modkit's `writeDocumentHeader` writes this layout.
 
 ### Build ID Sub-Format
 
@@ -154,7 +161,7 @@ struct SSOString256 {                       // 264 bytes (0x108)
 
 ## Read Pipeline
 
-The file is read from the archive (via the archive reader, resolving the CDN cache path for NGDP-backed archives) and deserialized sequentially with the primitive reads of the layout above: raw bytes, null-terminated strings, DWORD runs and the build ID (12-byte native form for v5+, 8-byte legacy form for v1-4 upgraded to 12 bytes by duplicating the DWORD). A primary path builds the dependency list for locale mods; a fallback path opens the DocumentHeader directly, and has an alternative variant that tries the NGDP read first and falls back to a raw stream read.
+The file is read from the archive (via the archive reader, resolving the CDN cache path for NGDP-backed archives) and deserialized sequentially with the primitive reads of the layout above: raw bytes, strings (NUL-terminated for dependencies, u16-length-prefixed for locale entries), DWORD runs and the build ID (12-byte native form for v5+, 8-byte legacy form for v1-4 upgraded to 12 bytes by duplicating the DWORD). A primary path builds the dependency list for locale mods; a fallback path opens the DocumentHeader directly, and has an alternative variant that tries the NGDP read first and falls back to a raw stream read.
 
 After reading, the caller validates:
 1. `fourcc` equals the expected product FourCC (the product FourCC is cached once from the path root).
