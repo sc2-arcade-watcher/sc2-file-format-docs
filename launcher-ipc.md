@@ -122,7 +122,7 @@ The payload begins at `shm+0x30` and is 16,764 bytes (`0x417C`). It is zero-init
 struct LauncherIPC_Payload {           // 0x417C bytes (16,764)
     /* +0x0000 */ uint32  command_type;          // default: 6
     /* +0x0004 */ int32   window_rect[5];        // window position/size, written by the game on dispatch
-    /* +0x0018 */ uint32  launch_mode;           // LaunchMode enum: 0=normal, 1=SP, 2=join, 3=host, 4=replay
+    /* +0x0018 */ uint32  launch_mode;           // LaunchMode enum: 0=normal, 1=SP, 2=join, 3=host, 4=replay; 3 / 4 also satisfy the connect check with the capability flag false
     /* +0x001C */ int32   capability_sentinel;   // always -1 when written by the game; -1 sets the game's capability flag
     /* +0x0020 */ uint32  window_handle;         // parent window handle
     /* +0x0024 */ int32   field_24;              // default: -1 (sentinel)
@@ -164,9 +164,11 @@ struct LauncherIPC_Payload {           // 0x417C bytes (16,764)
 | 1 | `0x002` | network strings present (join/host tokens) |
 | 3 | `0x008` | replay metadata present (payload+0x1EDC) |
 | 4/5/6 | `0x010`/`0x020`/`0x040` | launch type code (0/1/2) |
-| 7 | `0x080` | set by the game on dispatch |
-| 8 | `0x100` | set by the game on dispatch; also gates the capability flag |
-| 9 | `0x200` | capability flag |
+| 7 | `0x080` | outgoing dispatch: set from a caller-supplied bit when the browser-launch argument is zero |
+| 8 | `0x100` | outgoing dispatch: set when the browser-launch argument is non-zero (the browser spawn passes 1) |
+| 9 | `0x200` | outgoing dispatch: reflects the game's capability flag |
+
+The outgoing producer is the game-to-launcher dispatch that spawns the Battle.net browser. The game's own capability flag is a separate matter: the connect routine sets it from the `capability_sentinel` comparison at payload+0x1C (see Capability Flag Behavior), not from this word.
 
 `scripts/sc2_launcher_ipc.py status` decodes these bits.
 
