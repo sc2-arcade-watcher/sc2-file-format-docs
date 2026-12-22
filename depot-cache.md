@@ -1,7 +1,7 @@
 # Depot files and the Battle.net client cache
 
 How a 40-byte `Cache::Handle` names a depot file, how the depot URL is built, and how the SC2 client stores those
-files on disk. Also the formats of the cache bookkeeping files (`index`, `s2sites`), the `ZpmC` wrapper, how map images are requested, and how an
+files on disk. Also the formats of the cache bookkeeping files (`index`, `s2sites`), the `ZpmC` wrapper, how map images are requested and decoded, and how an
 unlockable id is resolved through `.unlk`, `ldpt`, `ldpl` and `s2ql` files.
 
 Observed on S2C 96921 and Global 96883; the logic below was read on 96921 only. Tool:
@@ -99,6 +99,9 @@ The table above is what the client builds. Tools in this repository download fro
 - A tool that writes into a private cache directory with the same `hh\hh\<hash>.<usage>` layout is interoperable.
   **Reading** the installed client's cache is safe. **Writing** into it bypasses the client's `index` bookkeeping
   (section 3). INFERRED: such files are still found by existence, but LRU accounting misses them until a crawl.
+- **No download limits.** The HTTP download sets no maximum file size, total timeout or low-speed abort, and the write
+  callback has no size cap. The 500 ms value the callers pass is the progress-report interval, not a timeout. The cache
+  layer checks the hash only, never the content type (section 8).
 
 ## 3. The `index` file and `s2sites`
 
@@ -327,4 +330,23 @@ the `m_visualFiles` entries by itself.
 - **Failure:** the result handler removes the pending entry only on success. A failed slot stays pending, so the same
   map object does not ask again. The icon frame stays in `IconState` `Hide`. At game start a failed optional entry is
   skipped.
+
+**Download limits.** The HTTP download routine (the same 21 options on Global) sets no `CURLOPT_MAXFILESIZE`, `TIMEOUT`
+or `LOW_SPEED_*`; its write callback has no size cap. The cache layer checks the hash only, never the content type.
+
+**Image decoding: two paths.** The texture type check reads 4 bytes of a `.s2mv`: `DDS ` -> 4 (DDS), `.PNG` -> 3, third
+byte 2, 3, 10 or 11 -> 2 (TGA), anything else -> 5.
+- **DDS / TGA:** the client's own readers.
+- **Everything else (JPEG, PNG, and any non-image):** texture init sets job flag `+76`. The job reads the whole file into
+  memory (no size cap), and its completion passes the buffer to the texture's slot `+136`: the D3D11 path calls
+  `D3DX11GetImageInfoFromMemory`, then `D3DX11CreateTextureFromMemory`; the D3D9 path calls `D3DX*FromFileInMemory`. A
+  failed `GetImageInfo` ends the load. The client itself does not check for `MZ` or `MPQ` before that call; what the
+  D3DX library does with such data was not tested.
+
+The cached file is not deleted when the load fails.
+
+**On-access antivirus.** An unmodified copy of the served bytes exists in `TMP\` and then at the final path, and the
+client reopens it to hash it and to read the texture type. If the TMP file cannot be opened, the hash step finishes
+empty and the task fails with 4013 ("hash bad"). If the final file is removed later, the next request downloads it
+again. Not tested with a live client.
 
