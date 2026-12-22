@@ -55,6 +55,10 @@ The MAR table and the record table are then read at their absolute offsets, so h
   unchanged. It does **not boot** on a v1 root: a v1 header has no build ids, so the in-memory data build is 0, and in stock
   `-listen` build-equality mode the client's startup build-parity check rejects it (`e_errorIdDamagedRepairable`, data build 0
   vs the exe build). An earlier reading of this as a successful v1 boot was over-read from a load-time snapshot.
+- **Live-confirmed (2026-12-20, S2C 98370):** a header-v2 root rebuilt with WhiteoutLib `buildMndxRoot` (#11), with every
+  original record plus a new mod package and the header version and build ids copied from the original, **boots** the pristine
+  client offline: the build-parity check passes, the new package loads, and a game created through the local SC2 API uses its unit
+  type. A v1 root still fails the check (above).
 - CascLib (`CascRootFile_MNDX.cpp`) never checks `header_version`. It requires `format_version` 1..2 and reads build ids only
   when `header_version` == 2. So it parses a header version of 3 or more as a 40-B header and rejects a `format_version` above
   2; the client does the reverse on both.
