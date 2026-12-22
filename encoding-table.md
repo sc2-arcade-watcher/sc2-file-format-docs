@@ -76,6 +76,21 @@ A failure returns error 17 (format), unless noted.
 
 The CE pages are walked twice: once to count, once to build.
 
+**E-page loader rule (C).** After the page MD5, slots are read while a whole 25-byte slot fits. A slot whose ESpec index is
+`0xFFFFFFFF` ends **that page** (key and size are not looked at). Any other slot must have an ESpec index below the ESpec count
+and an EKey equal to the **next expected EKey**, taken from the CE table's EKeys in sorted order; otherwise the load fails with
+error 17. So every page that is not exactly full needs the marker slot, the last page included. A marker in a mid-table page
+would be accepted; a zero slot fails (it reads as key 0 / ESpec 0). Once every expected EKey has been consumed, any further
+non-marker slot also fails. The 40-bit size field is stored as the entry's encoded size (`enc_size`, returned by `GetESpec`),
+with no check at load. The trailing-ESpec load reads the rest of the file after the E pages into a NUL-terminated string and
+fails only on a short read; the content is not parsed there.
+
+**Live (D, 2026-12-20, an offline boot of the pristine client):** an edited table that passes every check above but has zero-padded **partial E
+pages before the last one** (from a local page split) is rejected: `failed to load ESpec page table`, five retries, then
+`failed to create encoding handler` and `NGDP:E_FAILURE` (error `0x20010000`). Blizzard's tables have only the last E page
+partial, ending in the marker slot (zero EKey, ESpec `0xFFFFFFFF`, size 0). After inserting entries, re-page greedily (see the
+paging rule under [Real files](#real-files-d)); the client's local-store byte formats are in [casc-local-store.md](casc-local-store.md).
+
 ## Real files (D)
 
 Checked on builds 98745, 94137 and 89720.
@@ -94,14 +109,20 @@ chunk MD5 matches, the content MD5 equals the CKey, and the decoded size equals 
 - **CE pages:** after the last entry the page is all zero, and its first byte, a count of 0, ends it. No CE page is full.
 - **E pages:** an E page holds `floor(page_size / 25)` slots (163 for 4 KB) plus 21 zero bytes of slack. Only the last E
   page is partial. After its last entry comes one marker slot (zero key, ESpec index `0xFFFFFFFF`, zero size), then zeros.
-  These files do not show which of the two (the marker index or the zero key) the client stops on.
+  The client stops on the ESpec index (loader rule above).
+- **Paging rule (98745, 2026-12-20):** both page sets are plain greedy fill: each page takes entries until the next one does not
+  fit (a partial last E page needs room for its marker slot; an exactly full last page carries no marker, loader rule above).
+  Re-paging all entries this way and re-serializing reproduces the file byte for byte. Because pages are full (CE slack 14-30 B
+  against a 38-B one-EKey entry; E slack 21 B against 25 B), any inserted entry overflows its page: splitting only that page
+  changes 2 pages per table, while a greedy repack from the start rewrites every page after the insertion point.
 
 **Trailing ESpec.** It is not NUL-terminated: it is the rest of the file, 61 bytes in 98745,
 `b:{22=n,182263=z,216032=n,27652096=n,141824=n,18153472=n,*=z}`. Its spans are the file's own parts in order: header, ESpec
 block, CE index, CE pages, E index, E pages.
 
 **Independent reader.** A third-party reader's rule (first EKey only) agrees on 100 random CKeys per build and on the first EKey
-of all 22 two-EKey entries.
+of all 22 two-EKey entries. That reader's `EncodingTable::serialize` does **not** reproduce a real file: it drops every ESpec
+(one-string pool), keeps one EKey per CKey and writes no trailing ESpec.
 
 ## In memory (C)
 

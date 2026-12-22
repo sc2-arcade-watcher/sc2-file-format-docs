@@ -47,6 +47,15 @@ Column type notation:
 
 The active record is the first row whose `Active!DEC:1` column is non-zero. The `CDN Servers` value must be non-empty (the loader fails with "does not contain a non empty cdn server name" otherwise), and only needs to begin with `http`; no host allowlist is applied. Each server URL may carry query arguments, see [CDN Server URL Arguments](#cdn-server-url-arguments).
 
+**Tags and the download manifest (D, 2026-12-20 measurement on Global 98745).** The client does not use the Tags column to choose the
+locale; the Battle.net Agent uses it to pick download-manifest entries. A rule that reproduces a real Agent-written store (166 469
+resident manifest files): alternatives separated by `:` are unioned; within an alternative, tags are grouped by tag type, and a file
+qualifies when, for every type named, it carries at least one named tag of that type (OR within a type, AND across types); the `?`
+suffix is ignored; tags absent from the manifest (`acct-*`, `geoip-*`) do not constrain; `code` (type `0x4000`, 442 files, none
+resident) names loose binaries, not store content. With the install's two locales named (`enUS`, `deDE`) the rule selects every
+resident file (0 missed); requiring all tags (AND-all) misses 58 561. The store holds only part of the selection: priority 0-1 plus
+some priority 2 (a streaming install).
+
 ### CDN Config In-Memory Layout
 
 After parsing the active `.build.info` row, the client copies it into a one-shot-initialized cache (guarded by an init flag).
@@ -131,10 +140,19 @@ struct NGDPVersionEntry {              // 64 bytes (0x40)
 ```
 
 When the entry has no active key, the build-config key getter (see [Functions](#functions-501596921)) supplies it; it returns the build
-config key, not the CASC root key.
+config key, not the CASC root key. Where the key value is read (C, 2026-12-20): only with an NGDP session active, the replay reader
+requires the file's version dword to equal the byte-swapped first dword of the build config key (without a session it compares the game's
+effective build number); a mismatch fails with "Version mismatch: %s ReplayVersion: %u ClientVersion: %u" (error `0x2001000F`), so a client
+running a rebuilt build config rejects replays written under the original key, and the reverse. The `build-replay-hash` check compares the
+hash's **contents** (the key is only the fetch handle), and only under a launcher capability flag; otherwise the hash is a wildcard and only
+the build number is compared. No constant or peer comparison of the build config key, the root content key or the encoding key was found.
 
 The handle is a 24-byte reference-counted object: the reference count at `+0x08` and, at `+0x10`, the parsed MNDX root
 (136 bytes, see [mndx-root.md](mndx-root.md)). The last release destroys the parsed root and its databases.
+
+The handle's build-id getter returns the **MNDX root header's build id** (header version 2 only; 0 otherwise, see
+[mndx-root.md](mndx-root.md#layout)), not the build config's `build-name` (C, 2026-12-20). The executable-versus-data build-number check
+therefore compares the executable with the root: a rebuilt root must carry the executable's build id to pass it.
 
 ```c
 struct NGDPVersionHandle {              // 24 bytes (0x18)
@@ -181,6 +199,15 @@ The client embeds a minimal key service for CASC/TACT content decryption. It kno
 
 The service interface has three methods: destructor, `GetKey(key_id, key_id_len, out_key, out_cap)` (copies `min(out_cap, 16)` key bytes in the order shown and returns that count) and `GetVersion()`. The binary stores the key XOR-masked with a repeating `0x92` byte and unmasks it on each call.
 
+**Content that uses it (D, 98370).** ENCODING ESpecs name two Salsa20 keys. This one covers 1052 EKeys (33 MB), of which the MNDX root
+references 547, all in `Mods\NovaStoryAssets.SC2Mod` (Nova Covert Ops mission maps: scripts, XML, text, map metadata); all 547 are in the
+enUS offline required set, so the check reads them through this built-in key and no keyring file is needed. The second key name
+(`2c37ee593d8e0c07`, as a uint64 `0x070C8E3D59EE372C`; 1230 EKeys, 1.63 GB) is referenced by no root record and is not known to this
+service (C, 96921: neither half of that name occurs in the binary), so the client cannot decrypt it. The service is installed as the
+keyring fallback during client handler initialization; there is no {name, key} table. The 98370 build and CDN configs carry no keyring
+line and the `.build.info` KeyRing column is empty, so no other key reaches the client offline. The same key is public (upstream CascLib's
+static key list). Not checked: what the decoder does when a key is missing (error versus skip).
+
 ## Download State Machine
 
 ### Request State Enum
@@ -220,6 +247,11 @@ The initialization thread ("NGDP Initialization Thread") opens the NNGDP client 
 
 - **Client handler initialization** stops with error 28 if a repair marker exists in the install directory, retries a busy result (error 27) up to 3 times within the busy timeout (5000 ms default), and fetches config, build, keyring and patch files through a cache-first config fetcher (5 retries on bad data).
 - **Download test:** a single request through the session's access component; result 0 gives mode 3, any other result or a cancellation gives mode 4. It has no URL of its own.
+- **An unreachable CDN alone does not reach the download test** (D, a live offline run, 98370): with `.build.info` pointing at a closed
+  port and no `SC2Data\indices\` files, the client logs `NGDP error: "failed to create archive component"` to `NGDPTrace.txt`, keeps
+  retrying the connection and stays in the connect dialog (over 4 minutes, empty texts, Cancel). With the CDN config's archive indexes
+  present locally as `<key>.index` (the 149 archives, `archive-group`, `patch-archives`, `patch-archive-group`, `file-index` and
+  `patch-file-index`) the same boot goes offline and passes the required-files gate.
 - **Waiting on the main thread:** the caller polls the session mode in sleeps of at most 25 ms. After 3000 ms it shows a "streaming server connect" dialog with a Cancel button, which stays up until initialization finishes. Cancel requests cancellation (mode 4).
 
 ### Streaming Mode
@@ -238,9 +270,30 @@ In streaming mode 4 the client verifies the required file set and shows the requ
 
 ### Required Local File Set
 
-The startup check works from the `Versions.WinArchive` manifest group (archive paths) plus per-path entries classified as one of: a pattern match, or a `Base` / `Teen` / text-locale / asset-locale folder. The check queries "is this key local" (a request type that returns no data) and stops at the first miss; nothing records what is missing. The required set therefore depends on the active text and asset locales (the `localeiddata` / `localeidassets` CVars): a different locale than the previous run requires a different set of folders.
+The startup check builds its set from **every MNDX root package** ([mndx-root.md](mndx-root.md)), each classified by its path (C,
+2026-12-20; case-insensitive, relative to the install root; this supersedes an earlier reading that started from the `Versions.WinArchive`
+manifest group): packages under `Campaigns\` or `Mods\` are required (state 2) when the last path component's extension is the campaign
+or mod extension (the mod-root package), or its stem starts with `Base` or `Teen` (unconditional), or equals the text or asset locale;
+`Battle.net\` packages are classified separately (none in the sampled build); everything else is not required. The `Versions.WinArchive`
+folder list is skipped in this mode. No CVar narrows the set beyond the two locales (the `localeiddata` / `localeidassets` CVars): a
+different locale than the previous run requires a different set. In 98370 (D) the stock mod-root packages hold no records and so pass
+trivially.
+
+For each required package the check walks **every file** (files under the `Versions` and shader sub-folders of a base-data package are
+skipped) and asks "is this key local" by the root record's content key, with no tier test (a request type that returns no data). It stops
+at the first miss; nothing records what is missing. **Consequence:** an offline boot from a CASC store needs every required package
+complete: all mod-root, `Base*`, `Teen*` and chosen-locale packages of every mod and campaign, a full install for that locale rather than a
+boot subset.
 
 When the check fails online, the required-files dialog starts a version download thread, shows a progress dialog after 2000 ms (texts `%CURRENT%`, `%TOTAL%`, `%RATE%`), and exits on cancel. Its texts are not GameStrings: they are `Key=Value` lines in the executable's own `RT_RCDATA` resources, selected by the text locale's language ID, then the user UI language, then en-US.
+
+**What the download fetches (C, 2026-12-20).** The download builds the same package set as the check and walks every file of each
+package (same `Versions` / shader skip), but queues a file only if its MNDX tier ([mndx-root.md](mndx-root.md#package-selection-and-tiers-client))
+is **below** a threshold argument of the download UI call (its value was not resolved). The online download is therefore a tier-limited
+subset of the check's set (98370 enUS set: 26.25 GB encoded), and a client-filled store does not pass the offline gate. Live (D, 98370):
+booting online from a store that lacked one required package (632 tier-1 and 867 tier-20 blobs), the client queued none of them; it did fetch,
+by reads at startup, the 87 `Versions` / shader files the gate skips, so the exception does not make them unnecessary. Most of a
+3.56 GB self-filled store seen earlier was then likely read-on-demand rather than this pass (I).
 
 ### CDN Server URL Arguments
 
@@ -483,12 +536,64 @@ Observed on Global 98310: after the "Preparing game data" dialog, a capture show
 
 ## On-Disk Index and Residency
 
-Residency is tracked in the CASC data directory, not in a separate download cache:
+Residency is tracked in the CASC data directory, not in a separate download cache. Byte layouts of the segments, the local header, the
+`.idx` files (header, entries, journal) and `shmem` are in [casc-local-store.md](casc-local-store.md); this page keeps the behaviour.
 
-- **Bucket index generations:** `SC2Data/data/<bucket hex2><seq hex8>.idx`, written as `._idx` and committed with flush and fsync. Header: `{u32 len, u32 jenkins}` then `u16 version = 7, u8 bucket, 00 04 05 09` (CASC v7 field sizes), segment bits, max archive size. Entries are 18 bytes: 9-byte E-key, 5-byte big-endian offset, 4-byte little-endian size (public CASC v7 layout; inferred).
-- **Live updates** go to `SC2Data/data/shmem` and reach the `.idx` files through a bucket-commit step (trigger unresolved).
+- **Bucket index generations:** `SC2Data/data/<bucket hex2><seq hex8>.idx`, written as `._idx` and committed with flush and fsync into
+  18-byte-record files, one bucket per file (the bucket rule is below). Residency per key: 0 absent, 1 allocated, 2 partial, 3 complete.
+- **Live updates** go through a journal in the `.idx` files and the `SC2Data/data/shmem` shared state; the bucket-commit trigger is unresolved.
 - The container keeps LRU bookkeeping (`lru_status`, `lru_shard_N`, `num-shards`, `table-size`, `large-file-size`; statuses `CE_NOT_RESIDENT`, `CE_INSUFFICIENT_CAPACITY`, `CE_DISK_FULL`); what caps it and evicts is unresolved.
 - The executable does no background backfill.
+- A blob is stored as a 30-byte local header plus the BLTE bytes as received, in 1 GiB segments (`data.NNN`; archive number = offset >> 30); each new segment starts with 16 reserved 30-byte reconstruction headers. An optional Salsa20 stream (key per E-key IV) can decrypt CDN data before it is stored (I).
+
+---
+
+## Client Local Store: Read Side and Validation
+
+What a store written by another tool must satisfy for this client to read it (S2C 96921 code; C = confirmed in the client's code, D =
+measured on a client-built store; 2026-12-20). Layouts: [casc-local-store.md](casc-local-store.md).
+
+- **Bucket.** `bucket = (channel + low nibble of (x ^ x>>4)) & 0xF` with `x` the XOR of the first 9 key bytes (C). Channel **0 for data
+  entries** (D: 6101-6227 of 6105-6231 records per sampled file) and **1 for the segment reconstruction headers** (the only literal-channel
+  call sites pass 1 over the 16 header keys; D: all 12 sampled exceptions sit in their file's bucket under channel 1). Other call sites take
+  the channel as a parameter through indirect calls on the index objects and were not traced. A lookup searches **only that bucket's file**, by binary search
+  on the 9-byte key (entries are sorted); a miss means "absent".
+- **The local header is not checked on read.** A read takes offset and size from the index and skips 30 bytes; the only check is index
+  size >= 30. The fold table has no other user than the header builder, so the +0x1A fold is never verified (C). D: both header checksums
+  reproduce on all 17 sampled headers.
+- **Segment-start reconstruction headers** (checked once, at container open): per segment, 16 headers of 30 bytes. A header whose +0x16 hash
+  fails, or whose size is not 30, ends that segment's check **without error** (zeros pass); a header with a valid hash must be in the index
+  at the same offset, otherwise the container fails to open (C).
+- **`.idx` bind checks:** block-1 length >= 16 and its hash, version 7, bucket = the file name's, field sizes 4 / 5 / 9, equal offset bits
+  in all buckets, the entries-block hash, room for a journal region of at least 0x7800 bytes, and every journal slot's hash. The span at
+  +0x10 is not validated (it feeds the free-space table end). D: files preallocated, three generations kept per bucket. A missing bucket
+  file is created empty in writable mode and fails in read-only mode. **The stock client uses the writable mode** (C): the read-only and
+  alternate flags stay clear, and the reconstruction-header check runs at every open (its skip bit is never set). The index is opened with
+  the `0x4000000000` span seen at `.idx` +0x10.
+- **`shmem`:** deleted and recreated at each start by a sole client (plus a `.lock` file), so a stale or foreign `shmem` is not required.
+  An existing one must match the expected version (4 / 5) and header size; path, generations and free-space tables are not validated;
+  all-zero generations lead to a directory scan.
+- **Startup metadata** (C): `.build.info` is only parsed. The build config, CDN config and keyring are fetched through
+  `HandlerFactory_FetchConfigFile` (see [encoding-table.md](encoding-table.md)) with a validator: **MD5(file) must equal the 16-byte key that
+  names it**; on a mismatch the client logs "downloaded bad data for key" and retries up to 5 times. ENCODING: each page's MD5 is checked
+  against its own page index (`EncodingTable_VerifyPageHash`, [encoding-table.md](encoding-table.md)). The BLTE decoder
+  (`BlteDecoder_FinishHashVerify`, [blte.md](blte.md)) checks the frame-header MD5 against the EKey, or the whole blob when the header size
+  is 0 (failure text "hash verification failed (expected %s, actual %s)"), and the encoded size against the build config's `encoding-size`.
+  The MNDX root is structure-checked only: its decoded MD5 is **not** compared with the root content key, and `root-size` is never read.
+- **A client-written store, offline (D, 98370):** an unmodified client booted with an unreachable CDN from a store holding the full required
+  set (no `Versions` / shader skip; 189 773 blobs) plus the `indices\` files, passed the required-files gate, and over the SC2 API created
+  and stepped a game on a local map that depends on `Liberty.SC2Mod`; no `LocalityFail.txt` was written for that map.
+- **A rebuilt root offline (D, 98370):** with the same store plus an overlay (a rebuilt MNDX root with one new mod package, header version 2
+  with the build ids copied; an ENCODING with the new entries re-paged greedily; a new build config differing only in `root`, `encoding` and
+  `encoding-size`) the client booted offline from the new config, passed the gate, and a map depending on the new mod loaded its game data.
+  The root's content key and the build-config key are not checked against anything offline (only the build ids, see above). The first
+  attempt failed on the ENCODING page layout ([encoding-table.md](encoding-table.md)).
+- **An online boot from a store written by another tool (D, 98370):** the client opened a store with one `.idx` generation per bucket,
+  zeroed segment-start headers and no `shmem` without error. It created `shmem` (11 280 B), cached 154 CDN archive indexes under
+  `indices\`, and recorded new blobs only in the existing generation-1 `.idx` files' journal regions (459 entries; header and entry blocks
+  untouched, no new generation within 6 minutes). It wrote its own reconstruction-header keys (size 30) into the 16 zeroed slots, placed new
+  blobs in the slack at the end of each 1 GiB segment, and stored a large blob partially (64 751 of 23 264 495 bytes, 356 journal updates of
+  type 6; types 1 and 2 also seen, meanings not mapped). No stored blob was re-fetched or overwritten.
 
 ---
 

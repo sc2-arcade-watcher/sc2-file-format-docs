@@ -82,7 +82,8 @@ The full layouts are under [In-memory types](#in-memory-types-501596921); the ob
 ## Key-service link (C)
 
 On the normal game start path, the decoder's key service is the keyring embedded in the client handler. It is not the game's
-own [TACT key service](ngdp-casc.md#tact-key-service) directly: that service is the keyring's fallback.
+own [TACT key service](ngdp-casc.md#tact-key-service) directly: that service is the keyring's fallback (its one built-in key and
+the content it covers are described there).
 
 The link is set up in four steps:
 
