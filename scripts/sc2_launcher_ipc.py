@@ -3,28 +3,26 @@
 sc2_launcher_ipc.py — SC2 Launcher IPC shared memory utility
 
 Implements the "StarCraft II IPC Mem" (64 KB) protocol used by the Battle.net
-launcher to communicate launch parameters and session UID to SC2 at startup.
+launcher to communicate launch parameters to SC2 at startup.
 
 See launcher-ipc.md in this repository for the protocol specification.
 
 The `status` command decodes the header, payload header fields, the dispatch flags
 bitfield, the three run-request NGDP keys (root/build/cdn @ payload+0x3748/58/68),
-the capability block (cap_count + parallel cap_id/cap_hash arrays @ payload+0x3778),
-and the UID exchange area.
+the capability block (cap_count + parallel cap_id/cap_hash arrays @ payload+0x3778)
+and the single-instance guard.
 
 Usage:
     python sc2_launcher_ipc.py status
-    python sc2_launcher_ipc.py inject [--uid UID] [--launch-mode N] [--map PATH] [--mod PATH]...
+    python sc2_launcher_ipc.py inject [--launch-mode N] [--map PATH] [--mod PATH]...
                                       [--no-wait | --hold SECONDS]
-    python sc2_launcher_ipc.py write-uid --uid UID
-    python sc2_launcher_ipc.py read-uid
     python sc2_launcher_ipc.py check-notify
     python sc2_launcher_ipc.py reset
 
 `inject` performs the launcher-side handshake so that SC2_x64.exe can start WITHOUT
 SC2Switcher_x64.exe: with no launcher handshake the game exits 47 with no diagnostics
 (reproduced bare, with -run, and with the editor mappings pre-held). With `inject` the
-caller controls --map / --mod / --launch-mode / --uid — none of which the switcher
+caller controls --map / --mod / --launch-mode — none of which the switcher
 exposes. By default `inject` holds the mapping open (interactive Enter) so it is not
 destroyed on exit; use --no-wait or --hold N for automation (non-TTY stdin no longer
 crashes — it holds until Ctrl-C/SIGTERM). Once the game has attached, `inject` exiting
@@ -88,19 +86,13 @@ class SC2LauncherIPC:
     # -----------------------------------------------------------------------
     # LauncherIPC_DispatchFlags bit values (payload+0x28)
     # -----------------------------------------------------------------------
-    FLAG_NET_STRINGS = 0x002  # network session strings present (join/host tokens)
+    FLAG_NET_STRINGS = 0x002  # network session strings present
     FLAG_REPLAY_META = 0x008  # replay metadata present at payload+0x1EDC
     FLAG_BIT7        = 0x080  # set by the game on dispatch
     FLAG_BIT8        = 0x100  # set by the game on dispatch; also gates the capability flag
     FLAG_CAPABILITY  = 0x200  # capability flag
 
-    # -----------------------------------------------------------------------
-    # UID exchange area
-    # -----------------------------------------------------------------------
-    OFF_EXCHANGE_STATE     = 0x8000  # shm[682].state — CAS lock (0=free, 2=data ready)
-    OFF_EXCHANGE_DATA      = 0x8004  # 64-byte UID blob
-    OFF_EXCHANGE_GUARD     = 0x8044  # shm[684].instance_counter (single-instance guard)
-    EXCHANGE_DATA_SIZE     = 64
+    OFF_INSTANCE_GUARD = 0x8044  # single-instance ownership guard
 
     # -----------------------------------------------------------------------
     # State machine enum
@@ -323,10 +315,6 @@ class SC2LauncherIPC:
         return self.read_u32(self.OFF_LAUNCHER_PID)
 
     @property
-    def exchange_state(self) -> int:
-        return self.read_u32(self.OFF_EXCHANGE_STATE)
-
-    @property
     def notification_flag(self) -> int:
         return self.read_u32(self.OFF_NOTIFICATION_FLAG)
 
@@ -335,7 +323,7 @@ class SC2LauncherIPC:
     # -----------------------------------------------------------------------
 
     def dump_status(self):
-        """Print a formatted table of all IPC header fields + exchange area."""
+        """Print a formatted table of all IPC header and payload fields."""
         print("=== SC2 Launcher IPC — Shared Memory Status ===")
 
         # Header fields
@@ -413,26 +401,8 @@ class SC2LauncherIPC:
         elif cap_n > 256:
             print(f"    (cap_count {cap_n} exceeds structural max 256 -- likely uninitialized; skipping)")
 
-        # Exchange area
-        print("--- Exchange Area ---")
-
-        exst = self.read_u32(self.OFF_EXCHANGE_STATE)
-        exdata = self.read_bytes(self.OFF_EXCHANGE_DATA, self.EXCHANGE_DATA_SIZE)
-        exguard = self.read_u32(self.OFF_EXCHANGE_GUARD)
-
-        exst_name = self.STATE_NAMES.get(exst, "?")
-
-        # Render exchange data: printable ASCII, others as '.'
-        if any(b != 0 for b in exdata):
-            stripped = exdata.rstrip(b'\x00')
-            rendered = ''.join(chr(b) if 0x20 <= b < 0x7F else '.' for b in stripped)
-            exdata_str = f'"{rendered}"'
-        else:
-            exdata_str = "(empty)"
-
-        print(f"  exchange_state     [+0x{self.OFF_EXCHANGE_STATE:04X}] = 0x{exst:08X} ({exst}) -> {exst_name}")
-        print(f"  exchange_data      [+0x{self.OFF_EXCHANGE_DATA:04X}] = {exdata_str}")
-        print(f"  exchange_guard     [+0x{self.OFF_EXCHANGE_GUARD:04X}] = 0x{exguard:08X} ({exguard})")
+        guard = self.read_u32(self.OFF_INSTANCE_GUARD)
+        print(f"  instance_guard     [+0x{self.OFF_INSTANCE_GUARD:04X}] = 0x{guard:08X} ({guard})")
 
     # -----------------------------------------------------------------------
     # setup_as_launcher
@@ -440,7 +410,6 @@ class SC2LauncherIPC:
 
     def setup_as_launcher(
         self,
-        uid: str,
         launch_mode: int,
         map_path: str,
         mod_paths: list,
@@ -471,34 +440,9 @@ class SC2LauncherIPC:
             for i, mp in enumerate(mod_paths[10:20]):
                 self.write_str(self.OFF_PAYLOAD_MOD_PATHS_EXT + i * 260, mp, 260)
 
-        # 4. UID exchange (if uid provided)
-        if uid:
-            self.write_uid_exchange(uid.encode('ascii'))
-
-        # 5. Activate LAST — this is the trigger the game polls for
+        # 4. Activate LAST — this is the trigger the game polls for
         self.write_u32(self.OFF_STATE, self.LIPC_LAUNCHER_ACTIVE)
         print(f"[OK] IPC data written: state=LIPC_LAUNCHER_ACTIVE, launcher_pid={os.getpid()}")
-        if uid:
-            print(f"[OK] UID exchange: {uid!r} at shm+0x{self.OFF_EXCHANGE_DATA:04X}")
-
-    # -----------------------------------------------------------------------
-    # UID exchange helpers
-    # -----------------------------------------------------------------------
-
-    def write_uid_exchange(self, uid_bytes: bytes):
-        """Write UID blob to exchange area and signal LIPC_DATA_SUBMITTED."""
-        # Pad or truncate to exactly 64 bytes
-        data = (uid_bytes + b'\x00' * 64)[:64]
-        self.write_bytes(self.OFF_EXCHANGE_DATA, data)
-        self.write_u32(self.OFF_EXCHANGE_STATE, self.LIPC_DATA_SUBMITTED)
-        print(f"[OK] Exchange state set to LIPC_DATA_SUBMITTED (2) — game will read UID on next Connect")
-
-    def read_uid_exchange(self) -> bytes:
-        """Read UID blob from exchange area, report current exchange state."""
-        state = self.exchange_state
-        print(f"[INFO] exchange_state = {state} ({self.STATE_NAMES.get(state, '?')})")
-        data = self.read_bytes(self.OFF_EXCHANGE_DATA, self.EXCHANGE_DATA_SIZE)
-        return data
 
     # -----------------------------------------------------------------------
     # wait_for_ack
@@ -513,7 +457,6 @@ class SC2LauncherIPC:
             if self.ack_flag == 1:
                 print(f"[OK] Game acknowledged (ack_flag=1) — clearing...")
                 self.write_u32(self.OFF_ACK_FLAG, 0)
-                self.write_u32(self.OFF_EXCHANGE_STATE, 0)  # cleanup
                 return True
 
             now = time.monotonic()
@@ -574,7 +517,6 @@ def build_parser() -> argparse.ArgumentParser:
         "inject",
         help="Write launcher IPC data and wait for game handshake",
     )
-    p_inject.add_argument("--uid", default="", help="Session UID string written to exchange area")
     p_inject.add_argument(
         "--launch-mode",
         type=int,
@@ -599,11 +541,6 @@ def build_parser() -> argparse.ArgumentParser:
         help="Seconds to wait for game ack (default: 60)",
     )
     p_inject.add_argument(
-        "--no-exchange",
-        action="store_true",
-        help="Skip writing UID to exchange area even if --uid is given",
-    )
-    p_inject.add_argument(
         "--no-wait",
         action="store_true",
         help="Return immediately after the ack (or ack-timeout) instead of holding "
@@ -618,13 +555,6 @@ def build_parser() -> argparse.ArgumentParser:
         help="Hold the mapping open for SECONDS after the ack, then release (no TTY "
              "needed). Overrides --no-wait. Omit both for the interactive prompt.",
     )
-
-    # write-uid
-    p_wuid = sub.add_parser("write-uid", help="Write UID blob to exchange area")
-    p_wuid.add_argument("--uid", required=True, help="UID string to write")
-
-    # read-uid
-    sub.add_parser("read-uid", help="Read UID blob from exchange area")
 
     # check-notify
     sub.add_parser("check-notify", help="Check and clear notification flag")
@@ -649,10 +579,8 @@ def main():
                 ipc.dump_status()
 
         elif args.command == "inject":
-            uid = "" if args.no_exchange else args.uid
             with SC2LauncherIPC() as ipc:
                 ipc.setup_as_launcher(
-                    uid=uid,
                     launch_mode=args.launch_mode,
                     map_path=args.map_path,
                     mod_paths=args.mod_paths,
@@ -688,21 +616,6 @@ def main():
                                 time.sleep(3600)
                         except KeyboardInterrupt:
                             print("\n[INFO] Interrupted — releasing shm.")
-
-        elif args.command == "write-uid":
-            with SC2LauncherIPC() as ipc:
-                ipc.write_uid_exchange(args.uid.encode('ascii'))
-
-        elif args.command == "read-uid":
-            with SC2LauncherIPC() as ipc:
-                data = ipc.read_uid_exchange()
-            printable = data.rstrip(b'\x00')
-            try:
-                s = printable.decode('ascii')
-                print(f"UID (ASCII): {s!r}")
-            except UnicodeDecodeError:
-                print(f"UID (hex):   {data.hex()}")
-            print(f"Raw (64B):   {data.hex(' ')}")
 
         elif args.command == "check-notify":
             with SC2LauncherIPC() as ipc:

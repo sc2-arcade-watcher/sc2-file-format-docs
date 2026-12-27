@@ -24,30 +24,29 @@ Three named shared memory objects are registered at startup:
 
 ### Header (48 bytes)
 
+<!-- generated: struct:LauncherIPC_SharedMemHeader -->
 ```c
-// 48 bytes, covers shm+0x00 to shm+0x2F
-struct LauncherIPC_SharedMemHeader {
-    /* +0x00 */ unsigned int version_counter;    // incremented on connect
-    /* +0x04 */ unsigned int instance_counter;   // incremented, tracks client instances
-    /* +0x08 */ unsigned int ref_count_b;        // decremented on release
-    /* +0x0C */ unsigned int owner_pid;          // current process ID, claimed via CAS
-    /* +0x10 */ unsigned int ref_count_c;        // conditional increment (multi-instance)
-    /* +0x14 */ unsigned int notification_flag;  // atomic exchange, polled by the game
-    /* +0x18 */ char         _pad_18[8];
-    /* +0x20 */ unsigned int state;              // LauncherIPC_State enum: IPC handshake
-    /* +0x24 */ unsigned int ack_flag;           // set to 1 by game, cleared by launcher
-    /* +0x28 */ unsigned int launcher_pid;       // PID of launched process
-    /* +0x2C */ unsigned int data_version_field; // protocol/data version field
+struct LauncherIPC_SharedMemHeader {    // 48 bytes (0x30)
+    /* +0x00 */ uint32_t         version_counter;     // incremented on every connect
+    /* +0x04 */ uint32_t         instance_counter;    // attached clients: incremented on connect, decremented on release
+    /* +0x08 */ uint32_t         ref_count_b;         // incremented on connect and decremented on release; some listen-mode instances skip both
+    /* +0x0C */ uint32_t         owner_pid;           // process id of the owner, claimed with compare-and-swap from 0
+    /* +0x10 */ uint32_t         ref_count_c;         // number of attached headless or console-mode instances
+    /* +0x14 */ uint32_t         notification_flag;   // non-zero = notification pending; the game swaps it to 0 when it polls
+    /* +0x18 */ char             _pad[8];
+    /* +0x20 */ uint32_t         state;               // handshake state (LauncherIPC_State)
+    /* +0x24 */ uint32_t         ack_flag;            // set to 1 by the game; it waits until the launcher clears it
+    /* +0x28 */ uint32_t         launcher_pid;        // process id of the writer: the launcher's (the game waits on it), or the game's own when it spawns the launcher
+    /* +0x2C */ uint32_t         data_version_field;  // protocol version; the game writes 6 before spawning the launcher
 };
 ```
+<!-- /generated: struct:LauncherIPC_SharedMemHeader -->
 
 ### Full 64 KB Region Map
 
 ```
 +0x0000  header (48 bytes)
 +0x0030  uint8 payload[0x417C]          launch parameters (16,764 bytes)
-+0x8000  uint32 exchange_state          bidirectional exchange lock (CAS arbitration; 0 = free, 2 = data ready)
-+0x8004  uint8  exchange_data[64]       64-byte bidirectional exchange blob (ASCII string, null-padded)
 +0x8044  uint32 instance_guard          single-instance ownership guard (atomic exchange, only while no launcher PID is set)
 ```
 
@@ -57,18 +56,31 @@ struct LauncherIPC_SharedMemHeader {
 
 The state field at `shm+0x20` (header `state`) drives the handshake protocol:
 
-```cpp
+<!-- generated: enum:LauncherIPC_State -->
+```c
 enum LauncherIPC_State : uint32_t {
-    LIPC_IDLE               = 0,  // shared memory is free
-    LIPC_GAME_CLAIMED       = 1,  // game acquired lock via CAS(0->1)
-    LIPC_DATA_SUBMITTED     = 2,  // game wrote data, spawned launcher process
-    LIPC_LAUNCHER_ACK       = 3,  // launcher acknowledged and processed data
-    LIPC_LAUNCHER_ACTIVE    = 4,  // launcher is active (seen on initial connect)
-    LIPC_GAME_PROCESSING    = 5,  // game is processing launcher's response
-    LIPC_LAUNCHER_RESPONDED = 6,  // launcher wrote response data back
-    LIPC_GAME_READ_DONE     = 7,  // game read the response
+    LIPC_IDLE = 0,
+    LIPC_GAME_CLAIMED = 1,
+    LIPC_DATA_SUBMITTED = 2,
+    LIPC_LAUNCHER_ACK = 3,
+    LIPC_LAUNCHER_ACTIVE = 4,
+    LIPC_GAME_PROCESSING = 5,
+    LIPC_LAUNCHER_RESPONDED = 6,
+    LIPC_GAME_READ_DONE = 7,
 };
 ```
+<!-- /generated: enum:LauncherIPC_State -->
+
+| State | Meaning |
+|-------|---------|
+| `LIPC_IDLE` | shared memory is free |
+| `LIPC_GAME_CLAIMED` | game acquired lock via CAS(0->1) |
+| `LIPC_DATA_SUBMITTED` | game wrote data, spawned launcher process |
+| `LIPC_LAUNCHER_ACK` | launcher acknowledged and processed data |
+| `LIPC_LAUNCHER_ACTIVE` | launcher is active (seen on initial connect) |
+| `LIPC_GAME_PROCESSING` | game is processing launcher's response |
+| `LIPC_LAUNCHER_RESPONDED` | launcher wrote response data back |
+| `LIPC_GAME_READ_DONE` | game read the response |
 
 ### State Transitions
 
@@ -102,15 +114,25 @@ Read response:
 
 ## LaunchMode Enum
 
-```cpp
+<!-- generated: enum:LaunchMode -->
+```c
 enum LaunchMode : uint32_t {
-    LAUNCH_NORMAL       = 0,  // no specific mode: CVar-driven run
-    LAUNCH_SINGLEPLAYER = 1,  // singleplayer game
-    LAUNCH_JOIN         = 2,  // join multiplayer game (with join_subtype at payload+0xFD4)
-    LAUNCH_HOST         = 3,  // host multiplayer game
-    LAUNCH_REPLAY       = 4,  // replay viewer
+    LAUNCH_NORMAL = 0,
+    LAUNCH_SINGLEPLAYER = 1,
+    LAUNCH_JOIN = 2,
+    LAUNCH_HOST = 3,
+    LAUNCH_REPLAY = 4,
 };
 ```
+<!-- /generated: enum:LaunchMode -->
+
+| Mode | Meaning |
+|------|---------|
+| `LAUNCH_NORMAL` | no specific mode: CVar-driven run |
+| `LAUNCH_SINGLEPLAYER` | singleplayer game |
+| `LAUNCH_JOIN` | join multiplayer game (with `game_speed` at payload+0xFD4) |
+| `LAUNCH_HOST` | host multiplayer game |
+| `LAUNCH_REPLAY` | replay viewer |
 
 ---
 
@@ -118,50 +140,53 @@ enum LaunchMode : uint32_t {
 
 The payload begins at `shm+0x30` and is 16,764 bytes (`0x417C`). It is zero-initialized with defaults and transferred with a single `memmove`.
 
+<!-- generated: struct:LauncherIPC_Payload -->
 ```c
-struct LauncherIPC_Payload {           // 0x417C bytes (16,764)
-    /* +0x0000 */ uint32  command_type;          // default: 6
-    /* +0x0004 */ int32   window_rect[5];        // window position/size, written by the game on dispatch
-    /* +0x0018 */ uint32  launch_mode;           // LaunchMode enum: 0=normal, 1=SP, 2=join, 3=host, 4=replay; 3 / 4 also satisfy the connect check with the capability flag false
-    /* +0x001C */ int32   capability_sentinel;   // always -1 when written by the game; -1 sets the game's capability flag
-    /* +0x0020 */ uint32  window_handle;         // parent window handle
-    /* +0x0024 */ int32   field_24;              // default: -1 (sentinel)
-    /* +0x0028 */ uint32  flags;                 // see Dispatch flags below
-    /* +0x002C */ char    map_path[260];         // null-terminated map/replay path
-    /* +0x0130 */ uint32  mod_path_count;        // number of map/mod path entries in the dependency array
-    /* +0x0134 */ char    mod_path[10][260];     // mod path entries 0-9 (stride 260; entries 10-19 at +0x1EF0)
-    /* +0x0B5C */ int32   locale_id;             // packed locale integer
-    /* +0x0B60 */ uint32  cap_present_guard;     // launcher-written count/flag: non-zero (and capability flag clear) makes the game build the capability vector; distinct from cap_count at +0x3778
-    /* +0x0F64 */ char    string_F64[32];        // account-ID path component (applied only if the game-side string is empty)
-    /* +0x0F84 */ char    string_F84[80];        // toon-handle path component (same rule)
-    /* +0x0FD4 */ uint32  join_subtype;          // JOIN sub-mode: 1=standard, 2=custom, 3=lobby, 4=AI, 5=arcade
-    /* +0x0FD8 */ char    string_FD8[260];       // network string 0: join/host address or token (valid when flags bit 1 set)
-    /* +0x10DC */ char    string_10DC[256];      // network string 1
-    /* +0x11DC */ char    string_11DC[256];      // network string 2
-    /* +0x12DC */ char    string_12DC[2048];     // network string 3
-    /* +0x1ADC */ char    string_1ADC[1024];     // network string 4 (1,024 bytes; the tail is null-padded overflow)
-    /* +0x1EDC */ uint32  replay_mode;           // replay sub-type 0-8; valid when flags bit 3 set
-    /* +0x1EE0 */ uint32  replay_param0;         // replay metadata field 0
-    /* +0x1EE4 */ uint32  replay_param1;         // replay metadata field 1
-    /* +0x1EE8 */ uint32  replay_param2;         // replay metadata field 2
-    /* +0x1EEC */ uint32  replay_param3;         // replay metadata field 3
-    /* +0x1EF0 */ char    mod_path_ext[10][260]; // mod entries 10-19 (entries 0-9 at +0x0134)
-    /* +0x2918 */ uint8   gap_2918[0xC30];       // 3,120 bytes: not accessed by any known IPC path
-    /* +0x3548 */ char    string_3548[512];      // reserved; only byte 0 is cleared at init, body unused
-    /* +0x3748 */ uint8   run_req_root_key[16];  // RunRequestRootKey (see Run-Request Keys)
-    /* +0x3758 */ uint8   run_req_build_key[16]; // RunRequestBuildKey
-    /* +0x3768 */ uint8   run_req_cdn_key[16];   // RunRequestCdnKey
-    /* +0x3778 */ uint32  cap_count;             // capability entry count (max 256)
-    /* +0x377C */ uint16  cap_id[256];           // capability/product IDs (512 B, ends at +0x397C)
-    /* +0x397C */ uint64  cap_hash[256];         // 8-byte content hashes, one per cap_id (2,048 B, ends at +0x417C)
+struct LauncherIPC_Payload {            // 16764 bytes (0x417C)
+    /* +0x0000 */ uint32_t         command_type;           // default 6
+    /* +0x0004 */ int32_t          window_rect[5];         // window state, position and size, written by the game when it dispatches to the launcher
+    /* +0x0018 */ uint32_t         launch_mode;            // 0 normal, 1 single player, 2 join, 3 host, 4 replay (3 and 4 pass the connect check by themselves); the game can also write 5
+    /* +0x001C */ int32_t          capability_sentinel;    // -1 sets the game's capability flag; the game writes -1 when it dispatches
+    /* +0x0020 */ uint32_t         window_handle;          // stored by the game at connect and written back when it dispatches (unverified)
+    /* +0x0024 */ int32_t          difficulty;             // difficulty override used when joining; -1 (default) leaves it unchanged
+    /* +0x0028 */ uint32_t         flags;                  // see Dispatch flags
+    /* +0x002C */ char             map_path[260];          // null-terminated map or replay path
+    /* +0x0130 */ uint32_t         mod_path_count;         // number of map / mod path entries
+    /* +0x0134 */ char             mod_path[10][260];      // mod path entries 0-9 (stride 260; entries 10-19 are stored further on)
+    /* +0x0B5C */ int32_t          locale_id;              // text locale of the game, written on dispatch
+    /* +0x0B60 */ uint32_t         cap_present_guard;      // non-zero (with the capability flag clear) makes the game build the capability list; separate from cap_count
+    /* +0x0B64 */ char             _pad_B64[1024];
+    /* +0x0F64 */ char             string_F64[32];
+    /* +0x0F84 */ char             string_F84[80];
+    /* +0x0FD4 */ uint32_t         game_speed;             // game speed used when joining: 1-5 select speed 0-4; other values give the default speed 2
+    /* +0x0FD8 */ char             string_FD8[260];
+    /* +0x10DC */ char             string_10DC[256];       // text field 2 of 5, read when flags bit 1 is set
+    /* +0x11DC */ char             string_11DC[256];       // text field 3 of 5
+    /* +0x12DC */ char             string_12DC[2048];      // text field 4 of 5
+    /* +0x1ADC */ char             string_1ADC[1024];      // text field 5 of 5 (1,024 bytes)
+    /* +0x1EDC */ uint32_t         replay_mode;            // replay sub-type 0-8; valid when flags bit 3 is set
+    /* +0x1EE0 */ uint32_t         replay_param0;          // replay metadata field 0
+    /* +0x1EE4 */ uint32_t         replay_param1;          // replay metadata field 1
+    /* +0x1EE8 */ uint32_t         replay_param2;          // replay metadata field 2
+    /* +0x1EEC */ uint32_t         replay_param3;          // replay metadata field 3
+    /* +0x1EF0 */ char             mod_path_ext[10][260];  // mod path entries 10-19
+    /* +0x2918 */ uint8_t          _pad_2918[3120];        // 3,120 bytes with no known reader or writer (unverified)
+    /* +0x3548 */ char             string_3548[512];       // reserved; byte 0 is cleared at initialisation (unverified)
+    /* +0x3748 */ uint8_t          run_req_root_key[16];   // 16-byte value written to version.xml as RunRequestRootKey
+    /* +0x3758 */ uint8_t          run_req_build_key[16];  // 16-byte value written to version.xml as RunRequestBuildKey
+    /* +0x3768 */ uint8_t          run_req_cdn_key[16];    // 16-byte value written to version.xml as RunRequestCdnKey
+    /* +0x3778 */ uint32_t         cap_count;              // capability entry count; the arrays hold 256 entries
+    /* +0x377C */ uint16_t         cap_id[256];            // capability ids, one per entry
+    /* +0x397C */ uint64_t         cap_hash[256];          // 8-byte value per capability id
 };
 ```
+<!-- /generated: struct:LauncherIPC_Payload -->
 
 ### Dispatch flags (payload+0x28)
 
 | Bit | Mask | Meaning |
 |-----|------|---------|
-| 1 | `0x002` | network strings present (join/host tokens) |
+| 1 | `0x002` | network strings present |
 | 3 | `0x008` | replay metadata present (payload+0x1EDC) |
 | 4/5/6 | `0x010`/`0x020`/`0x040` | launch type code (0/1/2) |
 | 7 | `0x080` | outgoing dispatch: set from a caller-supplied bit when the browser-launch argument is zero |
@@ -174,7 +199,7 @@ The outgoing producer is the game-to-launcher dispatch that spawns the Battle.ne
 
 ### Capability Block (payload+0x3778)
 
-The capability block is a two-tier structure the launcher fills to hand the game a set of content-capability grants (product/expansion entitlements keyed by content hash).
+The capability block is a two-tier structure the launcher fills to hand the game a list of content capabilities (an id and an 8-byte value per entry).
 
 **Two-tier gate** at game init:
 
@@ -186,21 +211,23 @@ The capability block is a two-tier structure the launcher fills to hand the game
 | Field | Offset | Type | Notes |
 |-------|--------|------|-------|
 | `cap_count` | +0x3778 | `uint32` | Entry count; also the loop bound |
-| `cap_id[256]` | +0x377C | `uint16[]` | Capability/product IDs (word stride) |
-| `cap_hash[256]` | +0x397C | `uint64[]` | 8-byte content hashes (qword stride), one per ID |
+| `cap_id[256]` | +0x377C | `uint16[]` | Capability IDs (word stride) |
+| `cap_hash[256]` | +0x397C | `uint64[]` | 8-byte values (qword stride), one per ID |
 
 **Entry assembly**: the game combines the two parallel arrays into 16-byte records:
 
+<!-- generated: struct:CapabilityEntry -->
 ```c
-struct CapabilityEntry {        // 16 bytes
-    /* +0x00 */ uint64  content_hash;   // from cap_hash[i]
-    /* +0x08 */ uint16  cap_id;         // from cap_id[i]
-    /* +0x0A */ uint8   zero;           // written 0
-    /* +0x0B */ uint8   pad[5];         // uninitialized
+struct CapabilityEntry {                // 16 bytes (0x10)
+    /* +0x00 */ uint64_t         content_hash;  // copied from cap_hash[i]
+    /* +0x08 */ uint16_t         cap_id;        // copied from cap_id[i]
+    /* +0x0A */ uint8_t          zero;          // written as 0
+    /* +0x0B */ uint8_t          _pad[5];       // not initialised (unverified)
 };
 ```
+<!-- /generated: struct:CapabilityEntry -->
 
-**Structural limit: 256 entries.** `cap_id[256]` (512 B) ends exactly where `cap_hash[256]` (2048 B) begins, and `cap_hash` ends at +0x417C, the payload end. There is no separate runtime clamp in the assembly loop; the 256-entry ceiling is purely a consequence of the array sizing. (The mod-path list is a different structure with its own limit of 32 entries when the game writes it.)
+**Size.** Both arrays hold 256 entries: `cap_id[256]` (512 B) ends where `cap_hash[256]` (2048 B) begins, and `cap_hash` ends at +0x417C, the payload end. (The mod-path list is a separate structure; the game writes at most 32 entries into it.)
 
 ### Run-Request Keys
 
@@ -214,53 +241,52 @@ Three 16-byte NGDP keys occupy payload+0x3748..+0x3777 and carry different data 
 | `run_req_build_key` (+0x3758) | `RunRequestBuildKey` |
 | `run_req_cdn_key` (+0x3768) | `RunRequestCdnKey` |
 
-**Outgoing (game to launcher)**: when the game spawns the Battle.net browser it writes the same payload offsets with live values instead:
+**Outgoing (game to launcher)**: when the game spawns the Battle.net browser it writes live values into these payload offsets:
 
 | Payload field | Source |
 |---------------|--------|
-| +0x3748 | 16-byte session GUID stored from the original IPC handshake |
 | +0x3758 | live build config key (not the CASC root key) |
 | +0x3768 | live NGDP data/build key |
 
-The live keys are 16-byte values read from the active NGDP session (requires session mode 3 or 4); they are all-zero when no NGDP session is active.
+The live keys are 16-byte values; they are all-zero when no NGDP data is active.
 
 ### Spawn Result Record
 
 Helper that spawns the Battle.net browser process fills a 16-byte caller-side record with the outcome:
 
+<!-- generated: struct:LaunchCtx -->
 ```c
-struct LaunchCtx {              // 16 bytes
-    /* +0x00 */ uint32  error_code;       // Win32 GetLastError() on failure, 0 on success
-    /* +0x04 */ char    _pad[4];
-    /* +0x08 */ HANDLE  process_handle;   // process handle returned by CreateProcessW
+struct LaunchCtx {                      // 16 bytes (0x10)
+    /* +0x00 */ uint32_t         error_code;      // Win32 last error on failure, 0 on success
+    /* +0x04 */ char             _pad[4];
+    /* +0x08 */ void *           process_handle;  // handle of the created process
 };
 ```
+<!-- /generated: struct:LaunchCtx -->
 
 ### Payload Offset-Mapping Notes (Beta vs. Modern)
 
 The 2010 Beta protocol and the modern 5.0 protocol share the same shared memory name and base layout, but differ in:
 
 - **Header size**: Beta treats all fields as flat offsets; modern separates a 48-byte typed header from the payload
-- **Payload complexity**: Beta writes only content_type + map_path; modern payload is 16,764 bytes with window rect, mod paths, config flags, and bidirectional exchange
+- **Payload complexity**: Beta writes only content_type + map_path; modern payload is 16,764 bytes with window rect, mod paths and config flags
 - **State machine**: Beta uses a simple 2-state protocol (launcher sets 4, polls ack); modern uses 8 states with CAS transitions
 - **Launch mode values**: Beta and modern assign different semantics to values 3 and 4 (HOST was added, SAVEGAME removed)
-- **Exchange area**: not present in Beta; modern builds use shm+0x8000 for a 64-byte bidirectional exchange blob
 
 ---
 
 ## Command-Line and CVar Interaction
 
-Three settings interact with the launcher IPC.
+Two settings interact with the launcher IPC.
 
 - **`listen` CVar** (string, group 10): a server-mode flag. When its value is non-empty (for example set with `-listen <port>`), SC2 runs as a dedicated server: the single-instance check is bypassed (a second instance without `listen` aborts), the launcher connect is forced to report success so a missing launcher does not crash it, and the client does not register as a launcher client. Many frame, network and state code paths branch on it.
-- **`uid` CVar** (string, group 78): the 64-byte exchange area at shm+0x8000 carries it between launcher and game in either direction. The game copies its `uid` value (max 64 chars) into the exchange buffer; if the launcher already wrote (state == 2), the game reads the blob instead and sets the CVar.
 - **`dataVersion` command-line argument**: a content hash identifying the build. When non-empty it is looked up and passed to startup as the build version identifier; in listen mode without an active launcher, the capability flag depends on whether it is empty.
 
 In listen mode without an active launcher, the capability flag is set only if `dataVersion` is empty. The connect call returns true if the capability flag is set, if the launch mode is HOST or REPLAY (3 or 4), or in listen mode.
 
 ### Capability Flag Behavior
 
-When `payload.capability_sentinel` (`shm+0x4C`) equals `-1`, the game sets its capability flag. This enables strict NGDP build-number matching and is also set when a debugger is attached. The game always writes `-1` into this field when it dispatches, so the flag is true whenever the launcher filled the IPC payload. Set it to `-1` for full protocol compatibility.
+When `payload.capability_sentinel` (`shm+0x4C`) equals `-1`, the game sets its capability flag. This enables strict NGDP build-number matching. The game always writes `-1` into this field when it dispatches, so the flag is true whenever the launcher filled the IPC payload. Set it to `-1` for full protocol compatibility.
 
 ---
 
@@ -278,7 +304,7 @@ Two third-party launcher implementations target **SC2 Beta Base14133-14356 (2010
 | `0x2C` | header | `data_version_field` | `= 1` | Protocol/data version sentinel |
 | `0x48` | payload+0x18 | `launch_mode` | `1`=game, `2`=launch, `3`=replay, `4`=savegame | Beta values; modern values below |
 | `0x4C` | payload+0x1C | `capability_sentinel` | `= 0xFFFFFFFF` | -1 = no parent window in Beta; modern meaning above |
-| `0x54` | payload+0x24 | `field_24` | `= 0xFFFFFFFF` | -1 sentinel (same as modern default) |
+| `0x54` | payload+0x24 | `difficulty` | `= 0xFFFFFFFF` | -1 sentinel (same as modern default) |
 | `0x5C` | payload+0x2C | `map_path` | map name | Map/replay file path string |
 
 **Beta to modern value divergence** for `launch_mode`:
@@ -300,34 +326,30 @@ Step-by-step for implementing a SC2-compatible launcher. Write all header fields
    -> If ERROR_ALREADY_EXISTS (183), SC2 is already running: open existing mapping
 2. MapViewOfFile(hMap, FILE_MAP_WRITE, 0, 0, 0x10000) -> shm base pointer
 
-3. Write header + payload fields (any order, before step 5):
+3. Write header + payload fields (any order, before step 4):
    shm+0x28  = GetCurrentProcessId()    // header.launcher_pid
    shm+0x2C  = 1                        // header.data_version_field (protocol v1)
    shm+0x48  = 0                        // payload.launch_mode = LAUNCH_NORMAL
    shm+0x4C  = 0xFFFFFFFF (-1)          // payload.capability_sentinel -> capability flag
-   shm+0x54  = 0xFFFFFFFF (-1)          // payload.field_24 default sentinel
+   shm+0x54  = 0xFFFFFFFF (-1)          // payload.difficulty: -1 = no override
    (optional) shm+0x5C..0x15F = map_path (null-terminated, 260 bytes max)
    (optional) shm+0x160 = mod_path_count (0-20)
    (optional) shm+0x164.. = mod_path entries (260 bytes each, up to 10 at +0x134)
 
-4. (Optional) Write the exchange blob:
-   shm+0x8004..0x8043 = 64-byte blob (ASCII string, null-padded)
-   shm+0x8000 = 2 (LIPC_DATA_SUBMITTED) // signal game to read it
+4. shm+0x20 = 4 (LIPC_LAUNCHER_ACTIVE) // LAST write: triggers the game's connect path
 
-5. shm+0x20 = 4 (LIPC_LAUNCHER_ACTIVE) // LAST write: triggers the game's connect path
+5. Start SC2
 
-6. Start SC2
-
-7. Poll shm+0x24 (ack_flag) until == 1 (100 ms intervals)
+6. Poll shm+0x24 (ack_flag) until == 1 (100 ms intervals)
    -> game has set ack_flag=1 and state=LIPC_GAME_PROCESSING (5)
 
-8. shm+0x24 = 0                        // clear ack: releases game (it polls until 0)
+7. shm+0x24 = 0                        // clear ack: releases game (it polls until 0)
 
-9. CloseHandle(hMap) and exit
+8. CloseHandle(hMap) and exit
    -> or hold open to deliver notifications
 ```
 
-Launched without a launcher handshake, the game exits with code 47 and no diagnostics (observed on a Global `.a` build). The pagefile-backed section dies when the last handle closes, so a launcher stand-in has to keep the mapping open until the game has attached its own handle; after that, releasing early does not tear the mapping down. `scripts/sc2_launcher_ipc.py` implements this handshake (see its `--help`), with the caller controlling the map, mods, launch mode and exchange blob.
+Launched without a launcher handshake, the game exits with code 47 and no diagnostics (observed on a Global `.a` build). The pagefile-backed section dies when the last handle closes, so a launcher stand-in has to keep the mapping open until the game has attached its own handle; after that, releasing early does not tear the mapping down. `scripts/sc2_launcher_ipc.py` implements this handshake (see its `--help`), with the caller controlling the map, mods and launch mode.
 
 ### Notification Polling (optional, while holding the mapping open)
 
@@ -341,31 +363,35 @@ The game atomically swaps it to 0 on read. Owner verification: `shm+0x0C (owner_
 
 ## Agent REST Channel (locale query / push)
 
-A **second** launcher channel, separate from the shared memory: JSON over HTTP/1.1 to the Battle.net Agent on `127.0.0.1`. It carries the locale query the game waits on during startup. The shared memory only gates it: the game creates the session only when the capability flag is set (the handshake wrote the capability sentinel, or a debugger is attached). The session runs its own worker thread and, if the first connect attempt fails, starts the Agent executable itself and retries for up to 30 s with backoff.
+A **second** launcher channel, separate from the shared memory: JSON over HTTP/1.1 to the Battle.net Agent on `127.0.0.1`. It carries the locale query the game waits on during startup. The shared memory only gates it: the game creates the session only when the capability flag is set (the handshake wrote the capability sentinel). The session runs its own worker thread and, if the first connect attempt fails, starts the Agent executable itself and retries for up to 30 s with backoff.
 
-**Transport.** Requests are `"<VERB> <path> HTTP/1.1"` with `Content-Type: application/com.blizzard.agent.v1+json` and a `Content-Length` when a body is present; any 2xx is accepted. The port is an int read from `Agent.dat` next to the Agent executable (default **1119**). The Agent executable is searched in `<exe dir>DEBUG/`, the uid-suffix-stripped variant of the exe dir, `<DataPath>Battle.net/Agent/` and `Apps/Battle.net/Agent/`. All timeouts are 60 s (the locale caller itself waits 5 s).
+**Transport.** Requests are `"<VERB> <path> HTTP/1.1"` with `Content-Type: application/com.blizzard.agent.v1+json` and a `Content-Length` when a body is present; any 2xx is accepted. The port is an int read from `Agent.dat` next to the Agent executable (default **1119**). The Agent executable is searched in `<exe dir>DEBUG/`, a suffix-stripped variant of the exe dir, `<DataPath>Battle.net/Agent/` and `Apps/Battle.net/Agent/`. All timeouts are 60 s (the locale caller itself waits 5 s).
 
 | Request | Body (`NBlizzardAgent` type) | Reply |
 |---|---|---|
 | `GET /agent` | none | type 7 `SCheckStatusResponse` {state, version, pid, error?} |
-| `GET /game/<uid>` | type 53 `SLocalesReadRequest` {} | type 54 `SLocalesReadResponse` |
-| `POST /game/<uid>` | type 64 `SLocalesWriteSelectedLocaleRequest` {selected_locale, selected_asset_locale} | type 67 {error?} |
+| `GET /game/<game>` | type 53 `SLocalesReadRequest` {} | type 54 `SLocalesReadResponse` |
+| `POST /game/<game>` | type 64 `SLocalesWriteSelectedLocaleRequest` {selected_locale, selected_asset_locale} | type 67 {error?} |
 
 Bodies and replies are encoded with the BSN JSON codec over the `NBlizzardAgent` protocol namespace; a reply with `error` set decodes as type 2 `SErrorResponse` and the call fails.
 
+The decoded `SLocalesReadResponse`:
+
+<!-- generated: struct:LauncherLocaleResult -->
 ```c
-struct LauncherLocaleResult {   // 552 B; SLocalesReadResponse decoded
-  /* +0x000 */ uint8_t  hasListA;               // display_locales present (optional array<fourcc>)
-  /* +0x001 */ uint8_t  countA[8];
-  /* +0x009 */ uint8_t  itemsA[263];             // display_locales FourCCs
-  /* +0x110 */ uint64_t installCount;            // installed_locales
-  /* +0x118 */ uint32_t installLocales[64];      // FourCC ('enUS' ...); [0] -> CVar localeidinstall
-  /* +0x218 */ int32_t  textLocale;              // selected_locale
-  /* +0x21C */ int32_t  assetLocale;             // selected_asset_locale
-  /* +0x220 */ uint8_t  hasError;                // error present: the read fails
-  /* +0x221 */ uint8_t  _pad221[3];
-  /* +0x224 */ int32_t  error;
+struct LauncherLocaleResult {           // 552 bytes (0x228)
+    /* +0x000 */ uint8_t          hasListA;            // display_locales present (optional array<fourcc>) (unverified)
+    /* +0x001 */ uint8_t          countA[8];
+    /* +0x009 */ uint8_t          itemsA[263];         // display_locales FourCCs (unverified)
+    /* +0x110 */ uint64_t         installCount;        // installed_locales count; when non-zero the first entry sets the install-locale CVar
+    /* +0x118 */ uint32_t         installLocales[64];  // locale FourCCs; [0] goes to CVar localeidinstall
+    /* +0x218 */ int32_t          textLocale;          // selected text locale
+    /* +0x21C */ int32_t          assetLocale;         // selected asset locale
+    /* +0x220 */ uint8_t          hasError;            // error present: the read fails
+    /* +0x221 */ uint8_t          _pad[3];
+    /* +0x224 */ int32_t          error;
 };
 ```
+<!-- /generated: struct:LauncherLocaleResult -->
 
-The uid in the path is the same value the `uid` CVar carries (see above). The JSON key spelling emitted by the encoder is not documented here.
+The JSON key spelling emitted by the encoder is not documented here.
