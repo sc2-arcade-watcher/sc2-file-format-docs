@@ -10,10 +10,10 @@ grid.
 ## On-Disk Format
 
 Read by the `t3SyncTextureInfo` reader from the map archive member named `"t3SyncTextureInfo"`.
-Like the other sync files, grid dimensions come from the file header. All fields are read through the
+Unlike the other sync files, grid dimensions come from the file header. All fields are read through the
 buffered `StreamReader`.
 
-### Header (5 × uint32)
+### Header (4 or 5 × uint32)
 
 ```
 uint32  magic       // 0x54585452 ("RTXT", little-endian bytes R,T,X,T) — validated; mismatch aborts
@@ -32,7 +32,7 @@ matches `t3Terrain.xml`'s "8 textureSets × 8 textures = 64 textures" layout.
 ```
 for set in [0, set_count):        // set_count <= 8
     for tex in [0, 8):
-        SSOString  texture_name   // variable-length, read into texture_names[set*8 + tex]
+        cstring  texture_name     // null-terminated, at most 39 bytes; read into texture_names[set*8 + tex]
 ```
 
 ### Cell Grid
@@ -49,24 +49,54 @@ The two fields form an 8×8 index into the 64-entry name table: the selected tex
 `texture_index` is retained in memory. `texture_set` is read only for version ≥ 101 (0 otherwise — so
 old maps implicitly use texture-set 0).
 
+### Read order
+
+<!-- generated: stream:t3_sync_texture_info -->
+**T3SyncTextureInfo**
+
+| Field | Type | Count | Versions | Notes |
+|---|---|---|---|---|
+| `magic` | `u32` |  | all |  |
+| `version` | `u32` |  | all |  |
+| `width` | `u32` |  | all |  |
+| `height` | `u32` |  | all |  |
+| `set_count` | `u32` |  | 101+ | otherwise `1`; number of texture sets |
+| `texture_names` | `strz` | set_count * 8 | all | capped at `40`; 8 names per set: index = set * 8 + slot |
+| `cells` | `T3SyncTextureInfoFileCell` | width * height | all | row by row: index = y * width + x |
+
+**T3SyncTextureInfoFileCell**
+
+| Field | Type | Count | Versions | Notes |
+|---|---|---|---|---|
+| `texture_index` | `u32` |  | all | only the low byte is kept |
+| `texture_set` | `u32` |  | 101+ | otherwise `0` |
+<!-- /generated: stream:t3_sync_texture_info -->
+
+No real file of this kind was available to check the reader.
+
 ## In-Memory Layout
 
+<!-- generated: struct:t3SyncTextureInfoCell -->
 ```c
-struct t3SyncTextureInfoCell {       // 8 bytes
-    /* +0x00 */ uint32  texture_index; // texture within the set (0..7) — low byte of the disk dword
-    /* +0x04 */ uint32  texture_set;   // texture-set index (0..7); version >= 101 only (else 0)
-    // selected name = texture_names[texture_set * 8 + texture_index]
-};
-
-struct t3SyncTextureInfoState {      // 0x80C10 = 527,376 bytes
-    /* +0x00000 */ int32   origin_x;               // centering offset for maps > 256 cells (else 0)
-    /* +0x00004 */ int32   origin_y;
-    /* +0x00008 */ int32   width;                  // effective width  = origin_x + 256 when centered
-    /* +0x0000C */ int32   height;                 // effective height = origin_y + 256 when centered
-    /* +0x00010 */ t3SyncTextureInfoCell cells[65536];  // 256 x 256, row stride 256 — 0x80000 bytes
-    /* +0x80010 */ SSOString40 texture_names[64];  // up to 8 texture-sets x 8 names (stride 48)
+struct t3SyncTextureInfoCell {          // 8 bytes (0x8)
+    /* +0x00 */ uint32_t         texture_index;  // texture slot within the set; only the low byte of the file value is kept; lookup accepts 0-7
+    /* +0x04 */ uint32_t         texture_set;    // texture set index; read from version 101 on, else 0; lookup accepts 0-7
 };
 ```
+<!-- /generated: struct:t3SyncTextureInfoCell -->
+
+<!-- generated: struct:t3SyncTextureInfoState -->
+```c
+struct t3SyncTextureInfoState {         // 527376 bytes (0x80C10)
+    /* +0x00000 */ int32_t          origin_x;           // width / 2 - 128 when the file width exceeds 256, else 0
+    /* +0x00004 */ int32_t          origin_y;           // height / 2 - 128 when the file height exceeds 256, else 0
+    /* +0x00008 */ int32_t          width;              // origin_x + 256 when the file width exceeds 256, else the file width
+    /* +0x0000C */ int32_t          height;             // origin_y + 256 when the file height exceeds 256, else the file height
+    /* +0x00010 */ t3SyncTextureInfoCell cells[65536];  // 256 x 256, row stride 256; zeroed before the file cells are read
+    /* +0x80010 */ SSOString40      texture_names[64];  // 8 texture sets of 8 names; index = texture_set * 8 + texture_index
+};
+```
+<!-- /generated: struct:t3SyncTextureInfoState -->
 
 The cell grid is zeroed (`memset` `0x80000`) before the read loop, so absent cells default to
 `texture_index 0`. Each cell is written as a QWORD `{texture_index, texture_set}` at
@@ -76,14 +106,14 @@ The state is a single global instance, filled by the simulation-load step.
 
 ### Centering for Oversized Maps
 
-Identical to the other sync grids: maximum dimension is **256** cells; larger maps are centered with
-`origin = dim/2 - 128`, `effective = origin + 256`.
+Identical to the other sync grids: maximum dimension is **256** cells; for larger grids the header records
+`origin = dim/2 - 128`, `effective = origin + 256`; cell data is still indexed from 0.
 
 ### No Fallback
 
 Unlike `t3SyncCliffLevel` (which derives from the sync heightmap when its file is missing), a failed
-stream open **or** a magic mismatch causes the reader to free its scratch strings and return, leaving the
-grid zeroed. There is no reconstruction path.
+stream open **or** a magic mismatch causes the reader to free its scratch strings and return without touching
+the state. There is no reconstruction path.
 
 ### Cell Accessors
 

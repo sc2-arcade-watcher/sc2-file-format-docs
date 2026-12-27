@@ -4,17 +4,24 @@ Binary terrain cell flags file stored inside SC2Map/SC2Mod archives. Contains a 
 
 ## On-Disk Format
 
-### Header (24 bytes)
+### Header (<!-- generated: size:t3CellFlagsHeader -->24<!-- /generated: size:t3CellFlagsHeader --> bytes)
 
+<!-- generated: struct:t3CellFlagsHeader -->
 ```c
-struct t3CellFlagsHeader {            // 24 bytes
-    /* +0x00 */ uint32  magic;          // 'LFCT' (0x5443464C LE)
-    /* +0x04 */ uint32  version;        // max 102 (0x66)
-    /* +0x08 */ uint8   padding[16];    // zeros
+struct t3CellFlagsHeader {              // 24 bytes (0x18)
+    /* +0x00 */ uint32_t         magic;     // 'LFCT' (0x5443464C)
+    /* +0x04 */ uint32_t         version;   // at most 102; 100 and below use the sparse layout, 101 and 102 the flat byte grid
+    /* +0x08 */ char             _pad[16];  // read with the header, not used
 };
 ```
+<!-- /generated: struct:t3CellFlagsHeader -->
 
-Shorter than other terrain format headers (24 bytes vs 32 bytes). No grid dimensions in the header — dimensions come from the orchestrator function parameters (derived from the heightmap grid).
+<!-- generated: bytes:t3CellFlagsHeader -->
+<img src="img/bytes/t3CellFlagsHeader.svg" alt="Byte map of t3CellFlagsHeader">
+
+<!-- /generated: bytes:t3CellFlagsHeader -->
+
+Shorter than the 32-byte headers of t3HeightMap and t3SyncCliffLevel. No grid dimensions in the header — dimensions come from the orchestrator function parameters (derived from the heightmap grid).
 
 ### Validation Rules
 
@@ -41,7 +48,7 @@ Processing:
 3. Read `old_width` and `flagged_count` from the stream
 4. For each cell index `i`:
    - Compute `col = i % old_width`, `row = i / old_width`
-   - Set `flag_grid[col + row * new_width] |= 0x02`
+   - If `col < new_width` and `row < new_height`, set `flag_grid[col + row * new_width] |= 0x02`
 
 The `0x02` flag (bit 1) marks the cell in the new grid. The legacy format only stores bit 1; all other bits are zero.
 
@@ -61,18 +68,40 @@ Processing:
 
 Total file size: `24 + 8 + width × height` bytes.
 
+### Read order
+
+<!-- generated: stream:t3_cell_flags -->
+**T3CellFlags**
+
+| Field | Type | Count | Versions | Notes |
+|---|---|---|---|---|
+| `header` | `T3CellFlagsHeader` |  | all |  |
+| `old_width` | `u32` |  | up to 100 | width of the grid that the indices refer to |
+| `index_count` | `u32` |  | up to 100 |  |
+| `cell_indices` | `i32` | index_count | up to 100 | each sets flag 0x02 at column index % old_width, row index / old_width, if that cell is inside the terrain grid |
+| `width` | `u32` |  | 101+ |  |
+| `height` | `u32` |  | 101+ |  |
+| `flags` | `raw` | width * height | 101+ | one byte per cell, row by row |
+<!-- /generated: stream:t3_cell_flags -->
+
+Checked on real files: versions 101 and 102; other versions follow the client's reader.
+
 ## In-Memory Layout
 
 The cell flag grid is a flat byte array managed by a `Grid2D` struct:
 
+<!-- generated: struct:Grid2D -->
 ```c
-struct Grid2D {                         // 40 bytes
-    /* +0x00 */ uint32  width;          // grid width (cells)
-    /* +0x04 */ uint32  height;         // grid height (cells)
-    /* +0x18 */ void   *data;           // heap-allocated uint8[width * height]
-    /* +0x20 */ uint8   owns_memory;    // 1 = free data on resize/destroy
+struct Grid2D {                         // 40 bytes (0x28)
+    /* +0x00 */ uint32_t         width;        // grid width in cells
+    /* +0x04 */ uint32_t         height;       // grid height in cells
+    /* +0x08 */ char             _reserved[16];
+    /* +0x18 */ void *           data;         // heap buffer of width * height bytes, one per cell, row-major
+    /* +0x20 */ uint8_t          owns_memory;  // nonzero = data is freed on resize
+    /* +0x21 */ char             _pad[7];
 };
 ```
+<!-- /generated: struct:Grid2D -->
 
 Each cell is a single byte. Flag bits are combined with `|=` during loading and by other terrain subsystems.
 
@@ -81,7 +110,7 @@ Each cell is a single byte. Flag bits are combined with `|=` during loading and 
 The orchestrator passes `(gridWidth - 1, gridHeight - 1)` as the grid dimensions:
 
 ```c
-the `t3CellFlags` reader(
+t3CellFlags_read(                      // descriptive name
     terrain_data + 4336,              // Grid2D struct
     archive_reader,
     *(_DWORD *)(terrain_data + 296) - 1,  // heightmap.sizeX - 1

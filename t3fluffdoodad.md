@@ -6,13 +6,20 @@ Binary terrain decorative prop placement file stored inside SC2Map/SC2Mod archiv
 
 ### Header (24 bytes)
 
+<!-- generated: struct:t3FluffDoodadHeader -->
 ```c
-struct t3FluffDoodadHeader {          // 24 bytes
-    /* +0x00 */ uint32  magic;          // 'DLFT' (0x54464C44 LE)
-    /* +0x04 */ uint32  version;        // 101, 102, or 103
-    /* +0x08 */ uint8   padding[16];    // zeros
+struct t3FluffDoodadHeader {            // 24 bytes (0x18)
+    /* +0x00 */ uint32_t         magic;        // 'DLFT' (0x54464C44)
+    /* +0x04 */ uint32_t         version;      // 101, 102 or 103; each has its own entry layout
+    /* +0x08 */ uint8_t          padding[16];  // read with the header, not used; written as zeros
 };
 ```
+<!-- /generated: struct:t3FluffDoodadHeader -->
+
+<!-- generated: bytes:t3FluffDoodadHeader -->
+<img src="img/bytes/t3FluffDoodadHeader.svg" alt="Byte map of t3FluffDoodadHeader">
+
+<!-- /generated: bytes:t3FluffDoodadHeader -->
 
 ### Validation Rules
 
@@ -23,7 +30,7 @@ The reader enforces:
 
 ### Version 101 — Legacy Group Format
 
-The oldest format uses the shared group+tile hierarchy (same 120-byte `t3HardTileGroup` / 60-byte `t3HardTileTileEntry` structs used by t3HardTile):
+Version 101 fills the same flat array of 12-byte entries as 102 and 103; no groups or tiles are built. Each entry stores names that are read and thrown away.
 
 | Offset | Type | Field |
 |--------|------|-------|
@@ -36,13 +43,11 @@ Per entry (v101):
 |-------|------|-------|
 | 1 | int32 | pos_x |
 | 2 | int32 | pos_y |
-| 3 | uint8 | flag (default 0) |
-| 4 | string | entry name (SSOString80) |
-| 5 | uint32 | skip_count |
-| 6–9 | string × 4 | texture/material names |
-| 10–13 | int32 × 4 | skipped fields |
+| 3 | uint32 | skipped |
+| 4-7 | string x 4 | read and discarded (null-terminated, at most 79 characters each) |
+| 8-11 | int32 x 4 | skipped |
 
-After all entries, the group is finalized via the `t3HardTile` group append routine, which deep-copies the tile array and name into the 120-byte group struct.
+Version 101 stores no flag byte; the entry gets flag 0.
 
 ### Version 102 — Flat Position-Only Format
 
@@ -70,38 +75,65 @@ Per entry: reads `pos_x` (int32), `pos_y` (int32), and `flag` (uint8).
 
 On-disk entry size: 9 bytes.
 
+### Read Order
+
+Every read in file order, as the header `include/sc2/format/t3_fluff_doodad.hpp` does it. Checked on real files: version 103; other versions follow the client's reader.
+
+<!-- generated: stream:t3_fluff_doodad -->
+**T3FluffDoodad**
+
+| Field | Type | Count | Versions | Notes |
+|---|---|---|---|---|
+| `header` | `T3FluffDoodadHeader` |  | all |  |
+| `entry_count` | `u32` |  | all |  |
+| `entries` | `T3FluffDoodadFileEntry` | entry_count | all |  |
+
+**T3FluffDoodadFileEntry**
+
+| Field | Type | Count | Versions | Notes |
+|---|---|---|---|---|
+| `pos_x` | `i32` |  | all |  |
+| `pos_y` | `i32` |  | all |  |
+|  | `u32` |  | up to 101 | read and ignored |
+|  | `strz` | 4 | up to 101 | capped at `80`; read and ignored |
+|  | `u32` | 4 | up to 101 | read and ignored |
+| `flag` | `u8` |  | 103+ | otherwise `0` |
+<!-- /generated: stream:t3_fluff_doodad -->
+
 ## In-Memory Struct
 
 ### t3FluffDoodadEntry (12 bytes)
 
-Used by v102 and v103. Stored in a flat dynamic array with 12-byte stride.
+Used by all three versions. Stored in a flat dynamic array with 12-byte stride.
 
+<!-- generated: struct:t3FluffDoodadEntry -->
 ```c
-struct t3FluffDoodadEntry {           // 12 bytes
-    /* +0x00 */ int32   pos_x;          // cell X coordinate
-    /* +0x04 */ int32   pos_y;          // cell Y coordinate
-    /* +0x08 */ int32   flag;           // v103: uint8 flag stored as int32; v102: always 0
+struct t3FluffDoodadEntry {             // 12 bytes (0xC)
+    /* +0x00 */ int32_t          pos_x;  // cell X coordinate (unverified)
+    /* +0x04 */ int32_t          pos_y;  // cell Y coordinate (unverified)
+    /* +0x08 */ int32_t          flag;   // byte read from the file in version 103; 0 for versions 101 and 102
 };
 ```
+<!-- /generated: struct:t3FluffDoodadEntry -->
 
-The v101 path uses the shared `t3HardTileGroup` (120 B) and `t3HardTileTileEntry` (60 B) structs instead — entries are wrapped in a group hierarchy. This legacy path was abandoned in v102 which moved to flat 12-byte entries.
+Version 101 uses the same 12-byte entry.
 
 ### Array Descriptor
 
-The entry array uses the same `{count, pad, capacity, grow_factor, ptr}` 24-byte descriptor pattern as other terrain arrays. For v102/v103, entries are appended with a dynamic array insert and the array is trimmed to the final count.
+The entry array uses the same `{count, pad, capacity, grow_factor, ptr}` 24-byte descriptor pattern as other terrain arrays. Entries are appended with a dynamic array insert and the array is trimmed to the final count.
 
 ## Version Evolution
 
 | Aspect | v101 | v102 | v103 |
 |--------|------|------|------|
-| Entry struct | 60 B (TileEntry) in 120 B groups | 12 B flat | 12 B flat |
-| Per-entry names | Yes (SSOString80) | No | No |
-| Texture strings | 4 × string per entry | None | None |
-| Flag byte | Yes (uint8) | No (always 0) | Yes (uint8) |
-| Skip fields | 4 × int32 | None | None |
-| Array management | the `t3HardTile` group append routine | DynArray12 | DynArray12 |
+| Entry struct | 12 B flat | 12 B flat | 12 B flat |
+| Per-entry names | No | No | No |
+| Texture strings | 4 per entry, discarded | None | None |
+| Flag byte | No (always 0) | No (always 0) | Yes (uint8) |
+| Skipped 4-byte values | 5 per entry | None | None |
+| Array management | same flat array | same flat array | same flat array |
 
-The v101→v102 transition was a major simplification: dropping the group hierarchy, per-entry names, texture references, and extra fields. v103 then added back the per-entry flag byte.
+Version 102 dropped the 4 strings and the 5 unused integers of version 101; version 103 added the flag byte. No version used groups.
 
 ## Terrain Loading Context
 

@@ -16,16 +16,23 @@ Shares the common painted layer format with [painted-pathing-layer.md](painted-p
 
 ### Header (16 bytes)
 
+<!-- generated: struct:PaintedLayerHeader -->
 ```c
-struct PaintedLayerHeader {
-    /* +0x00 */ int32  bounds_min_x;
-    /* +0x04 */ int32  bounds_min_y;
-    /* +0x08 */ int32  bounds_max_x;
-    /* +0x0C */ int32  bounds_max_y;
+struct PaintedLayerHeader {             // 16 bytes (0x10)
+    /* +0x00 */ int32_t          bounds_min_x;
+    /* +0x04 */ int32_t          bounds_min_y;
+    /* +0x08 */ int32_t          bounds_max_x;
+    /* +0x0C */ int32_t          bounds_max_y;
 };
 ```
+<!-- /generated: struct:PaintedLayerHeader -->
 
-Bounds define the painted region in cell coordinates. If range exceeds 512 in either axis, it is clamped to center ± 256.
+<!-- generated: bytes:PaintedLayerHeader -->
+<img src="img/bytes/PaintedLayerHeader.svg" alt="Byte map of PaintedLayerHeader">
+
+<!-- /generated: bytes:PaintedLayerHeader -->
+
+The four values are read (and clamped to a 512 range) but then not used: paint is applied over the whole terrain grid.
 
 ### Cell Data (512 KB)
 
@@ -33,24 +40,38 @@ Bounds define the painted region in cell coordinates. If range exceeds 512 in ei
 uint8[512 * 512 * 2]   paint_values
 ```
 
-Fixed-size 512×512 grid. Each cell occupies **2 bytes**: a primary and secondary paint value. Read byte-by-byte from the stream. Total: 524,288 bytes.
+Fixed-size 512×512 grid. The grid is indexed in half cells (2 x 2 entries per terrain cell, enough for 256 x 256 cells). Each entry holds 2 bytes, used for the two mask bits of that quarter. Read byte-by-byte from the stream. Total: 524,288 bytes.
 
-Addressing: `paint_values[2 * (cell_x + cell_y * 512)]` — stride 512 (2^9).
+Addressing: `paint_values[2 * (half_x + half_y * 512) + half], half_x = 2 * cell_x + (0 or 1), half_y likewise` — stride 512 (2^9).
+
+### Read Order
+
+Every read in file order, as the header `include/sc2/format/painted_layer.hpp` does it.
+
+<!-- generated: stream:painted_layer -->
+**PaintedLayer**
+
+| Field | Type | Count | Versions | Notes |
+|---|---|---|---|---|
+| `header` | `PaintedLayerHeader` |  | all |  |
+| `paint_values` | `raw` | 524288 | all |  |
+<!-- /generated: stream:painted_layer -->
 
 ## Paint Value → Layer Flag Mapping
 
 Each paint byte is mapped to a creep layer flag via the second 7-entry block in the shared lookup table (layer index 1, byte offset 56 into the table):
 
+<!-- generated: struct:PaintedLayerLookupEntry -->
 ```c
-struct PaintedLayerLookupEntry {      // 8 bytes
-    /* +0x00 */ uint8   paint_value;    // paint byte to match
-    /* +0x01 */ char    _pad[3];
-    /* +0x04 */ int32   layer_flag;     // -1 = sentinel (end of table)
+struct PaintedLayerLookupEntry {        // 8 bytes (0x8)
+    /* +0x00 */ uint8_t          paint_value;  // paint byte to match
+    /* +0x01 */ uint8_t          _pad[3];
+    /* +0x04 */ int32_t          mask_layer;   // index of the terrain mask layer to set (0-15); -1 ends the table
 };
-// Creep layer uses entries at offset 56..111 in the global table
 ```
+<!-- /generated: struct:PaintedLayerLookupEntry -->
 
-The mapping determines which terrain cell bitfield flags are set for creep eligibility. The paint values represent Editor brush types (e.g., "allow creep", "block creep").
+Paint value 1 sets mask layer 7 (file suffix Cpl) and value 2 sets mask layer 8 (suffix Cda); other values set nothing. What the two layers mean is not confirmed.
 
 ## Terrain Cell Layer Context
 

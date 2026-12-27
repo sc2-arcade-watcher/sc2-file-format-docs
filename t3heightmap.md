@@ -4,35 +4,62 @@ Binary terrain heightmap file stored inside SC2Map/SC2Mod archives. Contains per
 
 ## On-Disk Format
 
-### Header (32 bytes)
+### Header (<!-- generated: size:t3HeightMapHeader -->32<!-- /generated: size:t3HeightMapHeader --> bytes)
 
+<!-- generated: struct:t3HeightMapHeader -->
 ```c
-struct t3HeightMapHeader {        // 32 bytes
-    /* +0x00 */ uint32  magic;      // 'HMAP' (0x50414D48 LE)
-    /* +0x04 */ uint32  version;    // must be exactly 101 (0x65)
-    /* +0x08 */ uint32  sizeX;      // terrain grid width (cells)
-    /* +0x0C */ uint32  sizeY;      // terrain grid height (cells)
-    /* +0x10 */ uint8   padding[16];
+struct t3HeightMapHeader {              // 32 bytes (0x20)
+    /* +0x00 */ uint32_t         magic;        // 'HMAP' (0x50414D48)
+    /* +0x04 */ uint32_t         version;      // must be 101
+    /* +0x08 */ uint32_t         sizeX;        // grid width in cells; must equal the terrain width
+    /* +0x0C */ uint32_t         sizeY;        // grid height in cells; must equal the terrain height
+    /* +0x10 */ uint8_t          padding[16];  // read with the header, not used
 };
 ```
+<!-- /generated: struct:t3HeightMapHeader -->
 
-### Cell Data (6 bytes per cell)
+<!-- generated: bytes:t3HeightMapHeader -->
+<img src="img/bytes/t3HeightMapHeader.svg" alt="Byte map of t3HeightMapHeader">
+
+<!-- /generated: bytes:t3HeightMapHeader -->
+
+### Cell Data (<!-- generated: size:t3HeightMapCell -->6<!-- /generated: size:t3HeightMapCell --> bytes per cell)
 
 Immediately follows the header. `sizeX * sizeY` cells in **row-major order** (Y outer loop, X inner loop).
 
+<!-- generated: struct:t3HeightMapCell -->
 ```c
-struct t3HeightMapCell {                // 6 bytes
-    /* +0x00 */ uint16  heightBase;       // primary height (plateau/base elevation)
-    /* +0x02 */ uint16  heightAdjustments;// fine height offset (dents/jitters)
-    /* +0x04 */ uint16  mask;             // terrain layer mask
+struct t3HeightMapCell {                // 6 bytes (0x6)
+    /* +0x00 */ uint16_t         heightBase;         // base height; height = value * quantizeScale - quantizeBias
+    /* +0x02 */ uint16_t         heightAdjustments;  // height offset, scaled the same way and added to the base height
+    /* +0x04 */ uint16_t         mask;               // terrain layer mask, copied unchanged to the vertex grid; 1 when no file is read
 };
 ```
+<!-- /generated: struct:t3HeightMapCell -->
+
+<!-- generated: bytes:t3HeightMapCell -->
+<img src="img/bytes/t3HeightMapCell.svg" alt="Byte map of t3HeightMapCell">
+
+<!-- /generated: bytes:t3HeightMapCell -->
 
 Total file size: `32 + 6 * sizeX * sizeY` bytes.
 
+### Read order
+
+<!-- generated: stream:t3_height_map -->
+**T3HeightMap**
+
+| Field | Type | Count | Versions | Notes |
+|---|---|---|---|---|
+| `header` | `T3HeightMapHeader` |  | all |  |
+| `cells` | `T3HeightMapCell` | header.size_y * header.size_x | all | row by row: index = y * size_x + x |
+<!-- /generated: stream:t3_height_map -->
+
+Checked on real files: version 101; the client's reader accepts no other version.
+
 ### Validation Rules
 
-The reader the `t3HeightMap` reader enforces:
+The `t3HeightMap` reader enforces:
 
 1. `magic == 0x50414D48` ("HMAP" in ASCII, little-endian)
 2. `version == 101` (no range — exactly 101, both `<= 0x65` and `>= 0x65`)
@@ -85,16 +112,18 @@ The community-documented format contains two errors verified against the binary:
 
 ## In-Memory Struct
 
+<!-- generated: struct:t3HeightMap -->
 ```c
-struct t3HeightMap {                    // 28 bytes (minimum; extends further in terrain context)
-    /* +0x00 */ uint32             sizeX;
-    /* +0x04 */ uint32             sizeY;
-    /* +0x08 */ t3HeightMapCell *cells;          // heap-allocated, (sizeX*sizeY+16)&~0xF entries
-    /* +0x10 */ float              quantizeBias;   // from t3Terrain.xml
-    /* +0x14 */ float              quantizeScale;   // from t3Terrain.xml
-    /* +0x18 */ float              standardHeight;  // from t3Terrain.xml
+struct t3HeightMap {                    // 28 bytes (0x1C)
+    /* +0x00 */ uint32_t         sizeX;           // grid width in cells
+    /* +0x04 */ uint32_t         sizeY;           // grid height in cells
+    /* +0x08 */ t3HeightMapCell * cells;          // row-major; (sizeX * sizeY + 16) & ~15 entries allocated
+    /* +0x10 */ float            quantizeBias;    // from t3Terrain.xml; 0.0 if the value does not parse
+    /* +0x14 */ float            quantizeScale;   // from t3Terrain.xml; 0.1 if the value does not parse
+    /* +0x18 */ float            standardHeight;  // from t3Terrain.xml; 8.0 if the value does not parse
 };
 ```
+<!-- /generated: struct:t3HeightMap -->
 
 
 
@@ -114,5 +143,5 @@ The `quantizeBias`, `quantizeScale`, and `standardHeight` parameters are parsed 
 
 - **Reader** (`t3HeightMap`): Reads 32-byte header, validates magic/version/dimensions, streams sizeX*sizeY cells (6 bytes each) into self->cells buffer. Returns 1 always (errors silently leave default cell values).
 
-The vertex-grid initializer takes `sizeX`, `sizeY`, `quantizeScale`, `quantizeBias` and an optional reusable cell buffer, applies the dequantization formula above to every cell, builds the world-space vertex grid and reports the average terrain height. The welding pass iterates the terrain geometry patches and stitches adjacent patches horizontally and vertically to eliminate seams.
+The vertex-grid initializer takes `sizeX`, `sizeY`, `quantizeScale`, `quantizeBias` and an optional reusable cell buffer, applies the dequantization formula above to every cell, builds the world-space vertex grid and reports the average base height (the adjustments are not included). The welding pass iterates the terrain geometry patches and stitches adjacent patches horizontally and vertically to eliminate seams.
 
