@@ -25,10 +25,10 @@ This information is shared discreetly and in good faith with the StarCraft II mo
 | File | Covers |
 |------|--------|
 | [archive-system.md](archive-system.md) | SC2 archive system: archive types (SC2Map/SC2Mod/SC2Campaign/SC2Replay/SC2Archive), **27-slot sub-archive structure** with numbered variants (`<stem>_%03u`), dependency ordering and load pipeline, `-testmod` / `extramods`, **archive priority** (`100*(db_slot+1) + 10*subtype + tier`), file resolution, lookup cache, locale flags, key paths, file-handle slots, VFS path helper catalog and path types |
-| [mpq-format.md](mpq-format.md) | MPQ archive format as used by SC2: header (magic `0x1A51504D`, versions 0–3+, user-data block), hash and block tables, **SC2-specific divergences** from StormLib, archive handle (header-mirror fields), MPQ vs directory mode, archive enumeration |
+| [mpq-format.md](mpq-format.md) | MPQ archive format as used by SC2: header (magic `0x1A51504D`, versions 0–3+, user-data block), hash and block tables, client behaviour worth noting, archive handle (header-mirror fields), MPQ vs directory mode, archive enumeration |
 | [ngdp-casc.md](ngdp-casc.md) | NGDP/CASC content delivery: **`.build.info`** schema, build-config manifest keys, CDN config, fixed vs replay build hashes, download-state machine, streaming modes, CDN URL arguments, ranged streaming fetch, on-disk `.idx`, trace/error-report formats, the **required local file set** (offline gate), the **client local store read side and validation** (bucket rule, unchecked local header, reconstruction-header check, `.idx` bind checks, config / ENCODING / BLTE hash checks) |
 | [casc-config.md](casc-config.md) | CASC config files (build, CDN, patch): plain-text grammar and token census, the **5 build-config fields** read by the game's NGDP code, the full key set of the TACT reader, CDN config archive lists, patch-config keys, function catalog and in-memory config types, real-file census |
-| [encoding-table.md](encoding-table.md) | CASC ENCODING table: **CKey → EKey / ESpec** map, page and entry layout, lookup rules, key-width validation, the handler layer (query and read / write states), function catalog and in-memory types, real-file verification (builds 98745, 94137, 89720) |
+| [encoding-table.md](encoding-table.md) | CASC ENCODING table: **CKey → EKey / ESpec** map, page and entry layout, lookup rules, key widths, the handler layer (query and read / write states), function catalog and in-memory types, real-file verification (builds 98745, 94137, 89720) |
 | [blte.md](blte.md) | BLTE encoded-file container: chunk table, per-chunk stored / compressed / encrypted modes, chunk ciphers (Salsa20, RC4-drop768) and the key-service and keyring chain (no key values), codec objects, streaming decode, function catalog and in-memory decoder / encoder types |
 | [casc-local-store.md](casc-local-store.md) | Local CASC store byte formats (`SC2Data\data`): `data.NNN` segments, the **30-byte local header** (+0x16 lookup3 hash, +0x1A fold with its table), the 16 segment-start reconstruction headers, `.idx` bucket files (**bucket rule**, header, 18 B records, journal slots, generations), `shmem`; an all-entries header census of a client-built store |
 | [depot-cache.md](depot-cache.md) | Battle.net depot cache: cache handles and on-disk naming, depot URL construction, `index`, `s2sites`, `ZpmC`, `.unlk` / `ldpt` / `s2ql` resolution, map image request triggers |
@@ -59,17 +59,17 @@ This information is shared discreetly and in good faith with the StarCraft II mo
 | File | Covers |
 |------|--------|
 | [t3heightmap.md](t3heightmap.md) | t3HeightMap: magic `"HMAP"`, v101, header (32 B) / cell (6 B), dequantization, community corrections |
-| [t3water.md](t3water.md) | t3Water: magic `"WATR"`, **7 versions** (v104–v110), water body / wave record / wave entry layouts, version matrix |
+| [t3water.md](t3water.md) | t3Water: magic `"WATR"`, **7 versions** (v104–v110), water body / water state / entry layouts, version matrix |
 | [t3fluffdoodad.md](t3fluffdoodad.md) | t3FluffDoodad: magic `"DLFT"`, 3 version paths, 12 B entry |
-| [t3hardtile.md](t3hardtile.md) | t3HardTile: magic `"HRDT"`, v102, group→tile hierarchy (group 120 B / tile 60 B), UV-scale and normal validation |
-| [t3cellflags.md](t3cellflags.md) | t3CellFlags: magic `"LFCT"`, two eras (sparse index list v<102 / byte grid v≥102), 24 B header |
+| [t3hardtile.md](t3hardtile.md) | t3HardTile: magic `"HRDT"`, v102, group→tile hierarchy (group 120 B / tile 60 B), scale and normal validation |
+| [t3cellflags.md](t3cellflags.md) | t3CellFlags: magic `"LFCT"`, two layouts (index list up to v100 / byte grid v101–v102), 24 B header |
 | [t3vertcol.md](t3vertcol.md) | t3VertCol: magic `"VTCL"`, v103/v104, header and entry layouts |
 | [t3texturemasks.md](t3texturemasks.md) | t3TextureMasks: magic `"MASK"`, 64 B header, tiled nibble-packed vs raw 16-bit, 8 blend layers, GPU pixel modes, writer |
 | [t3syncheightmap.md](t3syncheightmap.md) | t3SyncHeightMap: compact uint16 grid (257×257) for the deterministic simulation |
-| [t3synccliff.md](t3synccliff.md) | t3SyncCliffLevel: 4-bit cliff-level grid, 16-plane bitmask, fallback derivation from the sync heightmap |
+| [t3synccliff.md](t3synccliff.md) | t3SyncCliffLevel: cliff level per cell in quarter levels, 16-plane bitmask, fallback derivation from the sync heightmap |
 | [t3synctextureinfo.md](t3synctextureinfo.md) | t3SyncTextureInfo: magic `"RTXT"`, up to 64 texture names, texture-set indexed cell grid |
-| [painted-pathing-layer.md](painted-pathing-layer.md) | PaintedPathingLayer: 512×512 pathing paint mask, paint value → passability layer |
-| [painted-creep-layer.md](painted-creep-layer.md) | PaintedCreepLayer: 512×512 creep-eligibility mask |
+| [painted-pathing-layer.md](painted-pathing-layer.md) | PaintedPathingLayer: 512×512 pathing paint mask, paint value → mask layer |
+| [painted-creep-layer.md](painted-creep-layer.md) | PaintedCreepLayer: 512×512 creep paint mask |
 
 ## Structured / XML Formats
 
@@ -77,7 +77,7 @@ This information is shared discreetly and in good faith with the StarCraft II mo
 |------|--------|
 | [t3terrain-xml.md](t3terrain-xml.md) | t3Terrain.xml: element schema, height-map descriptor, texture sets and textures, ramps, cliff sets and doodads, writer order, version gates |
 | [document-info.md](document-info.md) | DocumentInfo XML: `<DocInfo>` schema (ModType, Icon, Dependencies, Screenshots, Preload, PatchNotes, Tutorial), loading with MapInfo, tile→world coordinates |
-| [component-list.md](component-list.md) | ComponentList.SC2Components XML: component manifest, **15 ComponentType FourCCs**, tag variants, entry fields, read filter |
+| [component-list.md](component-list.md) | ComponentList.SC2Components XML: component manifest, **15 ComponentType FourCCs**, tag variants, entry fields, write filter |
 
 ## Text Formats
 
@@ -152,8 +152,39 @@ This information is shared discreetly and in good faith with the StarCraft II mo
 | [loading-and-shutdown.md](loading-and-shutdown.md) | Match end versus next-map reset and process quit, numeric states, nested loading pumps and traced cleanup lifetimes |
 | [include/sc2/frame.hpp](include/sc2/frame.hpp) | Generated frame lanes, guarded phases and fixed-point clock constants as C++17 data (MIT) |
 | [include/sc2/lifecycle.hpp](include/sc2/lifecycle.hpp) | The lifecycle tables as `constexpr` C++17 data, ordering guarantees as `static_assert`s (MIT) |
+| [binary-map.md](binary-map.md) | What the client executable consists of: sections, entropy, share per subsystem, built-in libraries with the kind of evidence, and what is still unknown |
 | [include/sc2/](include/sc2/) | Reference type layouts, one header per domain plus `base.h` and the umbrella `sc2.h`; every size and offset `static_assert`-ed (MIT) |
 | [data/domain-graph-96921.json](data/domain-graph-96921.json) | Domain-to-domain call counts and label precision |
+
+## C++ Readers
+
+Header-only C++20 readers for the binary map files, generated from the same facts as the pages: no dependencies, no exceptions, every read bounds-checked. They return the raw
+file content; what the client does with it afterwards is described on the pages. MIT-licensed.
+
+```cpp
+#include <sc2/format/t3_height_map.hpp>
+auto map = sc2::format::read<sc2::format::T3HeightMap>(bytes);  // std::span<const std::byte>
+if (!map) report(map.err().code, map.err().offset, map.err().field);
+```
+
+| File | Reads | Checked on real files |
+|------|-------|-----------------------|
+| [map_info.hpp](include/sc2/format/map_info.hpp) | [MapInfo](mapinfo.md) v4–v39 | v32, v34, v39 |
+| [document_header.hpp](include/sc2/format/document_header.hpp) | [DocumentHeader](document-header.md) v0–v8 | v8 |
+| [version_file.hpp](include/sc2/format/version_file.hpp) | [`.version`](version-file.md) v0–v2 | v0, v1, v2 |
+| [t3_height_map.hpp](include/sc2/format/t3_height_map.hpp) | [t3HeightMap](t3heightmap.md) v101 | v101 |
+| [t3_vert_col.hpp](include/sc2/format/t3_vert_col.hpp) | [t3VertCol](t3vertcol.md) v103–v104 | v104 |
+| [t3_cell_flags.hpp](include/sc2/format/t3_cell_flags.hpp) | [t3CellFlags](t3cellflags.md) up to v102 | v101, v102 |
+| [t3_hard_tile.hpp](include/sc2/format/t3_hard_tile.hpp) | [t3HardTile](t3hardtile.md) v102 | v102 |
+| [t3_fluff_doodad.hpp](include/sc2/format/t3_fluff_doodad.hpp) | [t3FluffDoodad](t3fluffdoodad.md) v101–v103 | v103 |
+| [t3_texture_masks.hpp](include/sc2/format/t3_texture_masks.hpp) | [t3TextureMasks](t3texturemasks.md) up to v102 | v102 |
+| [t3_water.hpp](include/sc2/format/t3_water.hpp) | [t3Water](t3water.md) v104–v110 | v110 |
+| [painted_layer.hpp](include/sc2/format/painted_layer.hpp) | [PaintedPathingLayer](painted-pathing-layer.md), [PaintedCreepLayer](painted-creep-layer.md) | pathing only |
+| [t3_sync_height_map.hpp](include/sc2/format/t3_sync_height_map.hpp), [t3_sync_cliff_level.hpp](include/sc2/format/t3_sync_cliff_level.hpp), [t3_sync_texture_info.hpp](include/sc2/format/t3_sync_texture_info.hpp) | [t3SyncHeightMap](t3syncheightmap.md), [t3SyncCliffLevel](t3synccliff.md), [t3SyncTextureInfo](t3synctextureinfo.md) | none available |
+| [shader_cache.hpp](include/sc2/format/shader_cache.hpp) | [shader caches](shader-cache-bin.md) format 8 | none available |
+| [helpers.hpp](include/sc2/format/helpers.hpp) | MapInfo integrity value, DocumentHeader dependency texts | 40 maps, 67 texts |
+
+Versions that no real file covers follow the client's reader only.
 
 ## Reference Implementations
 
@@ -162,7 +193,7 @@ All scripts are MIT-licensed, standard-library Python unless noted.
 | File | Covers |
 |------|--------|
 | [scripts/mapinfo_parser.py](scripts/mapinfo_parser.py) | MapInfo binary parser: version-gated fields (v0–v39), integrity-hash check. Validated against 188 map files (187/187 hashes match). |
-| [scripts/sc2_launcher_ipc.py](scripts/sc2_launcher_ipc.py) | Launcher IPC shared-memory utility (Windows): status, launcher-side handshake, UID exchange |
+| [scripts/sc2_launcher_ipc.py](scripts/sc2_launcher_ipc.py) | Launcher IPC shared-memory utility (Windows): status, launcher-side handshake |
 | [scripts/sc2_editor_ipc.py](scripts/sc2_editor_ipc.py) | Game↔Editor IPC driver (Windows; `selftest` anywhere); mutating commands need `--unsafe` |
 | [scripts/sc2_clientapi.py](scripts/sc2_clientapi.py) | Read-only poller for the `-clientapi` `/game` and `/ui` endpoints |
 | [scripts/s2gs_summary.py](scripts/s2gs_summary.py) | `.s2gs` reader: players, build order, score tabs, graph CSV/PNG (matplotlib optional) |
