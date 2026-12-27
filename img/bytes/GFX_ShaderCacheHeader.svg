@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="549" viewBox="0 0 720 549" role="img" data-size="160">
+<title>struct GFX_ShaderCacheHeader: 160 bytes (0xA0)</title><desc>Byte layout, 16 bytes per row. 13 members.</desc>
+<style>
+text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;fill:#191919}
+.title{font-size:14px;font-weight:bold}
+.dim{fill:#5c5c5c}
+.card{fill:#ffffff;stroke:#c2c2c2}
+.f0{fill:#cce3fd;stroke:#1b64be}
+.f1{fill:#eef6fe;stroke:#1b64be}
+.gap{fill:url(#hatch);stroke:#666666;stroke-dasharray:4 2}
+.band{fill:#ffffff;stroke:#666666;stroke-dasharray:2 3}
+.plate{fill:#ffffff}
+.hatchbg{fill:#f2f2f2}
+.hatchline{stroke:#9a9a9a;stroke-width:1.5}
+.rule{stroke:#e7e7e7}
+@media (prefers-color-scheme: dark){
+text{fill:#efefef}
+.dim{fill:#a8a8a8}
+.card{fill:#191919;stroke:#474747}
+.f0{fill:#173d66;stroke:#6aabf1}
+.f1{fill:#14283f;stroke:#6aabf1}
+.gap{stroke:#9c9c9c}
+.band{fill:#191919;stroke:#9c9c9c}
+.plate{fill:#191919}
+.hatchbg{fill:#242424}
+.hatchline{stroke:#666666}
+.rule{stroke:#303030}
+}
+</style>
+<defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="hatchbg" width="7" height="7"/><line class="hatchline" x1="0" y1="0" x2="0" y2="7"/></pattern></defs>
+<rect class="card" x="0.5" y="0.5" width="719" height="548" rx="6"/>
+<text x="8" y="26" class="title">struct GFX_ShaderCacheHeader: 160 bytes (0xA0)</text>
+<text x="8" y="44" class="dim">13 members</text>
+<text x="56" y="64" class="dim" text-anchor="end">offset</text>
+<text x="84" y="64" class="dim" text-anchor="middle">0</text>
+<text x="124" y="64" class="dim" text-anchor="middle">1</text>
+<text x="164" y="64" class="dim" text-anchor="middle">2</text>
+<text x="204" y="64" class="dim" text-anchor="middle">3</text>
+<text x="244" y="64" class="dim" text-anchor="middle">4</text>
+<text x="284" y="64" class="dim" text-anchor="middle">5</text>
+<text x="324" y="64" class="dim" text-anchor="middle">6</text>
+<text x="364" y="64" class="dim" text-anchor="middle">7</text>
+<text x="404" y="64" class="dim" text-anchor="middle">8</text>
+<text x="444" y="64" class="dim" text-anchor="middle">9</text>
+<text x="484" y="64" class="dim" text-anchor="middle">A</text>
+<text x="524" y="64" class="dim" text-anchor="middle">B</text>
+<text x="564" y="64" class="dim" text-anchor="middle">C</text>
+<text x="604" y="64" class="dim" text-anchor="middle">D</text>
+<text x="644" y="64" class="dim" text-anchor="middle">E</text>
+<text x="684" y="64" class="dim" text-anchor="middle">F</text>
+<text x="56" y="94" class="dim" text-anchor="end">0x0</text>
+<rect class="f0" x="65" y="71" width="638" height="38" data-start="0" data-bytes="16"/>
+<text x="384" y="87" text-anchor="middle">reserved</text>
+<text x="384" y="102" text-anchor="middle">16 B</text>
+<text x="56" y="134" class="dim" text-anchor="end">0x10</text>
+<rect class="f1" x="65" y="111" width="158" height="38" data-start="16" data-bytes="4"/>
+<text x="144" y="127" text-anchor="middle">magic</text>
+<text x="144" y="142" text-anchor="middle">4 B</text>
+<rect class="f0" x="225" y="111" width="158" height="38" data-start="20" data-bytes="4"/>
+<text x="304" y="127" text-anchor="middle">format_version</text>
+<text x="304" y="142" text-anchor="middle">4 B</text>
+<rect class="f1" x="385" y="111" width="158" height="38" data-start="24" data-bytes="4"/>
+<text x="464" y="127" text-anchor="middle">sec1_offset</text>
+<text x="464" y="142" text-anchor="middle">4 B</text>
+<rect class="f0" x="545" y="111" width="158" height="38" data-start="28" data-bytes="4"/>
+<text x="624" y="127" text-anchor="middle">sec1_size</text>
+<text x="624" y="142" text-anchor="middle">4 B</text>
+<text x="56" y="174" class="dim" text-anchor="end">0x20</text>
+<rect class="f1" x="65" y="151" width="158" height="38" data-start="32" data-bytes="4"/>
+<text x="144" y="167" text-anchor="middle">blob_offset</text>
+<text x="144" y="182" text-anchor="middle">4 B</text>
+<rect class="f0" x="225" y="151" width="158" height="38" data-start="36" data-bytes="4"/>
+<text x="304" y="167" text-anchor="middle">blob_total_size</text>
+<text x="304" y="182" text-anchor="middle">4 B</text>
+<rect class="f1" x="385" y="151" width="158" height="38" data-start="40" data-bytes="4"/>
+<text x="464" y="167" text-anchor="middle">index_offset</text>
+<text x="464" y="182" text-anchor="middle">4 B</text>
+<rect class="f0" x="545" y="151" width="158" height="38" data-start="44" data-bytes="4"/>
+<text x="624" y="167" text-anchor="middle">index_size</text>
+<text x="624" y="182" text-anchor="middle">4 B</text>
+<text x="56" y="214" class="dim" text-anchor="end">0x30</text>
+<rect class="f1" x="65" y="191" width="158" height="38" data-start="48" data-bytes="4"/>
+<text x="144" y="207" text-anchor="middle">profile_count</text>
+<text x="144" y="222" text-anchor="middle">4 B</text>
+<rect class="f0" x="225" y="191" width="158" height="38" data-start="52" data-bytes="4"/>
+<text x="304" y="207" text-anchor="middle">cache_version</text>
+<text x="304" y="222" text-anchor="middle">4 B</text>
+<rect class="f1" x="385" y="191" width="158" height="38" data-start="56" data-bytes="4"/>
+<text x="464" y="207" text-anchor="middle">stamp</text>
+<text x="464" y="222" text-anchor="middle">4 B</text>
+<rect class="f0" x="545" y="191" width="158" height="38" data-start="60" data-bytes="4"/>
+<text x="624" y="214" text-anchor="middle">… profile_sig</text>
+<text x="56" y="254" class="dim" text-anchor="end">0x40</text>
+<rect class="f0" x="65" y="231" width="638" height="38" data-start="64" data-bytes="16"/>
+<text x="384" y="247" text-anchor="middle">profile_sig</text>
+<text x="384" y="262" text-anchor="middle">25 × 4 B</text>
+<rect class="band" x="65" y="271" width="638" height="20" data-start="80" data-bytes="80"/>
+<text x="384" y="285" class="dim" text-anchor="middle">⋮ profile_sig continues: 0x50–0x9F (80 B) not drawn</text>
+<text x="8" y="322" class="dim">#</text>
+<text x="44" y="322" class="dim">offset</text>
+<text x="116" y="322" class="dim">size</text>
+<text x="200" y="322" class="dim">name</text>
+<text x="420" y="322" class="dim">type</text>
+<line class="rule" x1="8" y1="327" x2="712" y2="327"/>
+<text x="8" y="343">1</text>
+<text x="44" y="343">0x0</text>
+<text x="116" y="343">16 B</text>
+<text x="200" y="343">reserved</text>
+<text x="420" y="343">uint8_t[16]</text>
+<text x="8" y="359">2</text>
+<text x="44" y="359">0x10</text>
+<text x="116" y="359">4 B</text>
+<text x="200" y="359">magic</text>
+<text x="420" y="359">uint32_t</text>
+<text x="8" y="375">3</text>
+<text x="44" y="375">0x14</text>
+<text x="116" y="375">4 B</text>
+<text x="200" y="375">format_version</text>
+<text x="420" y="375">uint32_t</text>
+<text x="8" y="391">4</text>
+<text x="44" y="391">0x18</text>
+<text x="116" y="391">4 B</text>
+<text x="200" y="391">sec1_offset</text>
+<text x="420" y="391">uint32_t</text>
+<text x="8" y="407">5</text>
+<text x="44" y="407">0x1C</text>
+<text x="116" y="407">4 B</text>
+<text x="200" y="407">sec1_size</text>
+<text x="420" y="407">uint32_t</text>
+<text x="8" y="423">6</text>
+<text x="44" y="423">0x20</text>
+<text x="116" y="423">4 B</text>
+<text x="200" y="423">blob_offset</text>
+<text x="420" y="423">uint32_t</text>
+<text x="8" y="439">7</text>
+<text x="44" y="439">0x24</text>
+<text x="116" y="439">4 B</text>
+<text x="200" y="439">blob_total_size</text>
+<text x="420" y="439">uint32_t</text>
+<text x="8" y="455">8</text>
+<text x="44" y="455">0x28</text>
+<text x="116" y="455">4 B</text>
+<text x="200" y="455">index_offset</text>
+<text x="420" y="455">uint32_t</text>
+<text x="8" y="471">9</text>
+<text x="44" y="471">0x2C</text>
+<text x="116" y="471">4 B</text>
+<text x="200" y="471">index_size</text>
+<text x="420" y="471">uint32_t</text>
+<text x="8" y="487">10</text>
+<text x="44" y="487">0x30</text>
+<text x="116" y="487">4 B</text>
+<text x="200" y="487">profile_count</text>
+<text x="420" y="487">uint32_t</text>
+<text x="8" y="503">11</text>
+<text x="44" y="503">0x34</text>
+<text x="116" y="503">4 B</text>
+<text x="200" y="503">cache_version</text>
+<text x="420" y="503">uint32_t</text>
+<text x="8" y="519">12</text>
+<text x="44" y="519">0x38</text>
+<text x="116" y="519">4 B</text>
+<text x="200" y="519">stamp</text>
+<text x="420" y="519">uint32_t</text>
+<text x="8" y="535">13</text>
+<text x="44" y="535">0x3C</text>
+<text x="116" y="535">25 × 4 B</text>
+<text x="200" y="535">profile_sig</text>
+<text x="420" y="535">uint32_t[25]</text>
+</svg>
