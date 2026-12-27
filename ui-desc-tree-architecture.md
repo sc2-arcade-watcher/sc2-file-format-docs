@@ -96,8 +96,8 @@ used by layout paths.
 | Mode | Behaviour |
 |---|---|
 | 0 (default) | Find child by name; if absent, search the base-description (`template=`) chain |
-| 1 | First child with that name in sibling order |
-| 2 | Last child with that name in sibling order |
+| 1 | First direct child with that name; if only the template chain has it, a local override node is created and attached to the template as its base |
+| 2 | Last direct child with that name; if only the template chain has it, a local override node is created and the template's children and properties are merged into it |
 | 3 | Direct children only, no template chain |
 
 ### 4.2 Enclosing file
@@ -120,22 +120,29 @@ ancestor that is a file node. If none is found it reports `DescNotFoundWithinFil
 
 Observed on 96921. A description node is about 120 bytes (0x78):
 
+<!-- generated: struct:DescNode -->
 ```c
-struct DescNode {                   // 0x78 bytes
+struct DescNode {                       // 120 bytes (0x78)
     /* +0x00 */ (object header, 8 bytes)
-    /* +0x08 */ uintptr_t   sibling_prev;     // tagged pointer: previous sibling in the parent's child list
-    /* +0x10 */ uintptr_t   sibling_next;     // tagged pointer: next sibling in the parent's child list
-    /* +0x18 */ DescNode   *parent;           // parent node (walked by $parent, $layer)
-    /* +0x20 */ uintptr_t   children_head_a;  // tagged pointer: child list A (sparse)
-    /* +0x28 */ uintptr_t   children_head_b;  // tagged pointer: child list B, the list holding the children (file nodes under the root)
-    /* +0x30 */ void       *type_info;        // pre-resolved frame type; its first field is the interned type-name handle
-    /* +0x38 */ DescNode   *base_desc;        // template inheritance chain (template= attribute)
-    /* +0x40 */ uint32_t    prop_count;       // property entries set by this node itself
-    /* +0x50 */ DescProp  **props;            // array of pointers to property entries
-    /* +0x58 */ void       *name_signal;      // pointer to the name handle (the name string is at +0x18 of that object)
-    /* +0x70 */ uint32_t    node_state;       // state flags (bit meanings not described here)
+    /* +0x08 */ uint64_t         sibling_prev;  // tagged pointer: previous sibling in the parent's child list
+    /* +0x10 */ uint64_t         sibling_next;  // tagged pointer: next sibling in the parent's child list
+    /* +0x18 */ DescNode *       parent;        // parent node (walked by $parent, $layer)
+    /* +0x20 */ uint64_t         last_child;    // tagged link to the last child; updated on every append
+    /* +0x28 */ uint64_t         first_child;   // tagged link to the first child, head of the single child list (file nodes under the root)
+    /* +0x30 */ void *           type_info;     // pre-resolved frame type; its first field is the interned type-name handle
+    /* +0x38 */ DescNode *       base_desc;     // template inheritance chain (template= attribute)
+    /* +0x40 */ uint32_t         prop_count;    // property entries set by this node itself
+    /* +0x44 */ uint32_t         _pad_44;
+    /* +0x48 */ uint64_t         _pad_48;
+    /* +0x50 */ void **          props;         // array of pointers to property entries
+    /* +0x58 */ void *           name;          // pointer to the frame's name handle; the name string is at +0x18 of that object; null means empty
+    /* +0x60 */ uint64_t         _pad_60;
+    /* +0x68 */ uint64_t         _pad_68;
+    /* +0x70 */ uint32_t         node_state;    // state flag bits
+    /* +0x74 */ uint32_t         _pad_74;
 };
 ```
+<!-- /generated: struct:DescNode -->
 
 **Tagged pointers.** The low 2 bits of a list link encode its state: `0` = plain pointer, `1` = end of chain,
 `2` = redirect. A plain link points 8 bytes into the target, so `node = link - 8`. Decoding the children list at
@@ -148,14 +155,18 @@ strings: `sso[0] >> 2` is the length, `sso[1] & 2` marks a heap buffer, data sta
 
 **Property entries.** `props` lists entries, each a typed value object:
 
+<!-- generated: struct:DescPropEntry -->
 ```c
-struct DescPropEntry {              // partial
+struct DescPropEntry {                  // 32 bytes (0x20)
     /* +0x00 */ (object header, 8 bytes)
-    /* +0x08 */ void       *name_signal;  // name handle; string at +0x18 of the handle
-    /* +0x10 */ uint16_t    flags;        // bit0 set, bit4 bound / reference (the binding text is kept in a side table)
-    /* +0x18 */ value;                    // string types: interned handle; numeric types: stored inline
+    /* +0x08 */ void *           name_signal;  // property name handle; the string is at +0x18 of the handle
+    /* +0x10 */ uint16_t         flags;        // bit 0 = property is set; bit 4 = bound or reference (binding text kept in a side table) (unverified)
+    /* +0x12 */ uint16_t         _pad_12;
+    /* +0x14 */ uint32_t         _pad_14;
+    /* +0x18 */ uint64_t         value;        // strings: interned handle; numbers: stored inline
 };
 ```
+<!-- /generated: struct:DescPropEntry -->
 
 Operations shared by the value types: type id (must equal the property class's descriptor id), parse from XML
 attributes, serialize, set from text (strips a shortcut prefix, then notifies the owner of the change), append text, and
@@ -165,18 +176,20 @@ A property is applied to a live frame by looking up the frame's descriptor for i
 bindings, then calling its apply-to-frame operation. Animation controllers use the same path at runtime.
 
 The registry that indexes file nodes for the `$Name` lookup (section 4) stores 40-byte entries chained through an
-intrusive list:
+intrusive list; the key hash is a Jenkins hash:
 
+<!-- generated: struct:FileDescRegistryEntry -->
 ```c
-struct FileDescRegistryEntry {      // 40 bytes
+struct FileDescRegistryEntry {          // 40 bytes (0x28)
     /* +0x00 */ (object header, 8 bytes)
-    /* +0x08 */ uint32_t key_hash;     // Jenkins hash of the key node
-    /* +0x0C */ uint32_t _pad;
-    /* +0x10 */ void    *key_node;     // the key node (reference counted)
-    /* +0x18 */ void    *list_next;    // intrusive chain; bit 0 = sentinel
-    /* +0x20 */ void    *file_desc;    // the file node (the value)
+    /* +0x08 */ uint32_t         key_hash;   // hash of the key, copied from the key object
+    /* +0x0C */ char             _pad[4];
+    /* +0x10 */ void *           key_node;   // the key object (reference counted)
+    /* +0x18 */ void *           list_next;  // next link of the hash chain; bit 0 marks the end
+    /* +0x20 */ void *           file_desc;  // the file node (the value)
 };
 ```
+<!-- /generated: struct:FileDescRegistryEntry -->
 
 The registry's bucket count is a power of two (mask = count - 1); lookup is by (hash, node). The layer class that
 terminates `$layer` is 584 bytes.

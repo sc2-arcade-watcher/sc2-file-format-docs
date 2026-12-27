@@ -12,37 +12,52 @@ with two routes, `poll` and `file`.
 One block of 5,016 bytes, created during engine start-up (after the graphics device and the Battle.net session) and
 released in the normal shutdown sequence.
 
+<!-- generated: struct:TelemetryContext -->
 ```c
-struct TelemetryContext {                 // 5,016 bytes (0x1398)
-    /* +0x0000 */ uint8_t  enabled;          // master switch; 0 disables every metric
-    /* +0x0001 */ uint8_t  debug_mode;       // FPS report interval 60 s instead of 300 s
-    /* +0x0002 */ uint8_t  _pad[6];
-    /* +0x0008 */ TelemetryMetricSlot slots[45];   // one slot per metric id, 104 bytes each
-    /* +0x1250 */ uint8_t  perf_icons[304];  // 19 performance-notifier icons, 16 bytes each
-    /* +0x1380 */ void    *ring_storage;     // one heap block backing every FPS ring
-    /* +0x1388 */ void    *perf_notifier_a;
-    /* +0x1390 */ void    *perf_notifier_b;
+struct TelemetryContext {               // 5016 bytes (0x1398)
+    /* +0x0000 */ uint8_t          enabled;                 // master switch; 0 disables every metric
+    /* +0x0001 */ uint8_t          debug_mode;              // non-zero: report interval 60 s instead of 300 s
+    /* +0x0002 */ uint8_t          _pad[6];
+    /* +0x0008 */ TelemetryMetricSlot slots[45];            // one slot per metric id
+    /* +0x1250 */ uint8_t          perf_icons[304];         // 19 notifier icon entries of 16 bytes: descriptor pointer and texture handle
+    /* +0x1380 */ void *           ring_storage;            // one heap block holding the sample rings of all slots
+    /* +0x1388 */ void *           icon_background_yellow;  // texture handle of the yellow notifier icon background
+    /* +0x1390 */ void *           icon_background_red;     // texture handle of the red notifier icon background
 };
 ```
+<!-- /generated: struct:TelemetryContext -->
 
 ### Metric slot
 
-Each metric id `n` owns the 104-byte slot at `context + 8 + 104 * n`. Only the fields below are confirmed by the
-code that updates them; the rest of the slot holds the descriptor reference, the FPS ring bookkeeping (capacity, ring
-pointer, entry count) and the FPS window state (average, peak, occurrence count, last tick, status) at offsets that are
-not pinned down.
+Each metric id `n` owns the 104-byte slot at `context + 8 + 104 * n`. It holds the descriptor reference, the sample
+ring (pointer, length, write index) and the report window state (average, peaks, severe count, last ticks, status).
 
+<!-- generated: struct:TelemetryMetricSlot -->
 ```c
 struct TelemetryMetricSlot {            // 104 bytes (0x68)
-    /* +0x00 */ uint8_t   _unk_00[8];
-    /* +0x08 */ uint8_t   enabled;          // per-metric switch
-    /* +0x09 */ uint8_t   _unk_09[31];
-    /* +0x28 */ int64_t   accumulator;      // 64-bit atomic sum of reported values / timed durations
-    /* +0x30 */ uint8_t   _unk_30[44];
-    /* +0x5C */ int32_t   ref_count;        // nesting count of a timed section
-    /* +0x60 */ uint64_t  start_timestamp;  // high-resolution tick when the section was entered
+    /* +0x00 */ void *           descriptor;
+    /* +0x08 */ uint8_t          enabled;          // per-metric switch
+    /* +0x09 */ uint8_t          _pad_9[3];
+    /* +0x0C */ uint32_t         status_class;
+    /* +0x10 */ int32_t          value_kind;
+    /* +0x14 */ uint32_t         _pad_14;
+    /* +0x18 */ void *           ring;
+    /* +0x20 */ uint32_t         ring_length;
+    /* +0x24 */ uint32_t         write_index;
+    /* +0x28 */ int64_t          accumulator;      // atomic sum of reported values or timed ticks; read and zeroed each frame for enabled slots
+    /* +0x30 */ double           average;
+    /* +0x38 */ uint32_t         last_tick;
+    /* +0x3C */ uint32_t         _pad_3C;
+    /* +0x40 */ double           peak;
+    /* +0x48 */ uint32_t         severe_count;
+    /* +0x4C */ uint32_t         _pad_4C;
+    /* +0x50 */ double           peak2;
+    /* +0x58 */ uint32_t         last_report_tick;
+    /* +0x5C */ int32_t          ref_count;        // nesting count of a timed section
+    /* +0x60 */ uint64_t         start_timestamp;  // high-resolution tick taken when the nesting count went from 0 to 1
 };
 ```
+<!-- /generated: struct:TelemetryMetricSlot -->
 
 ## Reporting operations
 
@@ -51,9 +66,9 @@ struct TelemetryMetricSlot {            // 104 bytes (0x68)
 - **Timed section:** *start* increments `ref_count` atomically and stores the current high-resolution tick when the
   count goes from 0 to 1; *stop* decrements it and, when the count returns to 0, adds the elapsed ticks to the
   accumulator. Nested start/stop pairs therefore measure the outermost span only.
-- **Frame delta (once per frame):** for every active FPS slot the frame rate is written into the slot's ring buffer,
-  the rolling average is recomputed, and the frame is classified as *critical* (below the critical threshold), *low*
-  (below the low threshold) or *normal*. The peak within the window and the count of normal frames are tracked; once
+- **Frame delta (once per frame):** for every active FPS slot a per-metric value (derived from the accumulator and the frame duration according to the metric's kind) is written into the slot's ring buffer,
+  the rolling average is recomputed, and the frame is classified as *normal* (below the first threshold), *warning*
+  (from the first threshold up to the second) or *severe* (at or above the second). The peak within the window and the count of severe frames are tracked; once
   the report interval has elapsed (300 s, or 60 s in debug mode) a report fires and the window resets.
 - **FPS report:** a log line of the form
   `PerfNotifier: [<name>] [<tag>] Occurrences [<count>] <average>] Peak [<peak>]`, suppressed in headless /
@@ -98,7 +113,7 @@ An 80-byte record filled from the process memory-statistics source when it is av
 | 56 | 2 × qword | peak commit |
 | 72 | uint32 | current commit |
 
-All fields are zero and `valid` is false when no statistics source exists.
+When no statistics source exists, `valid` is false, offsets 4 and 8 hold `0x7FFFFFFF` and the other fields are zero.
 
 ## Battle.net SDK request callback
 

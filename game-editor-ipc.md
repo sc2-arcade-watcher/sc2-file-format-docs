@@ -51,95 +51,175 @@ The game dispatches at most one command per frame and not on its first frame. Co
 
 Layout of the 0x2000-byte mapped region (the header of the handshake above, then the stream):
 
+<!-- generated: struct:GameEditorShm -->
 ```c
-struct GameEditorShm {
-    /* +0x00 */ uint32  state;          // 3 = live command present / region active
-    /* +0x04 */ uint32  target_mode;    // consumer: 1 = editor, 2 = game, 0 = free
-    /* +0x08 */ uint8   payload[0x1FF8];   // 8,184 bytes of command stream
+struct GameEditorShm {                  // 8192 bytes (0x2000)
+    /* +0x0000 */ uint32_t         state;          // 3 = a live command is present
+    /* +0x0004 */ uint32_t         target_mode;    // role of the consumer: 1 = editor, 2 = game, 0 = free
+    /* +0x0008 */ uint8_t          payload[8184];  // command stream, 8,184 bytes
 };
 ```
+<!-- /generated: struct:GameEditorShm -->
 
 Each process wraps a mapping in a small helper object (24 bytes) and keeps two of them, inbox and outbox, in its channel
 object (inbox at `+0x08`, outbox at `+0x10`):
 
+<!-- generated: struct:NamedSharedMem -->
 ```c
-struct NamedSharedMem {              // 24 bytes
-    /* +0x00 */ uint32  size;                   // mapped region size (0x2000)
-    /* +0x04 */ char    _pad[4];
-    /* +0x08 */ void   *mapped_view;            // MapViewOfFile base pointer
-    /* +0x10 */ HANDLE  file_mapping_handle;    // CreateFileMappingW handle
+struct NamedSharedMem {                 // 24 bytes (0x18)
+    /* +0x00 */ uint32_t         size;                 // mapped region size (0x2000)
+    /* +0x04 */ char             _pad[4];
+    /* +0x08 */ void *           mapped_view;          // base pointer of the mapped view
+    /* +0x10 */ void *           file_mapping_handle;  // handle of the file mapping
 };
 ```
+<!-- /generated: struct:NamedSharedMem -->
 
-Commands are staged in 128 slots, organised as 16 groups of 8 chained slots. Each slot is 7,072 bytes (884 QWORDs): a
+Commands are staged in 128 slots. Each slot is 7,072 bytes (884 QWORDs): a
 16-byte list-node header followed by the in-memory command object. The list links are tagged in their low 2 bits
-(`00` free, `01` list-tail sentinel, `10` in use, `11` in use and sentinel). The editor builds the identical structure.
+(`00` plain link, bit 0 set = end of list, otherwise a redirect). The editor builds the identical structure.
 
+<!-- generated: struct:SlotNode -->
 ```c
-struct SlotNode {                  // 7,072 bytes
-    /* +0x00 */ uintptr_t prev;    // bits [1:0]: state tag
-    /* +0x08 */ uintptr_t next;
-    /* +0x10 */ GameEditorCommand cmd;   // 7,056 bytes
+struct SlotNode {                       // 7072 bytes (0x1BA0)
+    /* +0x0000 */ uint64_t         prev;  // tagged list link; low 2 bits: 0 = plain pointer, bit 0 = end of list; the list a slot is on tells free from pending
+    /* +0x0008 */ uint64_t         next;
+    /* +0x0010 */ GameEditorCommand cmd;  // the queued command (7,056 bytes)
 };
 ```
+<!-- /generated: struct:SlotNode -->
 
 The in-memory command object (7,056 bytes) is what the stream encoder walks; the wire carries only the fields each code
 needs, in the order of the per-command table below. Struct dword index `N` is byte offset `N*4`; in the wire tables
 the "cmd dword" column gives it. Fields are named by role where known and by offset otherwise.
 
+<!-- generated: struct:GameEditorCommand -->
 ```c
-struct GameEditorCommand {                         // 7,056 bytes
-    /* +0x0000 */ int32    command_code;            // -1 = unset; dispatch value (0..13)
-    /* +0x0008 */ SSOString260  primary_path;       // map / mod path (272 bytes: 0x0008..0x0117)
-    /* +0x0118 */ uint32  fixedseed;                // code 1: bool
-    /* +0x011C */ uint32  seedvalue;                // code 1
-    /* +0x0120 */ uint32  testtype;                 // code 1
-    /* +0x0124 */ uint8   difficulty;               // code 1
-    /* +0x0125 */ uint8   speed;                    // code 1
-    /* +0x0126 */ uint8   _pad_126[2];
-    /* +0x0128 */ SSOString260  secondary_path;     // code 1 strings: +0x128 / +0x238 / +0x348
-    /* +0x0238 */ SSOString260  third_path;
-    /* +0x0348 */ SSOString260  fourth_path;
-    /* +0x0458 */ uint32  scene_mask;               // code 2: which parts of the scene block are set
-    /* +0x0460 */ uint8   scene_settings[744];      // code 2: scene / lighting settings (3 x 48 B, 4 x 96 B, bools, floats)
-    /* +0x0748 */ uint32  scene_entry_count;        // code 2
-    /* +0x074C */ uint8   scene_entries[0xC00];     // code 2: 256 x {int32 id (-1 = unused); uint32; uint32}; meaning unknown
-    /* +0x134C */ uint8   _pad_134C[4];
-    /* +0x1350 */ int32   cursor_delta;             // codes 3 / 4
-    /* +0x1354 */ uint32  look_active;              // codes 3 / 4
-    /* +0x1358 */ float   position[2];              // codes 3 / 4
-    /* +0x1360 */ float   camera_params[18];        // codes 3 / 4 (table below)
-    /* +0x13A8 */ uint8   input_struct[0x90];       // code 5: dword; SSOString80 at +8; count at +96 with 128-byte items; count at +120 with 104-byte items
-    /* +0x1438 */ uint32  array_b_count;            // code 5: array B, 84-byte elements
-    /* +0x1448 */ void   *array_b_data;
-    /* +0x1450 */ uint32  array_c_count;            // code 5: array C, 20-byte elements
-    /* +0x1460 */ void   *array_c_data;
-    /* +0x1468 */ uint32  code7_op;                 // code 7
-    /* +0x1470 */ SSOString260  code7_path;         // code 7
-    /* +0x1578 */ uint32  code7_count;              // code 7
-    /* +0x1588 */ void   *code7_items;              // code 7: 288-byte items
-    /* +0x1590 */ ReverbSlotWire reverb;            // 88 B: codes 11 / 13 reverb body (not camera bounds)
-    /* +0x15E8 */ SSOString128  field_15E8;
-    /* +0x1670 */ int32   field_1670;               // default: -1
-    /* +0x1678 */ SSOString128  field_1678;
-    /* +0x1700 */ SSOString128  field_1700;
-    /* +0x1788 */ SSOString1024 large_buffer;       // command-line args or large text
+struct GameEditorCommand {              // 7056 bytes (0x1B90)
+    /* +0x0000 */ int32_t          command_code;         // command code; -1 = unset
+    /* +0x0004 */ char             _pad_4[4];
+    /* +0x0008 */ SSOString260     primary_path;         // map or mod path
+    /* +0x0118 */ uint32_t         fixedseed;            // code 1: non-zero requests a fixed seed
+    /* +0x011C */ uint32_t         seedvalue;            // code 1: seed used with fixedseed
+    /* +0x0120 */ uint32_t         testtype;             // code 1: test type
+    /* +0x0124 */ uint8_t          speed;                // code 1: game speed 0-4; larger values leave the default 2
+    /* +0x0125 */ uint8_t          difficulty;           // code 1: difficulty
+    /* +0x0126 */ char             _pad_126[2];
+    /* +0x0128 */ SSOString260     secondary_path;       // code 1: test-config file path; the two following strings are the test-mod parts
+    /* +0x0238 */ SSOString260     third_path;
+    /* +0x0348 */ SSOString260     fourth_path;
+    /* +0x0458 */ uint32_t         scene_mask;           // code 2: mask of the game-instance types to apply the block to
+    /* +0x045C */ char             _pad_45C[4];
+    /* +0x0460 */ char             scene_settings[744];  // code 2: scene settings block (includes 3 x 48 B and 4 x 96 B records)
+    /* +0x0748 */ uint32_t         scene_entry_count;    // code 2: entry count
+    /* +0x074C */ uint8_t          scene_entries[3072];  // code 2: 256 x {int32 id (-1 = unused); uint32; uint32}; meaning unknown (unverified)
+    /* +0x134C */ char             _pad_134C[4];
+    /* +0x1350 */ int32_t          cursor_delta;         // codes 3 / 4: non-zero makes the position relative to the cursor's world position
+    /* +0x1354 */ uint32_t         look_active;          // codes 3 / 4: look / track mode flag
+    /* +0x1358 */ int32_t          position[2];          // codes 3 / 4: position in fixed point, value x 4096
+    /* +0x1360 */ int32_t          camera_params[18];    // codes 3 / 4: camera values in fixed point, value x 4096
+    /* +0x13A8 */ uint8_t          input_struct[144];    // code 5: dword; 80-capacity string at +8; count at +96 with 128-byte items; count at +120 with 104-byte items (unverified)
+    /* +0x1438 */ uint32_t         array_b_count;        // code 5: element count of array B (84-byte elements)
+    /* +0x143C */ char             _pad_143C[12];
+    /* +0x1448 */ void *           array_b_data;
+    /* +0x1450 */ uint32_t         array_c_count;        // code 5: element count of array C (20-byte elements)
+    /* +0x1454 */ char             _pad_1454[12];
+    /* +0x1460 */ void *           array_c_data;
+    /* +0x1468 */ uint32_t         code7_op;             // code 7: operation; only 0 does anything
+    /* +0x146C */ char             _pad_146C[4];
+    /* +0x1470 */ char             code7_path[264];      // code 7: path to select in the layout tree view (capacity 256)
+    /* +0x1578 */ uint32_t         code7_count;          // code 7: number of 288-byte items
+    /* +0x157C */ char             _pad_157C[12];
+    /* +0x1588 */ void *           code7_items;          // code 7: array of 288-byte items
+    /* +0x1590 */ ReverbSlotWire   reverb;               // codes 11 / 13: reverb body (88 bytes)
+    /* +0x15E8 */ char             field_15E8[136];
+    /* +0x1670 */ int32_t          field_1670;           // default -1; use unknown
+    /* +0x1674 */ char             _pad_1674[4];
+    /* +0x1678 */ char             field_1678[136];
+    /* +0x1700 */ char             field_1700[136];
+    /* +0x1788 */ char             large_buffer[1032];   // large text string (capacity 1024) (unverified)
 };
 ```
+<!-- /generated: struct:GameEditorCommand -->
 
-The UI-layout editor session targeted by code 7 is a 1,632-byte object (partial layout; the rest is mostly pointers to
-child frames of the editor panel):
+The UI-layout editor session targeted by code 7 is a 1,632-byte object (named fields only; most are pointers to child
+frames of the editor panel):
 
+<!-- generated: struct:CUIEditorLayer -->
 ```c
-struct CUIEditorLayer {            // 1,632 bytes, partial
-    /* +0x022C */ uint32 flags;            // bit0 session open, bit1 panel notified
-    /* +0x02D8 */ void  *hover_frame;      // frame under the cursor
-    /* +0x02F0 */ void  *info_tooltip;     // tooltip frame showing the hovered frame's info
-    /* +0x0388 */ void  *editor_panel;
-    /* +0x0490 */ void  *frame_tree_view;
-    /* +0x0498 */ void  *desc_tree_view;
+struct CUIEditorLayer {                 // 1632 bytes (0x660)
+    /* +0x000 */ (object header, 8 bytes)
+    /* +0x008 */ char             clayer_base[548];
+    /* +0x22C */ uint32_t         state_flags;   // bit 0 = session initialised on first command, bit 1 = editor panel activated; further bits gate the info tooltip
+    /* +0x230 */ uint32_t         frame_sel_count;
+    /* +0x234 */ char             _pad_234[12];
+    /* +0x240 */ void *           frame_sel_array;
+    /* +0x248 */ char             _pad_248[24];
+    /* +0x260 */ int32_t          grid_spacing;
+    /* +0x264 */ char             _pad_264[12];
+    /* +0x270 */ uint32_t         marquee_count;
+    /* +0x274 */ char             _pad_274[12];
+    /* +0x280 */ void *           marquee_array;
+    /* +0x288 */ char             _pad_288[80];
+    /* +0x2D8 */ void *           hover_frame;   // frame that the info tooltip describes (unverified)
+    /* +0x2E0 */ int32_t          hover_sel_idx;
+    /* +0x2E4 */ char             _pad_2E4[12];
+    /* +0x2F0 */ void *           info_tooltip;  // info tooltip object
+    /* +0x2F8 */ char             _pad_2F8[32];
+    /* +0x318 */ uint32_t         undo_count;
+    /* +0x31C */ char             _pad_31C[12];
+    /* +0x328 */ void *           undo_array;
+    /* +0x330 */ int32_t          undo_index;
+    /* +0x334 */ char             _pad_334[84];
+    /* +0x388 */ void *           editor_panel;
+    /* +0x390 */ void *           top_panel;
+    /* +0x398 */ void *           title_label;
+    /* +0x3A0 */ void *           collapse_top_button;
+    /* +0x3A8 */ void *           explore_file_button;
+    /* +0x3B0 */ void *           left_panel;
+    /* +0x3B8 */ void *           toggle_grid_button;
+    /* +0x3C0 */ void *           toggle_snap_to_grid_button;
+    /* +0x3C8 */ void *           align_top_button;
+    /* +0x3D0 */ void *           align_left_button;
+    /* +0x3D8 */ void *           align_bottom_button;
+    /* +0x3E0 */ void *           align_right_button;
+    /* +0x3E8 */ void *           align_height_button;
+    /* +0x3F0 */ void *           align_width_button;
+    /* +0x3F8 */ void *           frame_add_button;
+    /* +0x400 */ void *           frame_remove_button;
+    /* +0x408 */ void *           frame_reset_button;
+    /* +0x410 */ void *           frame_edit_button;
+    /* +0x418 */ void *           save_selected_button;
+    /* +0x420 */ char             _pad_420[88];
+    /* +0x478 */ void *           right_panel;
+    /* +0x480 */ void *           view_frame_button;
+    /* +0x488 */ void *           edit_layout_button;
+    /* +0x490 */ void *           frame_tree_view;
+    /* +0x498 */ void *           desc_tree_view;
+    /* +0x4A0 */ char             _pad_4A0[8];
+    /* +0x4A8 */ void *           find_edit;
+    /* +0x4B0 */ void *           find_label;
+    /* +0x4B8 */ void *           frame_panel;
+    /* +0x4C0 */ void *           name_label;
+    /* +0x4C8 */ void *           name_edit;
+    /* +0x4D0 */ void *           type_label;
+    /* +0x4D8 */ void *           type_pulldown;
+    /* +0x4E0 */ void *           template_label;
+    /* +0x4E8 */ void *           template_edit;
+    /* +0x4F0 */ void *           template_pick_button;
+    /* +0x4F8 */ char             _pad_4F8[8];
+    /* +0x500 */ void *           property_list_box;
+    /* +0x508 */ char             _pad_508[8];
+    /* +0x510 */ void *           apply_button;
+    /* +0x518 */ void *           revert_button;
+    /* +0x520 */ void *           collapse_right_button;
+    /* +0x528 */ void *           lookup_panel;
+    /* +0x530 */ char             _pad_530[232];
+    /* +0x618 */ void *           frame_properties_panel;
+    /* +0x620 */ char             _pad_620[64];
 };
 ```
+<!-- /generated: struct:CUIEditorLayer -->
 
 The string types are the engine's small-string objects with a fixed inline capacity: the 260-character one is 272 bytes
 (8-byte length header plus 264-byte inline buffer).
@@ -181,8 +261,8 @@ The decoder picks the encoding from the destination field, not from the stream, 
 | 3 | in (reply 4) | `bool` cursor_delta (cmd dword 1236), `bool` look_active (1237) | 12 B |
 | 4 | reply / in | `bool` cursor_delta (1236), `bool` look_active (1237), `u32[2]` position (1238), `u32[18]` camera params (1240) | 92 B |
 | 11, 13 | reply / in | reverb body: 14 reverb dwords (cmd dwords 1380..1393) + 8 `reverb_weight` dwords (1394..1401) (see Reverb dwords) | 92 B |
-| 2 | in | `u32` mask (278) + enum block (`u32` header + 256 x `u32[3]`) | ~3084 B |
-| 1 | in | `str` map path (2), `bool` fixedseed (70), `u32` seedvalue (71), `u32` testtype (72), `u8` difficulty (byte +292), `u8` speed (byte +293), `str` dependency descriptor path (74), `str` testmod part 1 (142), `str` testmod part 2 (210) | variable |
+| 2 | in | `u32` mask (278) + scene settings block + enum block (`u32` header + 256 x `u32[3]`) | at least 3797 B (unverified) |
+| 1 | in | `str` map path (2), `bool` fixedseed (70), `u32` seedvalue (71), `u32` testtype (72), `u8` speed (byte +292), `u8` difficulty (byte +293), `str` dependency descriptor path (74), `str` testmod part 1 (142), `str` testmod part 2 (210) | variable |
 | 7 | in | `u32` op (1306; 0 = select by path), `str` path (1308), `u32` count (1374), N x `str` (260-char elements) | variable |
 | 5 | in | input struct (1258) + `u32` count (1294) N x (`u32` + `u32[2]` + `u32[18]`) + `u32` count (1300) M x (`u32` + `u32[2]` + `u32` + `u32`) | variable |
 | 14 (0xE) | codec-only | `str` (1402), `u32` (1436), `str` (1438), `str` (1472), `str` (1506) | variable |
@@ -229,7 +309,7 @@ Wire index N (N >= 2) carries camera parameter N-2 (18 parameters, 0-17). Orient
 
 ### Reverb dwords (codes 11 / 13)
 
-Codes 11 and 13 carry an 88-byte body: a lossy projection of the internal 112-byte reverb slot. Seven fields are dropped (`Instance`, `Environment`, `EnvDiffusion`, `DecayLFRatio`, `ModulationTime`, `ModulationDepth`, `Flags`) and one padding dword is inserted (idx 11, never written). `int` fields are raw signed ints; `float` fields are IEEE-754 (`0x3F800000` = `1.0f`). Defaults below are the FMOD generic preset seeded on read; both reads (10/12) re-seed these defaults and then overlay the live slot or cache, so at the menu they always return the defaults.
+Codes 11 and 13 carry an 88-byte body: a lossy projection of the internal 112-byte reverb slot. Seven fields are dropped (`Instance`, `Environment`, `EnvDiffusion`, `DecayLFRatio`, `ModulationTime`, `ModulationDepth`, `Flags`) and one padding dword is inserted (idx 11, never written). `int` fields are raw signed ints; `float` fields are IEEE-754 (`0x3F800000` = `1.0f`). Defaults below are the FMOD "off" preset values (unverified) seeded on read; both reads (10/12) re-seed these defaults and then overlay the live slot or cache, so at the menu they always return the defaults.
 
 | Wire idx | cmd dword | Field | Type | Default |
 |----------|-----------|-------|------|---------|
@@ -249,37 +329,47 @@ Codes 11 and 13 carry an 88-byte body: a lossy projection of the internal 112-by
 | 13 | 1393 | Density | float | 0.0 |
 | 14-21 | 1394-1401 | reverb_weight[0..7] | float | 1.0 each |
 
-The internal and cache form is the full FMOD Ex 4.44 reverb struct; the wire form above is the lossy projection of it.
+The internal and cache form is the full FMOD Ex reverb struct; the wire form above is the lossy projection of it.
 Do not conflate them:
 
+`ReverbSlot` (the FMOD struct plus eight weights) is both the internal form and the committed cache. The ranges in
+`FMOD_REVERB_PROPERTIES` are the ones enforced when applying.
+
+<!-- generated: struct:FMOD_REVERB_PROPERTIES -->
 ```c
-struct FMOD_REVERB_PROPERTIES {        // 80 bytes; clamp ranges as enforced when applying
-    /* +0x00 */ int   Instance;        // [0,3] slot index
-    /* +0x04 */ int   Environment;     // [-1,25]; -1 = custom preset
-    /* +0x08 */ float EnvDiffusion;    // [0,1]
-    /* +0x0C */ int   Room;            // [-10000,0]; generic preset -10000
-    /* +0x10 */ int   RoomHF;          // [-10000,0]
-    /* +0x14 */ int   RoomLF;          // [-10000,0]
-    /* +0x18 */ float DecayTime;       // [0.1,20]
-    /* +0x1C */ float DecayHFRatio;    // [0.1,2]
-    /* +0x20 */ float DecayLFRatio;    // [0.1,2]
-    /* +0x24 */ int   Reflections;     // [-10000,1000]; generic preset -2602
-    /* +0x28 */ float ReflectionsDelay;// [0,0.3]
-    /* +0x2C */ int   Reverb;          // [-10000,2000]; generic preset 200
-    /* +0x30 */ float ReverbDelay;     // [0,0.1]; generic preset 0.011
-    /* +0x34 */ float ModulationTime;  // [0.04,4]
-    /* +0x38 */ float ModulationDepth; // [0,1]
-    /* +0x3C */ float HFReference;     // [1000,20000]; default 5000
-    /* +0x40 */ float LFReference;     // [20,1000]; default 256
-    /* +0x44 */ float Diffusion;       // [0,100]
-    /* +0x48 */ float Density;         // [0,100]
-    /* +0x4C */ unsigned int Flags;    // default 0x33F
-};
-struct ReverbSlot {                    // 112 bytes: internal form and committed cache
-    /* +0x00 */ FMOD_REVERB_PROPERTIES props;
-    /* +0x50 */ float reverb_weight[8];// per-mix-channel send, default 1.0
+struct FMOD_REVERB_PROPERTIES {         // 80 bytes (0x50)
+    /* +0x00 */ int32_t          Instance;          // [0,3] slot index
+    /* +0x04 */ int32_t          Environment;       // [-1,25]; -1 = custom preset
+    /* +0x08 */ float            EnvDiffusion;      // [0,1]
+    /* +0x0C */ int32_t          Room;              // [-10000,0]; default -10000
+    /* +0x10 */ int32_t          RoomHF;            // [-10000,0]
+    /* +0x14 */ int32_t          RoomLF;            // [-10000,0]
+    /* +0x18 */ float            DecayTime;         // [0.1,20]
+    /* +0x1C */ float            DecayHFRatio;      // [0.1,2]
+    /* +0x20 */ float            DecayLFRatio;      // [0.1,2]
+    /* +0x24 */ int32_t          Reflections;       // [-10000,1000]; default -2602
+    /* +0x28 */ float            ReflectionsDelay;  // [0,0.3]
+    /* +0x2C */ int32_t          Reverb;            // [-10000,2000]; default 200
+    /* +0x30 */ float            ReverbDelay;       // [0,0.1]; default 0.011
+    /* +0x34 */ float            ModulationTime;    // [0.04,4]
+    /* +0x38 */ float            ModulationDepth;   // [0,1]
+    /* +0x3C */ float            HFReference;       // [1000,20000]; default 5000
+    /* +0x40 */ float            LFReference;       // [20,1000]; default 250
+    /* +0x44 */ float            Diffusion;         // [0,100]
+    /* +0x48 */ float            Density;           // [0,100]
+    /* +0x4C */ uint32_t         Flags;             // default 0x33F
 };
 ```
+<!-- /generated: struct:FMOD_REVERB_PROPERTIES -->
+
+<!-- generated: struct:ReverbSlot -->
+```c
+struct ReverbSlot {                     // 112 bytes (0x70)
+    /* +0x00 */ FMOD_REVERB_PROPERTIES props;
+    /* +0x50 */ float            reverb_weight[8];  // eight weights, each clamped to [0,1], default 1.0
+};
+```
+<!-- /generated: struct:ReverbSlot -->
 
 The game keeps 4 live reverb slots (128-byte stride; in each slot the audio channel reference is at `+0x28`, the DSP
 array at `+0x30` and the `ReverbSlot` properties at `+0x38`) and one committed cache copy of `ReverbSlot`. Codes 10 and 12
@@ -303,21 +393,28 @@ B  u32 count ; x count item (84 B): u32 slot_id ; u32[2] ; u32[18]
 C  u32 count ; x count item (20 B): u32 slot_id ; u32[2] ; u32 ; u32
 ```
 
-The two arrays are tables of fixed-size records:
+The two arrays are tables of fixed-size records (array B, element count at cmd dword 1294; array C, at cmd dword 1300):
 
+<!-- generated: struct:PlacedObjCmd -->
 ```c
-struct PlacedObjCmd {          // 84 bytes (array B; element count at cmd dword 1294)
-    /* +0x00 */ uint32 slot_id;    // slot lookup for the placed doodad
-    /* +0x04 */ uint8  data[80];   // u32[2] + u32[18]: placement data
-};
-struct PointEntityCmd {        // 20 bytes (array C; element count at cmd dword 1300)
-    /* +0x00 */ uint32 slot_id;    // slot lookup for the point entity
-    /* +0x04 */ int    pos_x;      // position pair
-    /* +0x08 */ int    pos_y;
-    /* +0x0C */ int    field_c;
-    /* +0x10 */ int    field_10;
+struct PlacedObjCmd {                   // 84 bytes (0x54)
+    /* +0x00 */ uint32_t         slot_id;   // slot lookup for the placed doodad
+    /* +0x04 */ uint8_t          data[80];  // u32[2] + u32[18]: placement data
 };
 ```
+<!-- /generated: struct:PlacedObjCmd -->
+
+<!-- generated: struct:PointEntityCmd -->
+```c
+struct PointEntityCmd {                 // 20 bytes (0x14)
+    /* +0x00 */ uint32_t         slot_id;  // slot lookup for the point entity (unverified)
+    /* +0x04 */ int32_t          pos_x;    // position pair
+    /* +0x08 */ int32_t          pos_y;
+    /* +0x0C */ int32_t          field_c;
+    /* +0x10 */ int32_t          field_10;
+};
+```
+<!-- /generated: struct:PointEntityCmd -->
 
 Code 5 places scene objects (array B: placed doodads; array C: point entities) and then posts a `CinematicReload <scene>` command using the scene name from the input struct. An empty name is a benign no-op; a fabricated or invalid scene name breaks the scene render (the game loop stays alive but the display stays blank until the game restarts). Only send code 5 with a scene name valid for the loaded map.
 
@@ -387,26 +484,37 @@ For the tool, `map-load` accepts friendly flags (`--fixedseed`, `--seed`, `--spe
 ### CVar object and session state
 
 Each switch above is a CVar registered at startup. A CVar is a hash-registered object with a 0x48-byte base header; the
-typed value fields follow it:
+typed value fields follow it (in derived string objects: `+0x48` change callback, `+0x50` parse text, `+0x58` value to text,
+`+0x60` default value, `+0x70` current value):
 
+<!-- generated: struct:SSOString16 -->
 ```c
-struct SSOString16 { uint32 size_x4; uint32 cap_flags; uint64 inline_or_heap; }; // 16-byte small string
-struct CVariable {                 // 0x48 bytes base header
-    /* +0x00 */ (object header, 8 bytes)
-    /* +0x08 */ SSOString16  name;            // CVar name (equals the command-line switch name)
-    /* +0x18 */ uint32       name_hash;       // registry bucket key
-    /* +0x1C */ uint32       _pad_1c;
-    /* +0x20 */ void        *hash_next;       // intrusive hash-bucket list (bit 0 = sentinel); node offset = 32
-    /* +0x28 */ uint16       typeId;          // 0 = bool / int, 6 = string; bit 0x10 = registered
-    /* +0x2A */ uint16       observerTypeId;
-    /* +0x2C */ uint32       _pad_2c;
-    /* +0x30 */ void        *pOnChange;
-    /* +0x38 */ uint32       regFlags;        // 1 = register in the registry
-    /* +0x3C */ uint32       _pad_3c;
-    /* +0x40 */ uint64       observerListHead;  // head of the change-observer list
-    // typed derived objects continue past the base: +0x48 getter, +0x50 serialize, +0x58 parse, +0x60 value
+struct SSOString16 {                    // 16 bytes (0x10)
+    /* +0x00 */ uint32_t         size_x4;
+    /* +0x04 */ uint32_t         cap_flags;
+    /* +0x08 */ uint64_t         inline_or_heap;
 };
 ```
+<!-- /generated: struct:SSOString16 -->
+
+<!-- generated: struct:CVariable -->
+```c
+struct CVariable {                      // 72 bytes (0x48)
+    /* +0x00 */ (object header, 8 bytes)
+    /* +0x08 */ SSOString16      name;              // CVar name; short string of capacity 8, longer names go to the heap
+    /* +0x18 */ uint32_t         name_hash;         // registry bucket key
+    /* +0x1C */ uint32_t         _pad_1C;
+    /* +0x20 */ void *           hash_next;         // next link of the registry hash bucket; bit 0 marks the end of the chain
+    /* +0x28 */ uint16_t         flags;             // flag word passed to the constructor, not a value type; 0x10 is set once registered
+    /* +0x2A */ uint16_t         observerTypeId;
+    /* +0x2C */ uint32_t         _pad_2C;
+    /* +0x30 */ void *           pChangeCallback;
+    /* +0x38 */ uint32_t         regFlags;          // variable sources whose level is above this value are skipped (seen values 1 and 2)
+    /* +0x3C */ uint32_t         _pad_3C;
+    /* +0x40 */ void *           observerListHead;  // head of the change-observer list (unverified)
+};
+```
+<!-- /generated: struct:CVariable -->
 
 When the `run` CVar changes, the game matches the path extension (`.SC2Map` = launch mode 1, `.SC2Replay` = 2,
 `.SC2Save` = 3) and writes the launch settings into its session state object, reading the sibling CVars `fixedseed`,
@@ -416,9 +524,9 @@ When the `run` CVar changes, the game matches the path extension (`.SC2Map` = la
 |---------------------|-------|--------|
 | `+98176` | launch mode (1 map / 2 replay / 3 save) | matched extension |
 | `+98184` / `+98760` / `+99056` | path (map / replay / save) | `run` CVar value |
-| `+135256` | flags dword (b0 set, b2 headless, b3 speed set, b4 fixedseed, b8 replay, b0x11 ...) | assorted |
+| `+135256` | flags dword (b0 set, b2 headless, b3 user race set, b4 fixedseed, b8 replay, b0x11 ...) | assorted |
 | `+135264` | seed value | `seedvalue` CVar (if `fixedseed`) |
-| `+135268` | session launch mode = 2 | constant |
+| `+135268` | game speed (default 2); difficulty is the byte at `+135634` | `speed` / `difficulty` CVars |
 | `+135304` | test-config path (`SSOString260`) | `testconfig` CVar (see the test-config channel note) |
 | `+135576` | path metadata of that string: byte length, then three cached separator positions (-1 when unset) | derived |
 | `+135632` | AI race (P / T / Z -> 2 / 0 / 1; Terran 0, Zerg 1, Protoss 2) | `aiRace` CVar |

@@ -311,9 +311,10 @@ map, so its behaviour is not established.
 - Many controllers do not write a field directly; they push a named signal (for example `Alpha`,
   `Color`, `Width`, `Height`) to the target frame, which applies it through its normal property
   system.
-- The Galaxy `DialogControl*Animation*` natives (`SetAnimationState`, `SendAnimationEvent`,
-  `SetAnimationTime`, `SetAnimationSpeed`, `AdvanceAnimation`) belong to a separate system and do
-  not drive SC2Layout `<Animation>` controllers.
+- The Galaxy `DialogControlSendAnimationEvent` native fires the event on the control's frame through
+  the same engine call as the `SendEvent` state action, so it is not a separate event system.
+  `SetAnimationTime`, `SetAnimationSpeed` and `AdvanceAnimation` were not traced to `<Animation>`
+  controllers.
 - `DialogControlSetAnimationState` stores the state per player (as `name<state`) and applies it for
   the local player. `DialogControlSendAnimationEvent` fires the event only when the local player is
   in the target player group; the event is transient and not stored.

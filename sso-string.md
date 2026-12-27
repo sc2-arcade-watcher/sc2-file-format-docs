@@ -1,16 +1,18 @@
 # SSOString — Small String Optimization Container
 
-The engine's universal string type. An inline-buffered string container that heap-allocates when the content exceeds the compile-time capacity. Every subsystem that handles paths, names, or text uses this type.
+The engine's universal string type. An inline-buffered string container that can move to the heap when the content exceeds the compile-time capacity. Every subsystem that handles paths, names, or text uses this type.
 
 ## Memory Layout
 
+<!-- generated: struct:SSOStringN -->
 ```c
-struct SSOStringN {                      // total = 8 + align(capacity, 8)
-    /* +0x00 */ unsigned int size_x4;    // (char_count << 2) | low_flags
-    /* +0x04 */ unsigned int cap_flags;  // (capacity  << 2) | flags
-    /* +0x08 */ char         data[];     // inline buf, OR *(void**)data when heap
+struct SSOStringN {                     // 16 bytes (0x10)
+    /* +0x00 */ uint32_t         size_x4;    // byte length << 2; bit 1 = a value was truncated; Assign keeps the two flag bits
+    /* +0x04 */ uint32_t         cap_flags;  // capacity << 2; bit 0 = may grow to the heap, bit 1 = data holds a heap pointer
+    /* +0x08 */ char             data[8];    // inline characters, or a heap pointer in the first 8 bytes when bit 1 of cap_flags is set
 };
 ```
+<!-- /generated: struct:SSOStringN -->
 
 **`size_x4`** — the string length is encoded as `size_x4 >> 2`. The low 2 bits are preserved flags (bit 0 is set during initialization). Initialized to `1` (length 0, flag 0x01).
 
@@ -18,22 +20,23 @@ struct SSOStringN {                      // total = 8 + align(capacity, 8)
 
 | Bit | Meaning |
 |-----|---------|
-| 0 | Case-insensitive comparison flag (set when the string is initialized with `case_flag == 1`) |
+| 0 | May grow to the heap (chosen when the string is initialized) |
 | 1 | Heap-allocated — `data[0..7]` is a `void*` to heap memory, not inline characters |
 
-**Bit 0 also gates heap growth (C).** When an append needs more than the inline capacity, the append checks
-`cap_flags & 1` and does not grow the string when it is clear. Whether bit 0 also selects case-insensitive comparison (the
-reading above, from an initializer parameter name) is not re-verified. Bit 1 of `size_x4` is a sticky error flag: appends
-return early while it is set, and clearing the string resets it.
+**Bit 0 gates heap growth.** When an assignment or append needs more than the inline capacity, the string grows only if
+`cap_flags & 1` is set; otherwise the value is truncated. Bit 1 of `size_x4` is a sticky error flag: appends return early
+while it is set, and clearing the string resets it.
 
 **Common header type.** Functions that take a string of any capacity are typed with the 8-byte header alone:
 
+<!-- generated: struct:SSOStringHeader -->
 ```c
 struct SSOStringHeader {                // 8 bytes (0x8)
-    /* +0x000 */ uint32_t         size_x4;
-    /* +0x004 */ uint32_t         cap_flags;
+    /* +0x00 */ uint32_t         size_x4;
+    /* +0x04 */ uint32_t         cap_flags;
 };
 ```
+<!-- /generated: struct:SSOStringHeader -->
 
 `size_x4` is `(len << 2) | flags`, with bit 1 the sticky error flag; `cap_flags` is `(capacity << 2) | flags`, with bit 0 =
 may grow to the heap and bit 1 = data is a heap pointer. The header alone is not a string object: inline storage of the
@@ -46,25 +49,35 @@ hex-append helper and the NGDP stream-read paths take this type; their callers p
 
 Three capacity tiers cover all uses. The capacity value includes the null terminator, so max string length = `capacity - 1`.
 
+<!-- generated: struct:SSOString8 -->
 ```c
-struct SSOString8 {                      // 16 bytes (0x10) — capacity 8, max 7 chars
-    /* +0x00 */ unsigned int size_x4;
-    /* +0x04 */ unsigned int cap_flags;  // initialized to 0x21 (cap=8, flag=1)
-    /* +0x08 */ char         data[8];
-};
-
-struct SSOString32 {                     // 40 bytes (0x28) — capacity 32, max 31 chars
-    /* +0x00 */ unsigned int size_x4;
-    /* +0x04 */ unsigned int cap_flags;  // initialized to 0x80 (cap=32)
-    /* +0x08 */ char         data[32];
-};
-
-struct SSOString260 {                    // 272 bytes (0x110) — capacity 260, max 259 chars
-    /* +0x00 */ unsigned int size_x4;
-    /* +0x04 */ unsigned int cap_flags;  // initialized to 0x410 (cap=260)
-    /* +0x08 */ char         data[264];
+struct SSOString8 {                     // 16 bytes (0x10)
+    /* +0x00 */ uint32_t         size_x4;
+    /* +0x04 */ uint32_t         cap_flags;  // initialized to 0x21: capacity 8, may grow to the heap
+    /* +0x08 */ char             data[8];
 };
 ```
+<!-- /generated: struct:SSOString8 -->
+
+<!-- generated: struct:SSOString32 -->
+```c
+struct SSOString32 {                    // 40 bytes (0x28)
+    /* +0x00 */ uint32_t         size_x4;
+    /* +0x04 */ uint32_t         cap_flags;  // initialized to 0x80 (capacity 32), or 0x81 when growth to the heap is allowed
+    /* +0x08 */ char             data[32];
+};
+```
+<!-- /generated: struct:SSOString32 -->
+
+<!-- generated: struct:SSOString260 -->
+```c
+struct SSOString260 {                   // 272 bytes (0x110)
+    /* +0x000 */ uint32_t         size_x4;
+    /* +0x004 */ uint32_t         cap_flags;  // initialized to 0x410 (capacity 260), or 0x411 when growth to the heap is allowed
+    /* +0x008 */ char             data[264];
+};
+```
+<!-- /generated: struct:SSOString260 -->
 
 | Capacity | Total Size | Type | Primary Use |
 |----------|-----------|------|-------------|
@@ -77,7 +90,8 @@ struct SSOString260 {                    // 272 bytes (0x110) — capacity 260, 
 The inline/heap split is driven by the capacity stored in `cap_flags >> 2`:
 
 - If `length + 1 <= capacity`: characters stored inline at `data` (offset 0x08)
-- If `length + 1 > capacity`: assignment heap-allocates a buffer (rounded to 16-byte alignment), sets `cap_flags |= 2`, and stores the pointer at `data[0..7]`
+- If `length + 1 > capacity` and `cap_flags & 1` is set: assignment allocates a heap buffer (rounded to 16-byte alignment), stores the pointer at `data[0..7]` and sets `cap_flags |= 2`
+- If `length + 1 > capacity` and bit 0 is clear: the value is truncated
 
 The heap flag (`cap_flags & 2`) is the discriminator — read it before accessing `data`.
 
@@ -86,14 +100,15 @@ The heap flag (`cap_flags & 2`) is the discriminator — read it before accessin
 | Embedding | Type | Notes |
 |-----------|------|-------|
 | CVar name (offset 0x08 of the CVar object) and string-CVar default/current values | `SSOString8` | Names longer than 7 characters spill to the heap |
-| UI frame name (DescNode, offset 0x58) | `SSOString8` | Frame names of 7 characters or fewer stay inline |
+| UI frame name (DescNode, offset 0x58) | pointer to a name handle | The string is at +0x18 of the handle |
 | Mod dependency entry path (offset 0x000 of a 352-byte entry), e.g. `Mods/Liberty.SC2Mod` | `SSOString260` | Followed by a 32-bit byte length at +0x110 |
 
-The embedding objects, abbreviated to the SSOString fields:
+The embedding objects, abbreviated to the SSOString fields (`SSOString16` names the same 16-byte object as `SSOString8`:
+the number is its size there, its capacity here):
 
 ```c
 struct CVariable {                       // 72 bytes
-    /* +0x08 */ SSOString8 ssoName;      // variable name (SSO capacity 8, heap for long names)
+    /* +0x08 */ SSOString16 name;        // variable name (SSO capacity 8, heap for long names)
     // ...
 };
 
@@ -106,7 +121,7 @@ struct CVariableT_string {               // 136 bytes (0x88)
 
 struct DescNode {
     // ...
-    /* +0x58 */ SSOString8 name;         // frame name — 16 bytes
+    /* +0x58 */ void       *name;         // pointer to the name handle; string at +0x18 of it
     // next field at +0x68
 };
 
@@ -153,14 +168,14 @@ Reading a freed SSOString therefore sees the heap bit set and dereferences `2989
 
 ### Constructors
 
-- **Capacity-parameterized** (`capacity`, `case_flag`): sets `size_x4 = 1` and `cap_flags = (capacity << 2) | (case_flag == 1)`, and clears the data. The variant that takes an initial value then assigns from a `{begin_ptr, end_ptr}` pair.
+- **Capacity-parameterized** (`capacity`, `growable`): sets `size_x4 = 1` and `cap_flags = (capacity << 2) | (growable == 1)`, and clears the data. The variant that takes an initial value then assigns from a `{begin_ptr, end_ptr}` pair.
 - **Capacity-8** (`SSOString8` only): hardcodes `cap_flags = 0x21` (capacity 8, flag bit 0). One form takes a null-terminated C string (length via `strlen`, then assigns); the other takes a `{begin_ptr, end_ptr}` pair directly and is used for string-CVar default values.
 
 ### Assignment
 
 Assignment from a `{begin_ptr, end_ptr}` pair:
 1. Computes the source length: `end - begin`.
-2. If `length + 1 > capacity`: allocates a heap buffer (16-byte aligned), sets `cap_flags |= 2`, and stores the pointer at `data[0..7]`.
+2. If `length + 1 > capacity`: with bit 0 set, allocates a heap buffer (16-byte aligned), sets `cap_flags |= 2` and stores the pointer at `data[0..7]`; with bit 0 clear, truncates.
 3. Copies with `memmove` into the inline buffer or heap.
 4. Null-terminates.
 5. Updates `size_x4 = (size_x4 & 3) | (char_count << 2)`.
@@ -183,18 +198,24 @@ Assignment from a `{begin_ptr, end_ptr}` pair:
 A path string is a 260-capacity string followed by its 16-byte path metadata cache (length, root-prefix end, filename start,
 extension-dot index; -1 = not computed; see [mpq-format.md](mpq-format.md#file-handles)):
 
+<!-- generated: struct:PathStr288 -->
 ```c
 struct PathStr288 {                     // 288 bytes (0x120)
     /* +0x000 */ SSOString260     str;
     /* +0x110 */ PathMeta16       meta;
 };
+```
+<!-- /generated: struct:PathStr288 -->
 
+<!-- generated: struct:PathMeta16 -->
+```c
 struct PathMeta16 {                     // 16 bytes (0x10)
-    /* +0x000 */ uint32_t         len;
-    /* +0x004 */ int32_t          root_end;
-    /* +0x008 */ int32_t          file_start;
-    /* +0x00C */ int32_t          ext_start;
+    /* +0x00 */ uint32_t         len;
+    /* +0x04 */ int32_t          root_end;
+    /* +0x08 */ int32_t          file_start;
+    /* +0x0C */ int32_t          ext_start;
 };
 ```
+<!-- /generated: struct:PathMeta16 -->
 
 The extension-separator finder searches `[start, end)` for the `.` and returns its position (nonzero if found). A matching directory-separator finder exists.

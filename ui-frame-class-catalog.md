@@ -11,13 +11,15 @@ Some frame types are restricted: the engine instantiates them only from Blizzard
 
 ## 1. Registration groups
 
+<!-- generated: table:ui_class_groups -->
 | Group | Classes | Character |
-|---|---:|---|
+|---|---|---|
 | root | 1 | `CFrame`, the base of every frame class |
 | game | 257 | In-game and session UI, HUD (panels, ability icons, unit status, waiting-for-players) |
 | secondary | 533 | Battle.net and frontend ("Glue") UI: social, clubs/groups, campaign/story, profile/achievement, generic `Glue*` widgets |
 | editor | 79 | Base widget library (`CButton`, `CCheckBox`, `CContextMenu`, `CTreeView`, `CTileList`, `CEditBox`, `CLabel`, `CTooltip`) plus graph/plot debug tools |
-| total | **870** | |
+| total | 870 |  |
+<!-- /generated: table:ui_class_groups -->
 
 `1 + 257 + 533 + 79 = 870`. No class name appears in more than one group. Two class pairs in the
 secondary group are registered twice (`CUserProfileMapStatsFrame`,
@@ -28,23 +30,40 @@ direct registration form and 425 a name-based one; this makes no difference to a
 ## 2. Inheritance
 
 Every frame class derives from the single root `CFrame`. The tree is shallow: depth 1 to 7 (depth =
-number of ancestors), average about 2.5.
+number of ancestors), average about 2.3.
 
+<!-- generated: table:ui_class_depth -->
 | Depth | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
-|---|--:|--:|--:|--:|--:|--:|--:|
-| Classes | 307 | 178 | 250 | 89 | 23 | 11 | 8 |
+|---|---|---|---|---|---|---|---|
+| Classes | 307 | 179 | 252 | 88 | 24 | 11 | 8 |
+<!-- /generated: table:ui_class_depth -->
 
-Most-subclassed bases (direct children among the 870): `CFrame` 307, `CTileListItem` 53, `CButton` 43,
-`CControl` 36, `CListBoxItem` 35, `CDialog` 28, `CGlueScreen` 26, `CTooltip` 18,
-`CUnitStatusElement` 18, `CStandardDialog` 16.
+Most-subclassed bases (direct children among the 870):
+
+<!-- generated: table:ui_class_bases -->
+| Base class | Direct subclasses |
+|---|---|
+| `CFrame` | 307 |
+| `CTileListItem` | 53 |
+| `CButton` | 43 |
+| `CControl` | 37 |
+| `CListBoxItem` | 35 |
+| `CDialog` | 27 |
+| `CGlueScreen` | 26 |
+| `CTooltip` | 18 |
+| `CUnitStatusElement` | 18 |
+| `CStandardDialog` | 17 |
+<!-- /generated: table:ui_class_bases -->
 
 Dominant immediate parents per group:
 
+<!-- generated: table:ui_class_parents -->
 | Group | Top parents |
 |---|---|
 | game | `CFrame` 90, `CUnitStatusElement` 18, `CButton` 16, `CPlayerFrame` 15, `CUnitStatusLabel` 14 |
 | secondary | `CFrame` 191, `CTileListItem` 52, `CGlueScreen` 26, `CButton` 25, `CListBoxItem` 24 |
-| editor | `CFrame` 26, `CControl` 19, `CConfirmationDialog` 3, `CListBox` 3, `CGraphItemPlotFrame` 3 |
+| editor | `CFrame` 26, `CControl` 19, `CConfirmationDialog` 3, `CGraphItemPlotFrame` 3, `CListBox` 3 |
+<!-- /generated: table:ui_class_parents -->
 
 Some abstract bases are real classes that never register a layout type (46 abstract bases and 5
 leaf classes known to layout schemas are not registered by the game client).
@@ -52,7 +71,7 @@ leaf classes known to layout schemas are not registered by the game client).
 ## 3. Properties
 
 Each class registers its own properties and inherits the rest. Across the 870 classes **3243 own
-properties** are registered in 578 classes; the other 291 classes add none and only inherit.
+properties** are registered in 579 classes; the other 291 classes add none and only inherit.
 
 - The client registers about 1426 more own properties than published layout schemas list. These are
   mostly internal or engine-level (for example `CDesignRect`, `CRect`, `Layer`, `SUISoundId`) and not
@@ -65,26 +84,38 @@ properties** are registered in 578 classes; the other 291 classes add none and o
   the normal property list; they are real. The largest sets are on `CUserProfileLadderDivisionFrame`
   (19), `CScreenScore` (17), `CScreenUserProfile` (9), `CBattleMapFrame` (3), plus 8 classes with 1
   to 3 each.
-- Three classes have no schema entry under the expected name (case / missing `C` prefix):
-  `ClubProfileNewsReportFrame`, `Portrait`, `PortraitTimeOfDay`.
+- The class of the `PortraitTimeOfDay` type, `CPortraitTimeOfDayFrame`, is listed in schemas under a
+  different name (`CPortraitTimeOfDay`).
 
 ### 3.1 Value types
 
-3223 of the 3243 properties (99.4%) have a known value type. Among the 1779 properties with a
-type taken from layout schemas the distribution is:
+3223 of the 3243 properties (99.4%) have a known value type. Their distribution:
 
-| Type | Count | Type | Count |
-|---|--:|---|--:|
-| Boolean | 497 | Int32 | 48 |
-| Uint32 | 377 | Uint64 | 50 |
-| String | 260 | Color | 40 |
-| Identifier | 92 | GameContent | 28 |
-| Real32 | 91 | Text | 28 |
-| Uint32Pair | 54 | Image | 27 |
-| Uint8 | 22 | DescInternal:CImage | 22 |
-| Uint16 | 13 | Sound, DataLink.Commander, BoundedInt, Style | up to 12 each |
+<!-- generated: table:ui_value_types -->
+| Type | Properties |
+|---|---|
+| Boolean | 1042 |
+| Uint32 | 491 |
+| String | 258 |
+| Real32 | 205 |
+| Uint32Pair | 114 |
+| Color | 104 |
+| Identifier | 95 |
+| Int32 | 91 |
+| Sound | 88 |
+| CDesignRect | 76 |
+| Uint64 | 74 |
+| DescInternal:CImage | 65 |
+| CRect | 42 |
+| Text | 40 |
+| Image | 36 |
+| GameContent | 35 |
+| Uint16 | 35 |
+| Uint8 | 28 |
+| 78 further types | 304 |
+<!-- /generated: table:ui_value_types -->
 
-Boolean, Uint32 and String make up about 61% of all properties. The tail (`Color`, `Image`, `Sound`,
+Boolean, Uint32 and String make up about 55% of the typed properties. The tail (`Color`, `Image`, `Sound`,
 `GameContent`, `DataLink.Commander`, `DescInternal:CImage`) is where the SC2Layout type system
 carries domain meaning beyond primitives. The `DescInternal:*` types are child-frame slots, see
 [ui-frame-type-catalog.md](ui-frame-type-catalog.md).
@@ -95,22 +126,24 @@ A frame type may carry a `descType` in layout schemas. It names a secondary prop
 attached to the type in addition to the class's own properties. 60 frame types use one of these 14
 description classes:
 
+<!-- generated: table:ui_desc_types -->
 | descType | Frame types using it |
-|---|--:|
+|---|---|
 | `CUnitStatusLabelDesc` | 15 |
 | `CUnitStatusElementDesc` | 14 |
 | `CUnitStatusBarDesc` | 10 |
 | `CUnitStatusBehaviorDesc` | 4 |
 | `CUnitStatusNameDesc` | 3 |
+| `CImageDesc` | 2 |
+| `CModelFrameDesc` | 2 |
+| `CPortraitFrameDesc` | 2 |
 | `CUnitStatusFrameDesc` | 2 |
 | `CUnitStatusValidatorAnimElementDesc` | 2 |
-| `CImageDesc` | 2 |
-| `CPortraitFrameDesc` | 2 |
-| `CModelFrameDesc` | 2 |
-| `CUnitStatusBehaviorLabelDesc` | 1 |
-| `CGlueUIDesc` | 1 |
 | `CGameResultDialogDesc` | 1 |
+| `CGlueUIDesc` | 1 |
 | `CSegmentedBarDesc` | 1 |
+| `CUnitStatusBehaviorLabelDesc` | 1 |
+<!-- /generated: table:ui_desc_types -->
 
 Inheritance: `CUnitStatusElementDesc` is the base of all unit-status description classes
 (`CUnitStatusBarDesc`, `CUnitStatusLabelDesc`, ...); `CUnitStatusBehaviorLabelDesc` chains through

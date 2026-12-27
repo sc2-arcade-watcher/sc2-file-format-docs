@@ -60,43 +60,51 @@ The tick executes a 20-stage sequence each frame:
 
 `GFX_ErrorCode` values live in the `0x20060xxx` family.
 
-All error codes are in the `0x20060000` family. The only exception is `e_gfxResetDone` (`0x20080005`), the sentinel returned by the device reset routine when all reset attempts are exhausted.
+All error codes are in the `0x20060000` family. The only exception is `e_gfxResetDone` (`0x20080005`), the sentinel returned by the device reset routine once it has counted the configured number of successful resets.
 
-```cpp
-enum GFX_ErrorCode : unsigned int {
-    e_gfxOk                                  = 0x20060000,  // success
-    e_gfxErrorIdCreationFailed               = 0x20060001,
-    e_gfxErrorIdFileNotFound                 = 0x20060002,
-    e_gfxErrorIdInvalidFormat                = 0x20060003,
-    // 0x20060004 reserved/unused
-    e_gfxErrorShaderCompileFailed            = 0x20060005,
-    e_gfxErrorFailedToInitialize             = 0x20060006,  // D3DERR_DRIVERINTERNALERROR
-    e_gfxErrorOutofVideoMemory               = 0x20060007,  // D3DERR_DEVICELOST; triggers dirty-flags reset
-    e_gfxErrorOutofMemory                    = 0x20060008,
-    e_gfxErrorUnsupported                    = 0x20060009,
-    e_gfxErrorDeviceUnavailable              = 0x2006000A,  // E_FAIL; hard bail (propagated immediately)
-    // 0x2006000B unused
-    e_gfxErrorWeRequireAdditionalVShaders    = 0x2006000C,
-    e_gfxErrorNoHardwareAcceleration         = 0x2006000D,
-    e_gfxErrorFailedToInitDueToExclusiveAccess = 0x2006000E,
-    e_gfxErrorFailedToInitializeD3D          = 0x2006000F,
-    e_gfxErrorBadDriver                      = 0x20060010,
-    e_gfxErrorOutOfCacheSpace                = 0x20060011,
-    e_gfxErrorD3D11NotFound                  = 0x20060012,
-    e_gfxErrorAPIError                       = 0x20060013,
-    // 0x20060014..0x20060015 unused
-    e_gfxErrorDeviceReferencedExternally     = 0x20060016,
-
-    // Separate sub-namespace: device reset completion sentinel
-    e_gfxResetDone                           = 0x20080005,  // all reset attempts exhausted; treated as success
+<!-- generated: enum:GFX_ErrorCode -->
+```c
+enum GFX_ErrorCode : uint32_t {
+    e_gfxOk = 0x20060000,
+    e_gfxErrorIdCreationFailed = 0x20060001,
+    e_gfxErrorIdFileNotFound = 0x20060002,
+    e_gfxErrorIdInvalidFormat = 0x20060003,
+    e_gfxErrorShaderCompileFailed = 0x20060005,
+    e_gfxErrorFailedToInitialize = 0x20060006,
+    e_gfxErrorOutofVideoMemory = 0x20060007,
+    e_gfxErrorOutofMemory = 0x20060008,
+    e_gfxErrorUnsupported = 0x20060009,
+    e_gfxErrorDeviceUnavailable = 0x2006000a,
+    e_gfxErrorWeRequireAdditionalVShaders = 0x2006000c,
+    e_gfxErrorNoHardwareAcceleration = 0x2006000d,
+    e_gfxErrorFailedToInitDueToExclusiveAccess = 0x2006000e,
+    e_gfxErrorFailedToInitializeD3D = 0x2006000f,
+    e_gfxErrorBadDriver = 0x20060010,
+    e_gfxErrorOutOfCacheSpace = 0x20060011,
+    e_gfxErrorD3D11NotFound = 0x20060012,
+    e_gfxErrorAPIError = 0x20060013,
+    e_gfxErrorDeviceReferencedExternally = 0x20060016,
+    e_gfxResetDone = 0x20080005,
 };
 ```
+<!-- /generated: enum:GFX_ErrorCode -->
+
+| Code | Note |
+|---|---|
+| `e_gfxOk` | success |
+| `e_gfxErrorFailedToInitialize` | `D3DERR_DRIVERINTERNALERROR` |
+| `e_gfxErrorOutofVideoMemory` | `D3DERR_DEVICELOST` |
+| `e_gfxErrorDeviceUnavailable` | `E_FAIL`; hard bail |
+| `e_gfxResetDone` | device reset sentinel, treated as success |
+
+`0x20060004`, `0x2006000B`, `0x20060014` and `0x20060015` are unused.
 
 Error severity tiers used by callers:
 - `e_gfxErrorDeviceUnavailable` (`0x2006000A`): hard bail, propagated immediately up the call stack
-- `e_gfxErrorOutofVideoMemory` (`0x20060007`) + `e_gfxErrorFailedToInitialize` (`0x20060006`): soft error, logged, then dirty flags queued for next-frame reset
+- `e_gfxErrorOutofVideoMemory` (`0x20060007`) or `e_gfxErrorFailedToInitialize` (`0x20060006`) from the reset routine: recorded as the last error
+- `e_gfxErrorOutofVideoMemory` from the present step: dirty flags are set, which queues a reset for the next frame
 - `e_gfxOk` (`0x20060000`): normal flow
-- `e_gfxResetDone` (`0x20080005`): from the device reset routine, all attempts exhausted, reset cycle complete
+- `e_gfxResetDone` (`0x20080005`): from the device reset routine, the configured number of successful resets was reached
 
 The graphics device factory selects the device class by API index: D3D9 (0), D3D11 (1) or Stub (5).
 
@@ -106,7 +114,7 @@ The UI tick-and-render routine is called three times per frame with a phase argu
 
 | Phase | Purpose | Key Operations |
 |-------|---------|---------------|
-| 0 | Scene advance | recursive visual-scene advance, scene physics, pending tick list drain, deferred event flush |
+| 0 | Scene advance | recursive visual-scene advance, cursor hover and press state, frame animation tick list drain, deferred event flush |
 | 1 | Render | Child frame traversal, render list finalize and submit |
 | 2 | Post-render | Effect layers, render list submit |
 
@@ -116,9 +124,9 @@ All phases share the common path: frame context push/pop, GPU sync, 16-slot chil
 
 The visual-scene phase performs, in order:
 
-1. Get viewport dimensions
-2. Compute sim-to-render scale factors
-3. Physics step
+1. Get the cursor position
+2. Scale it by the inverse UI scale factors
+3. Update the hover, mouse-over and pressed frames
 4. Per-scene advance callback chain (if scene flags allow)
 5. Flush deferred events
 6. Drain pending tick list (per-entry tick callbacks)
@@ -148,7 +156,7 @@ The frame context is 80 bytes (20 dwords). Notable dwords: `[14]` flags (bit 28 
 
 The present-and-throttle step performs the D3D present and an optional sleep to hit the configured frame rate target. It always returns `e_gfxOk`, and the frame-end flag is cleared after present.
 
-Timing and FPS use a nanosecond timer truncated to 32 bits, then converted to milliseconds. The 12-slot ring spans 11 present intervals, giving `fps = 11000 / (newest_ms - oldest_ms)`. Non-positive spans leave the previous estimate unchanged. Adjacent intervals above 100 ms with FPS >= 20 count as hitches. The full formula, wrap behavior and examples have one owner: [Rendering and presentation](rendering-and-presentation.md#timestamp-ring-and-fps).
+Timing and FPS use a nanosecond timer converted to milliseconds; the performance-counter path truncates it to 32 bits first. The 12-slot ring spans 11 present intervals, giving `fps = 11000 / (newest_ms - oldest_ms)`. Non-positive spans leave the previous estimate unchanged. Adjacent intervals above 100 ms with FPS >= 20 count as hitches. The full formula, wrap behavior and examples have one owner: [Rendering and presentation](rendering-and-presentation.md#timestamp-ring-and-fps).
 
 **Throttle sleep:**
 ```c
@@ -179,13 +187,13 @@ Reset strategy (up to a configured maximum number of attempts):
 1. Attempt 1: reset at current quality
 2. Attempt 2: reset again; set dirty flags for next-frame recovery
 3. Cascading MSAA reductions (each reducing one level if current level > threshold):
-   - MSAA8x -> 2 samples, MSAA4x -> 1, MSAA8x -> 1, MSAA3x -> 0, MSAA2x -> 0, MSAA8x -> 0, MSAA4x -> 0
+   - graphics preset row to level: 8 to 2, 4 to 1, 8 to 1, 3 to 0, 2 to 0, 8 to 0, 4 to 0 (rows of the graphics preset table; that they are multisampling levels is not established)
 4. Final attempt after flushing the loading transition
 
 Return values:
-- `e_gfxResetDone` (`0x20080005`): attempt count exhausted, caller treats as reset-complete
+- `e_gfxResetDone` (`0x20080005`): the configured number of successful resets was reached, caller treats as reset-complete
 - `e_gfxErrorDeviceUnavailable` (`0x2006000A`): device not present, hard bail
-- `e_gfxErrorOutofVideoMemory` (`0x20060007`) or `e_gfxErrorFailedToInitialize` (`0x20060006`): D3D error, logged
+- `e_gfxErrorOutofVideoMemory` (`0x20060007`) or `e_gfxErrorUnsupported` (`0x20060009`) keep the cascade going; any other error is returned at once
 
 ## Fog-of-War GPU Smoothing
 
@@ -195,7 +203,7 @@ Execution:
 1. Acquire GPU texture slot
 2. Bind FOW texture; if not already registered, register it in the scene
 3. Set scene texture slot index to 2
-4. Write `1.0f` into the appropriate scene parameter slot
+4. Write `0.875f` into the appropriate scene parameter slot
 5. Bind source texture from the FOW texture array at the current pass index
 6. Configure compute dispatch (16 threads, 11 constants)
 7. Fire the compute pass named `"FOW Smoothing"` through the scene render graph

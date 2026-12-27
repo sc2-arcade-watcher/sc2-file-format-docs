@@ -23,7 +23,7 @@ stalled device the present counter freezes and this throttle no longer paces the
 
 **The gameplay step does not depend on rendering.** The deterministic simulation step runs earlier in the frame, in
 the network tick, whether or not a frame is drawn. Inside the render path the scene is processed in three phases, and
-phase 0 is the *scene advance* (UI frames, visual animation, scene physics), not the gameplay step:
+phase 0 is the *scene advance* (cursor hover and press state, frame animations, per-frame advance), not the gameplay step:
 
 | Phase | Purpose |
 |---|---|
@@ -68,16 +68,22 @@ The practical consequence: what is drawn between two gameplay steps is a present
 The present step has no early-out of its own: when reached it increments a counter, records a timestamp, waits out
 the throttle, presents, and reports success.
 
+These fields belong to the game scene object; only the ones the present step uses are named.
+
+<!-- generated: struct:ScenePresentFields -->
 ```c
-struct ScenePresentFields {      // fields of the game scene object
-    /* +0xB83 */ uint8_t  spin_wait;        // selects the spin wait and the frame-limit target
-    /* +0xB84 */ uint32_t frame_limit;      // target fps; 0 = no throttle
-    /* +0xB88 */ uint32_t present_count;    // +1 per present; ring index = present_count mod 12
-    /* +0xB8C */ uint32_t last_present_ms;  // tick count taken around the present call
-    /* +0xB90 */ float    ts_ring[12];      // present timestamps in milliseconds
-    /* +0xBD0 */ float    fps;              // see formula below
+struct ScenePresentFields {             // 3028 bytes (0xBD4)
+    /* +0x000 */ uint8_t          _pad_0[2947];
+    /* +0xB83 */ uint8_t          spin_wait;        // non-zero: use frame_limit even in single-player, and wait by yielding in a Sleep(0) loop
+    /* +0xB84 */ uint32_t         frame_limit;      // target fps, unless single-player with spin_wait clear (then 30). 0 = no throttle
+    /* +0xB88 */ uint32_t         present_count;    // incremented once per present; ring index is present_count mod 12
+    /* +0xB8C */ uint32_t         last_present_ms;  // tick count (ms) stored after the present call returns; the next throttle wait is measured from it
+    /* +0xB90 */ float            ts_ring[12];      // timestamps in ms of the last 12 presents, taken before the throttle wait
+    /* +0xBC0 */ uint8_t          _pad_BC0[16];
+    /* +0xBD0 */ float            fps;              // 11000 / (newest - oldest timestamp); unchanged while the oldest slot is 0 or the span is not positive
 };
 ```
+<!-- /generated: struct:ScenePresentFields -->
 
 ### Timestamp ring and FPS
 
@@ -94,8 +100,7 @@ single long frame lowers it for the next 11 presents. The same value is publishe
 
 ### 32-bit timer wrap
 
-The timestamp source is a nanosecond timer (the performance counter, or the millisecond tick count x 1,000,000 when
-no performance counter exists) truncated to 32 bits before conversion to milliseconds. 2^32 ns is about 4.29 s, so
+The timestamp source is a nanosecond timer converted to milliseconds. With a performance counter the nanosecond value is truncated to 32 bits first; the fallback (millisecond tick count x 1,000,000) is not truncated. The following wrap applies to the performance-counter path. 2^32 ns is about 4.29 s, so
 the stored timestamps wrap roughly every 4.3 seconds. When the wrap makes the span zero or negative the update is
 skipped and the previous FPS value stays.
 
@@ -123,15 +128,19 @@ milliseconds is accumulated. The statistics are flushed in a 60-second report wi
 A separate ring is easy to mistake for a frame counter. It holds 60 one-second buckets and counts **timed operations
 that took 5 ms or more** (resource finalization, loaders). Shorter operations are ignored.
 
+<!-- generated: struct:SlowOpBucket -->
 ```c
-struct SlowOpBucket {            // 8 bytes; 60 buckets = 480 bytes
-    /* +0x00 */ uint32_t count;  // operations >= 5 ms recorded in this second
-    /* +0x04 */ uint32_t ms_sum; // their summed duration in ms
+struct SlowOpBucket {                   // 8 bytes (0x8)
+    /* +0x00 */ uint32_t         count;   // operations of 5 ms or more recorded in this one-second bucket
+    /* +0x04 */ uint32_t         ms_sum;  // summed duration of those operations, in ms
 };
 ```
+<!-- /generated: struct:SlowOpBucket -->
+
+The ring has 60 buckets, 480 bytes in total.
 
 Once more than 1000 ms have passed, the frame update advances the bucket index modulo 60, subtracts the expiring
-bucket from two running totals (count and summed ms) and clears it. This is a nominal 60-bucket window advanced by frame updates. Catch-up behavior after a long stall is not established here.
+bucket from two running totals (count and summed ms) and clears it. This is a nominal 60-bucket window advanced by frame updates. After a stall the window catches up one bucket per elapsed second, considering at most 60,000 ms.
 
 ## 5. Movie capture timing
 

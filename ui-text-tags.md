@@ -129,21 +129,48 @@ verbatim). Both are controlled by a 64-bit mask:
 Per-tag bit order in each field (bit 0 first): `c`, `n`, `w`, `u`, `a`, `ul`+`li` (one shared bit), `h`, `img`, `s`,
 `ignore`, `d`, `info`, `sp`, `k`, `up`, `param`, `lang`. Strip-all is `0x1FFFF`; ignore-all is `0x1FFFF00000`.
 
+<!-- generated: enum:ETextMarkupFilter -->
 ```c
-enum ETextMarkupFilter : uint64_t
-{
-  /* strip: drop the tag entirely (no dispatch, no output) -- bits 0..16 */
-  TMF_Strip_c = 0x1, TMF_Strip_n = 0x2, TMF_Strip_w = 0x4, TMF_Strip_u = 0x8,
-  TMF_Strip_a = 0x10, TMF_Strip_ul_li = 0x20, TMF_Strip_h = 0x40, TMF_Strip_img = 0x80,
-  TMF_Strip_s = 0x100, TMF_Strip_ignore = 0x200, TMF_Strip_d = 0x400, TMF_Strip_info = 0x800,
-  TMF_Strip_sp = 0x1000, TMF_Strip_k = 0x2000, TMF_Strip_up = 0x4000,
-  TMF_Strip_param = 0x8000, TMF_Strip_lang = 0x10000,
-  TMF_STRIP_ALL_MASK = 0x1FFFF,
-  /* ignore: emit the tag's RAW SOURCE TEXT verbatim -- bits 20..36 */
-  TMF_Ignore_c = 0x100000, /* ... same order as strip ... */ TMF_Ignore_lang = 0x1000000000,
-  TMF_IGNORE_ALL_MASK = 0x1FFFF00000,
+enum ETextMarkupFilter : uint64_t {
+    TMF_Strip_c = 1,
+    TMF_Strip_n = 2,
+    TMF_Strip_w = 4,
+    TMF_Strip_u = 8,
+    TMF_Strip_a = 0x10,
+    TMF_Strip_ul_li = 0x20,
+    TMF_Strip_h = 0x40,
+    TMF_Strip_img = 0x80,
+    TMF_Strip_s = 0x100,
+    TMF_Strip_ignore = 0x200,
+    TMF_Strip_d = 0x400,
+    TMF_Strip_info = 0x800,
+    TMF_Strip_sp = 0x1000,
+    TMF_Strip_k = 0x2000,
+    TMF_Strip_up = 0x4000,
+    TMF_Strip_param = 0x8000,
+    TMF_Strip_lang = 0x10000,
+    TMF_STRIP_ALL_MASK = 0x1ffff,
+    TMF_Ignore_c = 0x100000,
+    TMF_Ignore_n = 0x200000,
+    TMF_Ignore_w = 0x400000,
+    TMF_Ignore_u = 0x800000,
+    TMF_Ignore_a = 0x1000000,
+    TMF_Ignore_ul_li = 0x2000000,
+    TMF_Ignore_h = 0x4000000,
+    TMF_Ignore_img = 0x8000000,
+    TMF_Ignore_s = 0x10000000,
+    TMF_Ignore_ignore = 0x20000000,
+    TMF_Ignore_d = 0x40000000,
+    TMF_Ignore_info = 0x80000000,
+    TMF_Ignore_sp = 0x100000000,
+    TMF_Ignore_k = 0x200000000,
+    TMF_Ignore_up = 0x400000000,
+    TMF_Ignore_param = 0x800000000,
+    TMF_Ignore_lang = 0x1000000000,
+    TMF_IGNORE_ALL_MASK = 0x1ffff00000,
 };
 ```
+<!-- /generated: enum:ETextMarkupFilter -->
 
 Precedence for a tag: ignored -> raw text; else stripped -> nothing; else it is processed normally. Tag parsing is
 switched off entirely only when **every** ignore bit is set.
@@ -263,21 +290,27 @@ flag, which lets a style drop a flag inherited through `template=` (for example 
 | `Bold` | `0x0040` | `HintingOff` | `0x0100` |
 | `Italic` | `0x0080` | `HintingNative` | `0x0200` |
 
+<!-- generated: enum:EStyleFlags -->
 ```c
-enum EStyleFlags : uint16_t
-{
-  StyleFlag_Shadow              = 0x0001,   StyleFlag_Glow                 = 0x0002,
-  StyleFlag_InlineJustification = 0x0004,   StyleFlag_Uppercase            = 0x0008,
-  StyleFlag_TightGradient       = 0x0010,   StyleFlag_Outline              = 0x0020,
-  StyleFlag_Bold                = 0x0040,   StyleFlag_Italic               = 0x0080,
-  StyleFlag_HintingOff          = 0x0100,   StyleFlag_HintingNative        = 0x0200,
-  StyleFlag_HintingAuto         = 0x0400,
-  /* 0x0800 is deliberately UNUSED: the values are not a dense sequence,   */
-  /* so do not derive a bit from its index in the name table.              */
-  StyleFlag_HintStyleNormal     = 0x1000,   StyleFlag_HintStyleLight       = 0x2000,
-  StyleFlag_HintStyleLCD        = 0x4000,   StyleFlag_HintStyleLCDVertical = 0x8000,
+enum EStyleFlags : uint16_t {
+    StyleFlag_Shadow = 1,
+    StyleFlag_Glow = 2,
+    StyleFlag_InlineJustification = 4,
+    StyleFlag_Uppercase = 8,
+    StyleFlag_TightGradient = 0x10,
+    StyleFlag_Outline = 0x20,
+    StyleFlag_Bold = 0x40,
+    StyleFlag_Italic = 0x80,
+    StyleFlag_HintingOff = 0x100,
+    StyleFlag_HintingNative = 0x200,
+    StyleFlag_HintingAuto = 0x400,
+    StyleFlag_HintStyleNormal = 0x1000,
+    StyleFlag_HintStyleLight = 0x2000,
+    StyleFlag_HintStyleLCD = 0x4000,
+    StyleFlag_HintStyleLCDVertical = 0x8000,
 };
 ```
+<!-- /generated: enum:EStyleFlags -->
 
 `0x0800` is deliberately unused; the values are not a dense sequence, so do not derive a bit from a flag's position in
 a name list.
@@ -615,16 +648,34 @@ String layout (the consumer's text accumulator): `len = *(u32 *)p >> 2`, `flags 
 
 Consumer state read by the scanner:
 
+<!-- generated: struct:TextMarkupSink -->
 ```c
-struct TextMarkupSink {             // partial
+struct TextMarkupSink {                 // 96 bytes (0x60)
     /* +0x00 */ (object header, 8 bytes)
-    /* +0x08 */ u64 filterMask;           // ETextMarkupFilter, seeded from the caller's mask
-    /* +56   */ u32 validatorStack;       // 1-bit shift register, 32 levels: open does x = bit | (2*x), close does x >>= 1; bit 0 suppresses the span
-    /* +60   */ u32 remainingLength;      // input length left, counted down per character
-    /* +64   */ u32 constantCount;        // entries in the #Constant table
-    /* +80   */ TextMarkupConstant constants[];   // 64 B stride; keys include the leading '#'
+    /* +0x08 */ uint64_t         filterMask;  // ETextMarkupFilter; written from the caller's mask at the start of every parse
+    /* +0x10 */ uint8_t          text[24];
+    /* +0x28 */ uint8_t          _pad_28[16];
+    /* +0x38 */ uint32_t         validatorStack;
+    /* +0x3C */ uint32_t         remainingLength;
+    /* +0x40 */ uint32_t         constantCount;
+    /* +0x44 */ uint8_t          _pad_44[12];
+    /* +0x50 */ void *           constants;
+    /* +0x58 */ uint8_t          suppressText;
+    /* +0x59 */ uint8_t          _pad_59[7];
 };
 ```
+<!-- /generated: struct:TextMarkupSink -->
+
+The layout is partial: the offsets and meanings below are what the scanner uses.
+
+| Member | Meaning |
+|---|---|
+| `text` | accumulated output string |
+| `validatorStack` | 1-bit shift register, 32 levels: open does `x = bit \| (2*x)`, close does `x >>= 1`; bit 0 suppresses the span |
+| `remainingLength` | input length left, counted down per character |
+| `constantCount` | entries in the `#Constant` table |
+| `constants` | pointer to the entries, 64 B each; keys include the leading `#` |
+| `suppressText` | while non-zero, text is not appended (the name is descriptive, unverified) |
 
 Each tag event maps to one consumer callback: `<ignore>` open (sets the filter mask) and close; open and close for
 `<s>`, `<c>`, `<w>`, `<u>`, `<a>`, `<ul>`, `<param>` and `<lang>`; open, close and self-closing forms for `<up>` and `<h>`;
