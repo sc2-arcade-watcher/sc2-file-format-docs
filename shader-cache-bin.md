@@ -69,23 +69,32 @@ with these invariants, all confirmed on the sample:
 
 ### 2.1 Header
 
+<!-- generated: struct:GFX_ShaderCacheHeader -->
 ```c
-struct GFX_ShaderCacheHeader {      // 160 bytes
-/* +0x00 */ uint8_t  reserved[16];       // all zero in the sample
-/* +0x10 */ uint32_t magic;              // 'MSER' = 0x5245534D  (required)
-/* +0x14 */ uint32_t format_version;     // must be 8           (required)
-/* +0x18 */ uint32_t sec1_offset;        // 160
-/* +0x1C */ uint32_t sec1_size;          // 527
-/* +0x20 */ uint32_t blob_offset;        // 687
-/* +0x24 */ uint32_t blob_total_size;    // 842815
-/* +0x28 */ uint32_t index_offset;       // 843502
-/* +0x2C */ uint32_t index_size;         // 150506
-/* +0x30 */ uint32_t profile_count;      // 25  \  checked together as one
-/* +0x34 */ uint32_t cache_version;      // 41359 /  64-bit compare, see below
-/* +0x38 */ uint32_t stamp;              // 0x548836CB
-/* +0x3C */ uint32_t profile_sig[25];    // 100 bytes, read as a second block
+struct GFX_ShaderCacheHeader {          // 160 bytes (0xA0)
+    /* +0x00 */ uint8_t          reserved[16];     // zero; the writer stores 16 zero bytes
+    /* +0x10 */ uint32_t         magic;            // bytes 'MSER' on disk (0x5245534D); the loader rejects any other value
+    /* +0x14 */ uint32_t         format_version;   // must be 8
+    /* +0x18 */ uint32_t         sec1_offset;      // file offset of section 1. The writer produces 160, or 0 (with size 0) when it writes no section 1
+    /* +0x1C */ uint32_t         sec1_size;        // byte size of section 1; 0 if absent
+    /* +0x20 */ uint32_t         blob_offset;      // file offset of the first shader blob; blob cursor starts here
+    /* +0x24 */ uint32_t         blob_total_size;  // byte size of the blob region. Written by the client, not read by the loader
+    /* +0x28 */ uint32_t         index_offset;     // file offset of the index records
+    /* +0x2C */ uint32_t         index_size;       // byte size of the index records
+    /* +0x30 */ uint32_t         profile_count;    // must be 25; compared together with cache_version
+    /* +0x34 */ uint32_t         cache_version;    // shader-format version, 41359 in build 96921; a mismatch rejects the whole file
+    /* +0x38 */ uint32_t         stamp;            // value copied from a client global by the writer; the loader does not check it
+    /* +0x3C */ uint32_t         profile_sig[25];  // one signature per shader profile; a mismatch drops only that profile's entries
 };
 ```
+<!-- /generated: struct:GFX_ShaderCacheHeader -->
+
+<!-- generated: bytes:GFX_ShaderCacheHeader -->
+<img src="img/bytes/GFX_ShaderCacheHeader.svg" alt="Byte map of GFX_ShaderCacheHeader">
+
+<!-- /generated: bytes:GFX_ShaderCacheHeader -->
+
+In the sample the `reserved` bytes are all zero.
 
 The loader reads the first 60 bytes (`0x00`-`0x3B`), then a second 100-byte block at `0x3C`; together
 exactly 160, which is why `sec1_offset` is 160.
@@ -106,7 +115,7 @@ if ( format_version != 8 || *(uint64_t *)&hdr.profile_count != 0xA18F00000019LL 
 `0xA18F00000019` decomposes as `profile_count == 25` **and** `cache_version == 41359`. A cache built by
 a client with a different profile count or shader version is rejected wholesale.
 
-Load status codes:
+Load status codes (recorded only while loading the baseline cache):
 
 | Value | Meaning |
 |---|---|
@@ -140,25 +149,28 @@ all entries are accepted.
 
 Variable length, packed back-to-back at `index_offset`:
 
+<!-- generated: struct:GFX_ShaderCacheIndexRec -->
 ```c
-struct GFX_ShaderCacheIndexRec {    // header; total record length = tail_len + 12
-/* +0x00 */ uint32_t tail_len_and_blob_size;  // low 8 bits = tail_len,
-                                                      // high 24 bits = blob_size
-/* +0x04 */ uint32_t crc_tail;                // ~CRC32 over tail_len bytes at +0x0C
-/* +0x08 */ uint32_t crc_blob;                // ~CRC32 over the blob
-/* +0x0C */ uint32_t key_len;
-/* +0x10 */ /* uint8_t key[key_len];       */
-/* +0x10 + key_len */ /* uint32_t list_sel;  */
-/* +0x14 + key_len */ /* uint32_t stage_mask;*/
+struct GFX_ShaderCacheIndexRec {        // 16 bytes (0x10)
+    /* +0x00 */ uint32_t         tail_len_and_blob_size;  // low 8 bits: tail length (key_len + 12). High 24 bits: blob byte size
+    /* +0x04 */ uint32_t         crc_tail;                // CRC-32 (zlib) of the tail bytes that start at +0x0C
+    /* +0x08 */ uint32_t         crc_blob;                // CRC-32 (zlib) of the blob bytes
+    /* +0x0C */ uint32_t         key_len;                 // byte length of the key that follows; two u32 (list selector, stage mask) come after the key
 };
 ```
+<!-- /generated: struct:GFX_ShaderCacheIndexRec -->
+
+<!-- generated: bytes:GFX_ShaderCacheIndexRec -->
+<img src="img/bytes/GFX_ShaderCacheIndexRec.svg" alt="Byte map of GFX_ShaderCacheIndexRec">
+
+<!-- /generated: bytes:GFX_ShaderCacheIndexRec -->
 
 `tail_len` is a single byte, so `key_len <= 243` (`tail_len == key_len + 12`).
 
 - **`list_sel`** picks one of two destination lists in the cache object. Sample distribution:
   `0` -> 480 entries, `1` -> 1,773 entries.
 - **`stage_mask`** is a bitfield filtered against the loader's stage filter argument
-  (`if (filter == 8 || (stage_mask & filter) != 0)`), so a load pass can select a subset of shaders.
+  (an entry is taken if the cache being loaded is the user cache, or if `stage_mask & filter` is non-zero), so a load pass can select a subset of shaders.
   Sample values include `0x00010000`, `0x00011000`, `0x04000001`, `0x04000101`.
 
 ### 2.5 Blob addressing: order matters
@@ -184,6 +196,18 @@ The accumulator is pre-set to `-1` and the stored value is compared against `~cr
 **standard (zlib) CRC-32**, confirmed by reproducing all 2,253 tail CRCs and all 2,253 blob CRCs with
 Python's `zlib.crc32`.
 
+### 2.7 Write order
+
+The client's writer emits a header placeholder, the 25 profile signatures, the optional section 1, the blobs of
+locally compiled (user cache) entries, the index, and finally the 60-byte header at offset 0.
+
+### 2.8 C++ reader
+
+[`include/sc2/format/shader_cache.hpp`](include/sc2/format/shader_cache.hpp) reads the header, section 1 (as raw bytes),
+every index record and its blob, and checks both CRCs. It does not apply the stage-mask or profile filters. It has been
+tested on synthetic data only; no shader cache file was available for it. The checks on a real file quoted in this
+page were made with the Python script.
+
 ## 3. Per-object load and error reporting
 
 When a cached shader object is first needed it is materialised on demand. Its record holds the compiled
@@ -200,7 +224,7 @@ under the category `Shader`:
 `"corrupt cache"` is **not** a fourth message; it is the shared tag passed alongside each of the three.
 
 Accepted profile-code ranges depend on the shader stage argument: stage 0 accepts `[1..5]`; stage 1
-rejects `[6..13]`; stage 2 or higher accepts anything.
+accepts `[6..13]`; stage 2 or higher accepts anything.
 
 Cache errors are **one-shot latched**: once any cache error has been logged, no further cache error is
 logged for the life of the process. A log containing a single `missing shader object` line may be
@@ -219,10 +243,9 @@ hiding thousands.
 
 - **Section 1** (at `sec1_offset`, 527 bytes in the sample) is consumed into the cache object; its
   contents are unidentified.
-- **The writer** (the serializer of these files) was not identified.
 - **The blob payload format.** Blobs are decompressed on load; the compression algorithm and the
-  compiled-shader container inside were not analysed. Two blob kinds exist (inlined into an arena vs.
-  heap-copied).
+  compiled-shader container inside were not analysed. The first blob byte selects the kind: non-zero = a reference (`u32` length at +1, then that many bytes, copied into an arena);
+  zero = compiled-shader data (heap-copied).
 - **The profile table** layout (where the signatures originate) was not decoded.
 - **`.fxe`** is asset-type code 5, the shipped compiled-effect file extension (see
   [dds-lvl0-mips.md](dds-lvl0-mips.md) for the classifier). Its relationship to these caches is untraced.

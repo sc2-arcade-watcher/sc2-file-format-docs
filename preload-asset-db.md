@@ -108,10 +108,10 @@ asset=Assets\Textures\mothership_diffuse1.dds
 The combined preload loader processes preload data from all loaded archives:
 
 1. **Pass 1 - Preload.xml**, per archive: the archive manager's per-file reader lookup finds `Preload.xml`, and an XML parser with element and value callbacks reads it.
-2. **Pass 2 - PreloadAssetDB.txt**, per archive: located the same way and read by an INI-style text parser.
+2. **Pass 2 - PreloadAssetDB.txt**, per archive, only if pass 1 found any entries: located the same way and read by an INI-style text parser.
 3. **Merge and resolve**: entries from both files are combined.
 4. **Progress callback**: reports the entry count.
-5. **NGDP streaming**, per resolved asset: the asset type is resolved (type 5 = mod asset resolution, type 9 = streaming asset), a path is built from the entry, and a download request is queued with the NGDP streaming coordinator, polling (150 ms sleep) until complete.
+5. **NGDP streaming**, per resolved asset: a path is built from the entry (type 5 = texture, whose level path is resolved; type 9 = streaming asset), and a download request is queued with the NGDP streaming coordinator. After all requests are queued, the loader polls (150 ms sleep) until they are complete.
 
 ### Relationship to Preload.xml
 

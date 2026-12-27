@@ -79,7 +79,7 @@ Both files declare assets for preloading but at different granularity levels:
 | Content | What to preload | What to preload + all transitive dependencies |
 | Origin | Editor-generated | Build-system-generated |
 
-The combined preload loader reads Preload.xml first (pass 1), then PreloadAssetDB.txt (pass 2) from every loaded archive. Results are merged before NGDP streaming begins.
+The combined preload loader reads Preload.xml first (pass 1), then PreloadAssetDB.txt (pass 2, only if pass 1 found any entries) from every loaded archive. Results are merged before NGDP streaming begins.
 
 ## Relationship to DocumentInfo `<Preload>`
 

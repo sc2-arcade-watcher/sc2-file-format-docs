@@ -290,14 +290,18 @@ with this).
 
 The decoded roots are held in one result map:
 
+<!-- generated: struct:ResultMap -->
 ```c
-struct ResultMap {
-    /* +0x00 */ Vector players;           // 56-B entries {u32; u32 tag; tag 0 = toon handle, 1 / 2 = one byte} (root 3326)
-    /* +0x18 */ Vector instances;         // 32-B {u32 key_a, u32 key_b, Vector rows (24-B vector of 16-B cells)}
-    /* +0x30 */ Vector definitions;       // 240-B definition entries (root 3297)
-    /* +0x48 */ HashTable byKey;          // 48-B buckets, key FNV1a(key_b) ^ FNV1a(key_a) | 0x80000000 + 8-B key
+struct ResultMap {                      // 96 bytes (0x60)
+    /* +0x00 */ BSNResultMapVector players;      // 56-byte entries (root 3326): u32, then a tagged value; tag 0 = toon handle, 1 or 2 = one byte (unverified)
+    /* +0x18 */ BSNResultMapVector instances;    // 32-byte entries {u32 key_a, u32 key_b, vector of rows}; each row is a vector of 16-byte samples
+    /* +0x30 */ BSNResultMapVector definitions;  // 240-byte definition entries (root 3297)
+    /* +0x48 */ BSNResultMapVector byKey;        // 48-byte buckets: hash FNV1a(key_b) ^ FNV1a(key_a) | 0x80000000, the 8-byte key, the instance. Same key replaces
 };
 ```
+<!-- /generated: struct:ResultMap -->
+
+Each of the four members is a 24-byte vector `{data, count, capacity}`; `byKey` is the hash table's bucket array.
 
 **Score-screen readers.** The score screen holds the players, instances and definitions as three vectors. Instances
 are 32-byte elements matched on their second key (the catalog record key). Rows are indexed per player. Each row is a
@@ -312,16 +316,26 @@ vector of 16-byte `Battlenet::Result::Value` samples:
 
 The game-side result holder (the object the score screen reads) copies the map's vectors at fixed offsets:
 
+<!-- generated: struct:GameResultHolder -->
 ```c
-struct GameResultHolder {            // partial, build 96921
-    /* +0x08 */ eventId;             // size not recorded; must equal the event id of the arriving result map
-    /* +12088 */ u32 flags;          // 0x2 result map received, 0x4 profile records received, 0x800 all inputs arrived, 0x20000 reset
-    /* +12144 */ Vector players;
-    /* +12168 */ Vector instances;   // count at +12176
-    /* +12192 */ Vector definitions;
+struct GameResultHolder {               // 12216 bytes (0x2FB8)
+    /* +0x0000 */ uint8_t          _pad_0[8];
+    /* +0x0008 */ uint32_t         eventId;  // u32; a result map is taken only when its event id equals this value
+    /* +0x000C */ uint8_t          _pad_C[12076];
+    /* +0x2F38 */ uint32_t         flags;
+    /* +0x2F3C */ uint8_t          _pad_2F3C[52];
+    /* +0x2F70 */ BSNResultMapVector players;
+    /* +0x2F88 */ BSNResultMapVector instances;
+    /* +0x2FA0 */ BSNResultMapVector definitions;
 };
-// per-player row index: *(int *)(holder + 60 + 104 * player)
 ```
+<!-- /generated: struct:GameResultHolder -->
+
+The layout is partial (build 96921): the object continues past the listed members.
+
+- `flags` bits: `0x2` result map received, `0x4` profile records received, `0x800` all inputs arrived, `0x20000` reset.
+- The count of `instances` is at offset 12176.
+- The score screen reads a per-player row index from the 32-bit value at offset `60 + 104 * player`.
 
 - A stat's value is the last sample of its instance; the leaderboard sorts `{player, last value}`.
 - Build-order tiles: one per sample; value = `m_value`, time = `m_time >> 12`, plus the optional pair. Tiles are
@@ -438,7 +452,7 @@ The client computes `m_simulationTime` and sends it in `S2Game::EOGResults` (met
 
 ## 7. What the summary records about the hosted map and lobby
 
-Schema (96921): `S2Game::Summary::Data` (typeId 9725).
+Schema (96921): `S2Game::Summary::Data` (typeId 3508 in the Battlenet_Client protocol, 9725 in the Battlenet protocol).
 - `m_mapLink`: `S2Map::Link`.
 - `m_definitionList`: `Attribute::Definition[]`.
 - `m_workingSet`: `Attribute::WorkingSet`. The same type is `S2Map::BnetHeader.m_workingSet` (the map version's header),

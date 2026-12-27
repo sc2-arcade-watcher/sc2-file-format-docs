@@ -95,7 +95,7 @@ the `.lvl0` branch: it is skipping the sibling file's own DDS header.
 A planning routine (the engine's own name for it is `GetMipsToKeepAndSkip`, from the log string
 `"WARNING: GetMipsToKeepAndSkip() failed for "`) decides how many mip levels to keep and how many to
 skip for a texture, given its texture-database record, a 4-entry per-quality keep table and the
-Texture Quality index (an index of 4 or more keeps 0 levels).
+Texture Quality index (an index of 4 or more, or a table entry of 0, keeps all levels).
 
 ### 3.1 Texture DB record fields used
 
@@ -109,15 +109,15 @@ Texture Quality index (an index of 4 or more keeps 0 levels).
 ### 3.2 Normal path
 
 1. `keep = keepTable[quality]`, clamped to the total level count.
-2. **Streaming fallback.** If the render API is `GLSimple` (index 6), the resident count is smaller
+2. **Streaming fallback.** If the render API is `GLSimple` (index 6), the resident count is non-zero and smaller
    than the total, an NGDP session is active and the file is not resident, `keep` drops to the
    resident count. On the default `Direct3D9` backend this clamp never fires; the `.lvl0` fallback of
    section 2 is not API-gated and still applies.
 3. `skip = total - keep`.
 4. **Maximum-dimension clamp.** While `(width >> skip)` or `(height >> skip)` exceeds the device's
-   maximum texture dimension, increment `skip` and decrement `keep`. Fails if `keep` would fall to 1.
+   maximum texture dimension, increment `skip` and decrement `keep`. Fails if another step is needed while `keep` is already 1.
 5. **Minimum-size clamp.** For block-compressed formats (format class `<= 0x3000000`) the floor is
-   4 texels: `skip` is decremented until `(width >> skip) >= 4` and `(height >> skip) >= 4`.
+   4 texels: each step sets `keep` to 1 and decrements `skip` until `(width >> skip) >= 4` and `(height >> skip) >= 4`.
 
 Skipping drops the *largest* levels (dimensions are right-shifted by `skip`); that is what the
 Texture Quality slider does.
@@ -160,9 +160,9 @@ The GPU texture creation returns status codes that texture initialisation branch
 
 | Code | Hex | Meaning |
 |---|---|---|
-| 537264128 | `0x20090000` | success |
-| 537264131 | `0x20090003` | retry/deferred: sets a pending flag, no log |
-| 537264145 | `0x20090011` | `"WARNING: Ran out of cache space for texture "` |
+| 537264128 | `0x20060000` | success |
+| 537264131 | `0x20060003` | retry/deferred: sets a pending flag, no log |
+| 537264145 | `0x20060011` | `"WARNING: Ran out of cache space for texture "` |
 | other | | `"WARNING: Texture failed Init() for texture "` |
 
 ### 3.5 Final plan
