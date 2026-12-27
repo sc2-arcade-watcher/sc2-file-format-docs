@@ -6,10 +6,12 @@
 #pragma once
 #include "base.h"
 #include "audio.h"
+#include "battlenet.h"
 #include "content.h"
 #include "data.h"
 #include "editor_ipc.h"
 #include "engine.h"
+#include "galaxy.h"
 #include "graphics.h"
 #include "simulation.h"
 #include "terrain.h"

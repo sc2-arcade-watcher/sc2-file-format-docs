@@ -38,6 +38,9 @@ struct ArchiveDatabase;
 struct ArchiveSubSlot;
 struct ReaderSlot;
 struct ModArchiveHandle;
+struct BSNResultMapVector;
+struct ResultMap;
+struct GameResultHolder;
 struct CDependencyManager;
 struct PathMeta16;
 struct SSOString260;
@@ -56,6 +59,11 @@ struct CVariable;
 struct CVariableT_string;
 struct Cache_Handle;
 struct CampaignMapEntry;
+struct CapabilityEntry;
+struct SSOPath288;
+struct ComponentEntry;
+struct ComponentEntryArray;
+struct ComponentListXmlHandler;
 struct DepEntryBase;
 struct DepExpansionUnloadEntry;
 struct DepLoadEntry;
@@ -68,15 +76,16 @@ struct DocHeaderDep;
 struct SSOString24;
 struct DocHeaderLocale;
 struct DocumentHeader;
-struct LocaleString;
 struct SSOString300;
 struct DocumentInfo;
 struct DynBuffer;
 struct EraEntry;
 struct ExpansionBaseMod;
 struct FMOD_REVERB_PROPERTIES;
+struct FileDescRegistryEntry;
 struct BlteChunkEntry;
 struct BlteHeader;
+struct LocalHeader;
 struct EncodingCEKeyEntryHead;
 struct EncodingEKeySpecEntry;
 struct EncodingHeader;
@@ -84,20 +93,45 @@ struct EncodingPageIndexEntry;
 struct MndxHeaderV1;
 struct MndxHeader;
 struct MndxMarEntry;
+struct MPQBlockEntry;
+struct MPQHashEntry;
+struct MPQHeader;
+struct MPQHeaderV4;
+struct MPQUserDataHeader;
+struct PaintedLayerHeader;
+struct ZpmC_Header;
+struct t3FluffDoodadHeader;
+struct t3HardTileHeader;
+struct t3TextureMasksHeader;
 struct GFX_ShaderCacheHeader;
 struct GFX_ShaderCacheIndexRec;
+struct ScenePresentFields;
+struct GalaxyNativeEntry;
+struct ReverbSlotWire;
 struct GameEditorCommand;
+struct SlotNode;
+struct GameEditorShm;
 struct Md5Context;
 struct LaunchCtx;
+struct LauncherIPC_SharedMemHeader;
+struct LauncherIPC_Payload;
 struct LauncherLocaleResult;
 struct LocaleModEntry;
+struct MapInfoCoreFields;
+struct MapInfo_LightingCamera;
+struct VarArray32;
+struct VarBitSet;
+struct MapInfoObject;
+struct MapDocument;
 struct MapInfoPlayerEntry;
+struct MapInfoTagEntry;
+struct MapInfoTeamEntry;
+struct MapInfo_VariantBlock;
 struct ModDescriptor;
 struct MultiModEntry;
 struct NGDPBuildConfigData;
 struct SSOString32;
 struct NGDPCdnConfig;
-struct SSOPath288;
 struct NGDPDownloadRequest;
 struct NGDPCoordGlobals;
 struct NGDPInitGlobals;
@@ -133,6 +167,10 @@ struct NGDPVersionHandle;
 struct NGDPVersionHandleVtbl;
 struct NamedSharedMem;
 struct PathRoot;
+struct UnitStatusValues;
+struct SlowOpBucket;
+struct TelemetryMetricSlot;
+struct TelemetryContext;
 struct PlacedObjCmd;
 struct PointEntityCmd;
 struct ProductEntry;
@@ -141,12 +179,15 @@ struct ReverbSlot;
 struct ArchiveHandle;
 struct Sha256Ctx;
 struct SSOStringHeader;
+struct SSOStringN;
 struct StrView;
 struct SubArchiveNode;
+struct PaintedLayerLookupEntry;
 struct TerrainPatchCell;
 struct TerrainVertex;
 struct TerrainZone;
 struct TextMarkupConstant;
+struct TextMarkupSink;
 struct TextTagAttr;
 struct ThreadStartDesc;
 struct ArchiveReader;
@@ -157,6 +198,7 @@ struct NGDPEntry;
 struct PathEntry312;
 struct PathEntryArray;
 struct PathView;
+struct VersionFileData;
 struct VersionInfo;
 struct XmlEntityPair;
 struct t3CellFlagsHeader;
@@ -170,6 +212,14 @@ struct t3SyncCliffLevelGrid;
 struct t3SyncCliffLevelState;
 struct t3SyncTextureInfoCell;
 struct t3SyncTextureInfoState;
+struct BlockTextureSetsEntry;
+struct t3CliffCell;
+struct t3CliffDoodad;
+struct t3CliffSet;
+struct t3HeightMapDesc;
+struct t3TerrainTileSet;
+struct t3Ramp;
+struct t3TextureMasksDescriptor;
 struct t3VertColArray;
 struct t3VertColEntry;
 struct t3VertColHeader;
@@ -229,6 +279,52 @@ struct U64Vec;
 
 #pragma pack(push, 1)
 
+// domain: battlenet
+struct BSNResultMapVector {  // 24 bytes (0x18)
+    void * data;
+    uint64_t count;
+    uint64_t capacity;
+};
+static_assert(sizeof(BSNResultMapVector) == 24, "BSNResultMapVector");
+static_assert(offsetof(BSNResultMapVector, data) == 0x0, "BSNResultMapVector.data");
+static_assert(offsetof(BSNResultMapVector, count) == 0x8, "BSNResultMapVector.count");
+static_assert(offsetof(BSNResultMapVector, capacity) == 0x10, "BSNResultMapVector.capacity");
+
+// domain: engine
+struct PathMeta16 {  // 16 bytes (0x10)
+    uint32_t len;
+    int32_t root_end;
+    int32_t file_start;
+    int32_t ext_start;
+};
+static_assert(sizeof(PathMeta16) == 16, "PathMeta16");
+static_assert(offsetof(PathMeta16, len) == 0x0, "PathMeta16.len");
+static_assert(offsetof(PathMeta16, root_end) == 0x4, "PathMeta16.root_end");
+static_assert(offsetof(PathMeta16, file_start) == 0x8, "PathMeta16.file_start");
+static_assert(offsetof(PathMeta16, ext_start) == 0xC, "PathMeta16.ext_start");
+
+// domain: engine
+struct SSOString260 {  // 272 bytes (0x110)
+    uint32_t size_x4;
+    uint32_t cap_flags;  // initialized to 0x410 (capacity 260), or 0x411 when growth to the heap is allowed
+    char data[264];
+};
+static_assert(sizeof(SSOString260) == 272, "SSOString260");
+static_assert(offsetof(SSOString260, size_x4) == 0x0, "SSOString260.size_x4");
+static_assert(offsetof(SSOString260, cap_flags) == 0x4, "SSOString260.cap_flags");
+static_assert(offsetof(SSOString260, data) == 0x8, "SSOString260.data");
+
+// domain: engine
+enum class CFileOpenFlags : uint32_t {  // bit flags
+    CFILE_WRITE = 0x1,
+    CFILE_WRITE_SECONDARY = 0x2,
+    CFILE_READ_MODIFIER = 0x4,
+    CFILE_DIRECT_CREATE = 0x8,
+    CFILE_NO_FALLBACK = 0x10,
+    CFILE_EXTENDED = 0x20,
+};
+static_assert(sizeof(CFileOpenFlags) == 4, "CFileOpenFlags");
+
 // domain: platform
 typedef int32_t LONG;
 
@@ -258,21 +354,6 @@ typedef RTL_CRITICAL_SECTION_2 RTL_CRITICAL_SECTION;
 // domain: platform
 typedef RTL_CRITICAL_SECTION CRITICAL_SECTION;
 
-// domain: unknown
-struct DynArray {  // 24 bytes (0x18)
-    uint32_t count;
-    uint32_t _pad_4;
-    uint32_t capacity;
-    uint32_t grow_factor;
-    void * data;
-};
-static_assert(sizeof(DynArray) == 24, "DynArray");
-static_assert(offsetof(DynArray, count) == 0x0, "DynArray.count");
-static_assert(offsetof(DynArray, _pad_4) == 0x4, "DynArray._pad_4");
-static_assert(offsetof(DynArray, capacity) == 0x8, "DynArray.capacity");
-static_assert(offsetof(DynArray, grow_factor) == 0xC, "DynArray.grow_factor");
-static_assert(offsetof(DynArray, data) == 0x10, "DynArray.data");
-
 // domain: engine
 struct SSOString40 {  // 48 bytes (0x30)
     uint32_t size_x4;
@@ -283,6 +364,17 @@ static_assert(sizeof(SSOString40) == 48, "SSOString40");
 static_assert(offsetof(SSOString40, size_x4) == 0x0, "SSOString40.size_x4");
 static_assert(offsetof(SSOString40, cap_flags) == 0x4, "SSOString40.cap_flags");
 static_assert(offsetof(SSOString40, data) == 0x8, "SSOString40.data");
+
+// domain: engine
+struct SSOString8 {  // 16 bytes (0x10)
+    uint32_t size_x4;
+    uint32_t cap_flags;  // initialized to 0x21: capacity 8, may grow to the heap
+    char data[8];
+};
+static_assert(sizeof(SSOString8) == 16, "SSOString8");
+static_assert(offsetof(SSOString8, size_x4) == 0x0, "SSOString8.size_x4");
+static_assert(offsetof(SSOString8, cap_flags) == 0x4, "SSOString8.cap_flags");
+static_assert(offsetof(SSOString8, data) == 0x8, "SSOString8.data");
 
 // domain: engine
 struct SSOString80 {  // 88 bytes (0x58)
@@ -296,6 +388,94 @@ static_assert(offsetof(SSOString80, cap_flags) == 0x4, "SSOString80.cap_flags");
 static_assert(offsetof(SSOString80, data) == 0x8, "SSOString80.data");
 
 // domain: engine
+struct SSOString16 {  // 16 bytes (0x10)
+    uint32_t size_x4;
+    uint32_t cap_flags;
+    uint64_t inline_or_heap;
+};
+static_assert(sizeof(SSOString16) == 16, "SSOString16");
+static_assert(offsetof(SSOString16, size_x4) == 0x0, "SSOString16.size_x4");
+static_assert(offsetof(SSOString16, cap_flags) == 0x4, "SSOString16.cap_flags");
+static_assert(offsetof(SSOString16, inline_or_heap) == 0x8, "SSOString16.inline_or_heap");
+
+// domain: engine
+struct SSOString256 {  // 264 bytes (0x108)
+    uint32_t size_x4;
+    uint32_t cap_flags;
+    char data[256];
+};
+static_assert(sizeof(SSOString256) == 264, "SSOString256");
+static_assert(offsetof(SSOString256, size_x4) == 0x0, "SSOString256.size_x4");
+static_assert(offsetof(SSOString256, cap_flags) == 0x4, "SSOString256.cap_flags");
+static_assert(offsetof(SSOString256, data) == 0x8, "SSOString256.data");
+
+// domain: engine
+struct SSOString24 {  // 24 bytes (0x18)
+    uint32_t len_x4;
+    uint32_t flags;
+    char inline_or_ptr[16];
+};
+static_assert(sizeof(SSOString24) == 24, "SSOString24");
+static_assert(offsetof(SSOString24, len_x4) == 0x0, "SSOString24.len_x4");
+static_assert(offsetof(SSOString24, flags) == 0x4, "SSOString24.flags");
+static_assert(offsetof(SSOString24, inline_or_ptr) == 0x8, "SSOString24.inline_or_ptr");
+
+// domain: content
+struct DocumentHeader {  // 96 bytes (0x60)
+    uint32_t fourcc;  // must equal the document FourCC of the running product
+    uint32_t version;  // file format version 0..8
+    uint32_t flags;  // stored in every version
+    uint8_t build_major;
+    uint8_t build_minor;
+    uint8_t build_revision;
+    uint8_t build_flag;
+    uint32_t build_lo;  // versions 1 to 4 store one build number, which fills both members
+    uint32_t build_hi;  // stored from version 5; before that a copy of build_lo
+    int32_t field_18;  // stored in every version; -1 when nothing was read
+    uint32_t field_1C;  // stored from version 2
+    uint32_t field_20;  // stored from version 3
+    uint32_t field_24;
+    uint32_t field_28;
+    char _pad_2C[4];
+    uint32_t dep_count;  // stored from version 7; dependencies that cannot be parsed are left out
+    char _pad_34[4];
+    uint32_t dep_capacity;
+    uint32_t dep_grow;  // minimum number of entries added when the array grows; default 8
+    DocHeaderDep * dep_entries;
+    uint32_t locale_count;  // stored from version 4
+    char _pad_4C[4];
+    uint32_t locale_capacity;
+    uint32_t locale_grow;  // minimum number of entries added when the array grows; default 8
+    DocHeaderLocale * locale_entries;
+};
+static_assert(sizeof(DocumentHeader) == 96, "DocumentHeader");
+static_assert(offsetof(DocumentHeader, fourcc) == 0x0, "DocumentHeader.fourcc");
+static_assert(offsetof(DocumentHeader, version) == 0x4, "DocumentHeader.version");
+static_assert(offsetof(DocumentHeader, flags) == 0x8, "DocumentHeader.flags");
+static_assert(offsetof(DocumentHeader, build_major) == 0xC, "DocumentHeader.build_major");
+static_assert(offsetof(DocumentHeader, build_minor) == 0xD, "DocumentHeader.build_minor");
+static_assert(offsetof(DocumentHeader, build_revision) == 0xE, "DocumentHeader.build_revision");
+static_assert(offsetof(DocumentHeader, build_flag) == 0xF, "DocumentHeader.build_flag");
+static_assert(offsetof(DocumentHeader, build_lo) == 0x10, "DocumentHeader.build_lo");
+static_assert(offsetof(DocumentHeader, build_hi) == 0x14, "DocumentHeader.build_hi");
+static_assert(offsetof(DocumentHeader, field_18) == 0x18, "DocumentHeader.field_18");
+static_assert(offsetof(DocumentHeader, field_1C) == 0x1C, "DocumentHeader.field_1C");
+static_assert(offsetof(DocumentHeader, field_20) == 0x20, "DocumentHeader.field_20");
+static_assert(offsetof(DocumentHeader, field_24) == 0x24, "DocumentHeader.field_24");
+static_assert(offsetof(DocumentHeader, field_28) == 0x28, "DocumentHeader.field_28");
+static_assert(offsetof(DocumentHeader, _pad_2C) == 0x2C, "DocumentHeader._pad_2C");
+static_assert(offsetof(DocumentHeader, dep_count) == 0x30, "DocumentHeader.dep_count");
+static_assert(offsetof(DocumentHeader, _pad_34) == 0x34, "DocumentHeader._pad_34");
+static_assert(offsetof(DocumentHeader, dep_capacity) == 0x38, "DocumentHeader.dep_capacity");
+static_assert(offsetof(DocumentHeader, dep_grow) == 0x3C, "DocumentHeader.dep_grow");
+static_assert(offsetof(DocumentHeader, dep_entries) == 0x40, "DocumentHeader.dep_entries");
+static_assert(offsetof(DocumentHeader, locale_count) == 0x48, "DocumentHeader.locale_count");
+static_assert(offsetof(DocumentHeader, _pad_4C) == 0x4C, "DocumentHeader._pad_4C");
+static_assert(offsetof(DocumentHeader, locale_capacity) == 0x50, "DocumentHeader.locale_capacity");
+static_assert(offsetof(DocumentHeader, locale_grow) == 0x54, "DocumentHeader.locale_grow");
+static_assert(offsetof(DocumentHeader, locale_entries) == 0x58, "DocumentHeader.locale_entries");
+
+// domain: engine
 struct SSOString300 {  // 312 bytes (0x138)
     uint32_t size_x4;
     uint32_t cap_flags;
@@ -306,8 +486,112 @@ static_assert(offsetof(SSOString300, size_x4) == 0x0, "SSOString300.size_x4");
 static_assert(offsetof(SSOString300, cap_flags) == 0x4, "SSOString300.cap_flags");
 static_assert(offsetof(SSOString300, data) == 0x8, "SSOString300.data");
 
+// domain: audio
+struct ReverbSlotWire {  // 88 bytes (0x58)
+    int32_t Room;
+    int32_t RoomHF;
+    int32_t RoomLF;
+    float DecayTime;
+    float DecayHFRatio;
+    int32_t Reflections;
+    float ReflectionsDelay;
+    int32_t Reverb;
+    float ReverbDelay;
+    float HFReference;
+    float LFReference;
+    int32_t _pad_2C;
+    float Diffusion;
+    float Density;
+    float reverb_weight[8];
+};
+static_assert(sizeof(ReverbSlotWire) == 88, "ReverbSlotWire");
+static_assert(offsetof(ReverbSlotWire, Room) == 0x0, "ReverbSlotWire.Room");
+static_assert(offsetof(ReverbSlotWire, RoomHF) == 0x4, "ReverbSlotWire.RoomHF");
+static_assert(offsetof(ReverbSlotWire, RoomLF) == 0x8, "ReverbSlotWire.RoomLF");
+static_assert(offsetof(ReverbSlotWire, DecayTime) == 0xC, "ReverbSlotWire.DecayTime");
+static_assert(offsetof(ReverbSlotWire, DecayHFRatio) == 0x10, "ReverbSlotWire.DecayHFRatio");
+static_assert(offsetof(ReverbSlotWire, Reflections) == 0x14, "ReverbSlotWire.Reflections");
+static_assert(offsetof(ReverbSlotWire, ReflectionsDelay) == 0x18, "ReverbSlotWire.ReflectionsDelay");
+static_assert(offsetof(ReverbSlotWire, Reverb) == 0x1C, "ReverbSlotWire.Reverb");
+static_assert(offsetof(ReverbSlotWire, ReverbDelay) == 0x20, "ReverbSlotWire.ReverbDelay");
+static_assert(offsetof(ReverbSlotWire, HFReference) == 0x24, "ReverbSlotWire.HFReference");
+static_assert(offsetof(ReverbSlotWire, LFReference) == 0x28, "ReverbSlotWire.LFReference");
+static_assert(offsetof(ReverbSlotWire, _pad_2C) == 0x2C, "ReverbSlotWire._pad_2C");
+static_assert(offsetof(ReverbSlotWire, Diffusion) == 0x30, "ReverbSlotWire.Diffusion");
+static_assert(offsetof(ReverbSlotWire, Density) == 0x34, "ReverbSlotWire.Density");
+static_assert(offsetof(ReverbSlotWire, reverb_weight) == 0x38, "ReverbSlotWire.reverb_weight");
+
+// domain: engine
+struct Md5Context {  // 88 bytes (0x58)
+    uint64_t bit_count;
+    uint32_t state[4];
+    uint8_t buffer[64];
+};
+static_assert(sizeof(Md5Context) == 88, "Md5Context");
+static_assert(offsetof(Md5Context, bit_count) == 0x0, "Md5Context.bit_count");
+static_assert(offsetof(Md5Context, state) == 0x8, "Md5Context.state");
+static_assert(offsetof(Md5Context, buffer) == 0x18, "Md5Context.buffer");
+
+// domain: data
+struct VarArray32 {  // 24 bytes (0x18)
+    uint32_t count;  // number of elements in use; in a file it precedes the elements
+    uint32_t _pad_4;
+    uint32_t capacity;  // number of elements the buffer can hold
+    int32_t grow;  // low 31 bits: minimum number of elements added when the buffer grows; bit 31: always use the general heap
+    uint32_t * data;  // null until the first growth
+};
+static_assert(sizeof(VarArray32) == 24, "VarArray32");
+static_assert(offsetof(VarArray32, count) == 0x0, "VarArray32.count");
+static_assert(offsetof(VarArray32, _pad_4) == 0x4, "VarArray32._pad_4");
+static_assert(offsetof(VarArray32, capacity) == 0x8, "VarArray32.capacity");
+static_assert(offsetof(VarArray32, grow) == 0xC, "VarArray32.grow");
+static_assert(offsetof(VarArray32, data) == 0x10, "VarArray32.data");
+
+// domain: data
+struct VarBitSet {  // 40 bytes (0x28)
+    uint32_t size;  // number of elements n; the set holds one bit per unordered pair, n*(n+1)/2 in total
+    uint32_t _pad_4;
+    uint32_t byte_count;  // bytes in use, (bit_count + 7) / 8
+    uint32_t _pad_C;
+    uint32_t byte_cap;  // number of bytes the buffer can hold
+    int32_t grow;  // low 31 bits: minimum number of bytes added when the buffer grows (default 4); bit 31: always use the general heap
+    uint8_t * data;  // null until the first growth
+    uint32_t bit_count;  // number of bits, n*(n+1)/2; stored in files after the element count
+    uint32_t _pad_24;
+};
+static_assert(sizeof(VarBitSet) == 40, "VarBitSet");
+static_assert(offsetof(VarBitSet, size) == 0x0, "VarBitSet.size");
+static_assert(offsetof(VarBitSet, _pad_4) == 0x4, "VarBitSet._pad_4");
+static_assert(offsetof(VarBitSet, byte_count) == 0x8, "VarBitSet.byte_count");
+static_assert(offsetof(VarBitSet, _pad_C) == 0xC, "VarBitSet._pad_C");
+static_assert(offsetof(VarBitSet, byte_cap) == 0x10, "VarBitSet.byte_cap");
+static_assert(offsetof(VarBitSet, grow) == 0x14, "VarBitSet.grow");
+static_assert(offsetof(VarBitSet, data) == 0x18, "VarBitSet.data");
+static_assert(offsetof(VarBitSet, bit_count) == 0x20, "VarBitSet.bit_count");
+static_assert(offsetof(VarBitSet, _pad_24) == 0x24, "VarBitSet._pad_24");
+
+// domain: engine
+struct SSOString32 {  // 40 bytes (0x28)
+    uint32_t size_x4;
+    uint32_t cap_flags;  // initialized to 0x80 (capacity 32), or 0x81 when growth to the heap is allowed
+    char data[32];
+};
+static_assert(sizeof(SSOString32) == 40, "SSOString32");
+static_assert(offsetof(SSOString32, size_x4) == 0x0, "SSOString32.size_x4");
+static_assert(offsetof(SSOString32, cap_flags) == 0x4, "SSOString32.cap_flags");
+static_assert(offsetof(SSOString32, data) == 0x8, "SSOString32.data");
+
 // domain: unknown
 typedef uint64_t size_t;
+
+// domain: engine
+struct PathStr288 {  // 288 bytes (0x120)
+    SSOString260 str;
+    PathMeta16 meta;
+};
+static_assert(sizeof(PathStr288) == 288, "PathStr288");
+static_assert(offsetof(PathStr288, str) == 0x0, "PathStr288.str");
+static_assert(offsetof(PathStr288, meta) == 0x110, "PathStr288.meta");
 
 // domain: platform
 struct RTL_SRWLOCK_2 {  // 8 bytes (0x8)
@@ -322,8 +606,53 @@ typedef RTL_SRWLOCK_2 RTL_SRWLOCK;
 // domain: platform
 typedef RTL_SRWLOCK SRWLOCK;
 
+// domain: ui
+struct StrView {  // 16 bytes (0x10)
+    const char * begin;
+    const char * end;
+};
+static_assert(sizeof(StrView) == 16, "StrView");
+static_assert(offsetof(StrView, begin) == 0x0, "StrView.begin");
+static_assert(offsetof(StrView, end) == 0x8, "StrView.end");
+
+// domain: unknown
+struct VersionFileData {  // 32 bytes (0x20)
+    uint32_t entry_count;  // number of data entries; the totals of all components are added up
+    uint32_t build_number;  // first number after the format version; the main key when versions are compared
+    uint32_t build_number_2;  // stored from format version 2; compared when the first build numbers are equal
+    uint32_t major_version;  // follows the first build number in the file
+    uint32_t minor_version;  // follows the major version in the file
+    uint32_t patch_version;  // stored from format version 1
+    uint32_t terminal;  // last value of the file; must lie in the range that the reading component accepts
+    uint32_t timestamp;  // readers of several components keep the largest value
+};
+static_assert(sizeof(VersionFileData) == 32, "VersionFileData");
+static_assert(offsetof(VersionFileData, entry_count) == 0x0, "VersionFileData.entry_count");
+static_assert(offsetof(VersionFileData, build_number) == 0x4, "VersionFileData.build_number");
+static_assert(offsetof(VersionFileData, build_number_2) == 0x8, "VersionFileData.build_number_2");
+static_assert(offsetof(VersionFileData, major_version) == 0xC, "VersionFileData.major_version");
+static_assert(offsetof(VersionFileData, minor_version) == 0x10, "VersionFileData.minor_version");
+static_assert(offsetof(VersionFileData, patch_version) == 0x14, "VersionFileData.patch_version");
+static_assert(offsetof(VersionFileData, terminal) == 0x18, "VersionFileData.terminal");
+static_assert(offsetof(VersionFileData, timestamp) == 0x1C, "VersionFileData.timestamp");
+
 // domain: unknown
 typedef int64_t time64_t;
+
+// domain: terrain
+struct t3TerrainTileSet {  // 32 bytes (0x20)
+    float u[2];
+    float r[2];
+    float c[2];
+    float w;
+    float h;
+};
+static_assert(sizeof(t3TerrainTileSet) == 32, "t3TerrainTileSet");
+static_assert(offsetof(t3TerrainTileSet, u) == 0x0, "t3TerrainTileSet.u");
+static_assert(offsetof(t3TerrainTileSet, r) == 0x8, "t3TerrainTileSet.r");
+static_assert(offsetof(t3TerrainTileSet, c) == 0x10, "t3TerrainTileSet.c");
+static_assert(offsetof(t3TerrainTileSet, w) == 0x18, "t3TerrainTileSet.w");
+static_assert(offsetof(t3TerrainTileSet, h) == 0x1C, "t3TerrainTileSet.h");
 
 #pragma pack(pop)
 

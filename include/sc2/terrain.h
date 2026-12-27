@@ -2,22 +2,36 @@
 // Reference type declarations for StarCraft II build 96921 (generated; do not edit).
 // Layouts are exact: packed, gaps spelled out, every size and member offset checked by static_assert.
 // Pointers and handles are 64-bit; this header describes the x86-64 client.
-// Domain: terrain (22 definitions).
+// Domain: terrain (31 definitions).
 #pragma once
 #include "base.h"
-#include "engine.h"
 
 namespace sc2 {
 
 #pragma pack(push, 1)
 
 // domain: terrain
+struct DynArray {  // 24 bytes (0x18)
+    uint32_t count;  // number of elements
+    uint32_t _pad_4;
+    uint32_t capacity;  // allocated element capacity
+    uint32_t grow_factor;  // minimum growth step when the array is enlarged
+    void * data;  // element buffer
+};
+static_assert(sizeof(DynArray) == 24, "DynArray");
+static_assert(offsetof(DynArray, count) == 0x0, "DynArray.count");
+static_assert(offsetof(DynArray, _pad_4) == 0x4, "DynArray._pad_4");
+static_assert(offsetof(DynArray, capacity) == 0x8, "DynArray.capacity");
+static_assert(offsetof(DynArray, grow_factor) == 0xC, "DynArray.grow_factor");
+static_assert(offsetof(DynArray, data) == 0x10, "DynArray.data");
+
+// domain: terrain
 struct Grid2D {  // 40 bytes (0x28)
-    uint32_t width;  // grid width (cells)
-    uint32_t height;  // grid height (cells)
+    uint32_t width;  // grid width in cells
+    uint32_t height;  // grid height in cells
     char _reserved[16];
-    void * data;  // heap-allocated uint8[width * height]
-    uint8_t owns_memory;  // 1 = free data on resize/destroy
+    void * data;  // heap buffer of width * height bytes, one per cell, row-major
+    uint8_t owns_memory;  // nonzero = data is freed on resize
     char _pad_21[7];
 };
 static_assert(sizeof(Grid2D) == 40, "Grid2D");
@@ -30,59 +44,61 @@ static_assert(offsetof(Grid2D, _pad_21) == 0x21, "Grid2D._pad_21");
 
 // domain: terrain
 struct CTerrain3 {  // 4632 bytes (0x1218)
-    SSOString260 name;  // pre-descriptor region (rendering state, transform)
+    SSOString260 name;  // string of 260-character capacity, empty after construction
     PathMeta16 name_meta;
-    int32_t xml_version;  // t3Terrain.xml version (default 115)
+    int32_t xml_version;  // t3Terrain.xml version; 115 after construction, replaced by <terrain version> (0 if absent)
     uint8_t _pad_124[4];
     int32_t grid_width;
     int32_t grid_height;
-    float x_offset;  // world-space origin
-    float y_offset;
-    float z_offset;
-    float x_offset_2;
-    float y_offset_2;
-    float z_offset_2;
-    float quantize_bias;  // from t3Terrain.xml heightMap attrs
-    float quantize_scale;
-    float cell_width;  // default 1.0f
-    float cell_height;  // default 1.0f
-    float uv_tiling_x;  // default 1.0f
-    float uv_tiling_y;  // default 1.0f
-    float standard_height;  // default 1.0f
-    uint8_t _pad_164[4];
-    int32_t heightmap_flags;
+    t3HeightMapCell * height_cells;  // height cell array; grid_width and grid_height give its size
+    float quantize_bias;  // <vertData quantizeBias>; 0.0 after reset and when the attribute does not parse
+    float quantize_scale;  // <vertData quantizeScale>; 0.0 after reset, 0.1 when the attribute is present but does not parse
+    float standard_height;  // <vertData standardHeight>; 0.0 after reset, 8.0 when the attribute is present but does not parse
+    float offset_x;  // world origin X; first value of <heightMap offset>
+    float offset_y;  // world origin Y; second value of <heightMap offset>
+    float offset_z;  // world height origin; third value of <heightMap offset>
+    float cell_width;  // world size of a grid step in X (<heightMap scale>); default 1.0
+    float cell_height;  // world size of a grid step in Y (<heightMap scale>); default 1.0
+    float scale_z;  // height multiplier (<heightMap scale>); default 1.0
+    float uv_tiling_0;  // first value of <heightMap uvtiling>; default 1.0
+    float uv_tiling_1;  // second value of <heightMap uvtiling>; default 1.0
+    float uv_tiling_2;  // third value of <heightMap uvtiling>; default 0.0
+    float uv_tiling_3;  // fourth value of <heightMap uvtiling>; default 0.0
     uint8_t _pad_16C[4];
-    SSOString8 heightmap_name;  // "t3HeightMap"
-    SSOString80 tile_set;  // 88B
-    SSOString80 texture_sets[8];  // 8 x 88B = 704B
-    SSOString40 textures[64];  // 64 x 48B = 3072B
-    int32_t block_grid_w;  // (grid_width-1)>>3
-    int32_t block_grid_h;  // (grid_height-1)>>3
-    void * block_grid_data;  // 4B per cell, zeroed
-    DynArray cliff_sets;  // 56B stride, 24B descriptor
-    DynArray ramps;  // 240B stride; each entry starts with an 8-byte object header
-    DynArray cliff_doodads;  // 416B stride; each entry starts with an 8-byte object header
-    Grid2D cell_flags;  // width*height byte grid
-    SSOString8 cellflags_name;  // "t3CellFlags"
-    int32_t halfres_w;  // (grid_width-1)>>1
-    int32_t halfres_h;  // (grid_height-1)>>1
-    void * halfres_data;  // 12B per cell, zeroed
-    SSOString8 texmask_name;  // "t3TextureMasks"
-    int32_t texmask_version;  // default 102
-    uint8_t _pad_114C[20];
-    void * tex_surface[2];  // GPU texture surface objects
-    int32_t vertcol_count;
+    SSOString8 heightmap_name;  // <vertData name>; default "t3HeightMap"
+    SSOString80 tile_set;  // cliff tile set name (<heightMap tileSet>)
+    SSOString80 texture_sets[8];  // texture set names, 8 slots selected by <textureSet i>
+    SSOString40 textures[64];  // texture names, 64 slots selected by <texture i> (from version 114)
+    int32_t block_grid_w;  // block grid width, (dim_x-1)/8
+    int32_t block_grid_h;  // block grid height, (dim_y-1)/8
+    void * block_grid_data;  // one uint32 tile set index per block; allocation zeroes only the first width*height bytes
+    DynArray cliff_sets;  // array of 56-byte cliff set entries (<cliffSetList>)
+    DynArray ramps;  // array of 240-byte ramp entries (<rampList>)
+    DynArray cliff_doodads;  // array of 416-byte cliff doodad entries (<cliffDoodadList>)
+    Grid2D cell_flags;  // flag byte per grid cell, filled from t3CellFlags
+    SSOString8 cellflags_name;  // cell flags file name; default "t3CellFlags"
+    int32_t halfres_w;  // cliff cell grid width, (dim_x-1)/2
+    int32_t halfres_h;  // cliff cell grid height, (dim_y-1)/2
+    void * halfres_data;  // cliff cells, 12 bytes each, zeroed on allocation
+    SSOString8 texmask_name;  // texture mask name (<masks name>); default "t3TextureMasks"
+    int32_t texmask_unk_1148;  // zeroed on initialisation; meaning not established
+    uint32_t texmask_version;  // texture mask version; default 102
+    uint32_t texmask_width;  // mask width; the buffer holds 4 * width * height bytes
+    uint32_t texmask_height;  // mask height
+    void * texmask_data;  // mask buffer
+    void * tex_surface[2];  // two GPU texture surface objects, released through their own method
+    int32_t vertcol_count;  // number of vertex colour entries
     uint8_t _pad_1174[4];
-    int32_t vertcol_capacity;
-    int32_t vertcol_flags;  // default 8
-    void * vertcol_data;  // 56B per VertColEntry
-    SSOString8 vertcol_name;  // "t3VertCol"
-    DynArray hardtile_groups;  // 120B stride (HardTileGroup)
+    int32_t vertcol_capacity;  // allocated entry capacity
+    int32_t vertcol_grow_factor;  // minimum growth step of the entry array; default 8
+    void * vertcol_data;  // vertex colour entries, 56 bytes each
+    SSOString8 vertcol_name;  // vertex colour file name; default "t3VertCol"
+    DynArray hardtile_groups;  // hard tile groups, 120 bytes each
     SSOString8 hardtile_name;
-    DynArray fluffdoodad;  // 12B stride (FluffDoodadEntry)
+    DynArray fluffdoodad;  // fluff doodad entries, 12 bytes each (unverified)
     SSOString8 fluffdoodad_name;
-    DynArray water_bodies;  // 368B stride; each entry starts with an 8-byte object header
-    DynArray water_wave_entries;  // 112B stride; each entry starts with an 8-byte object header
+    DynArray water_bodies;  // water bodies, 368 bytes each
+    DynArray water_wave_entries;  // water wave entries, 112 bytes each
 };
 static_assert(sizeof(CTerrain3) == 4632, "CTerrain3");
 static_assert(offsetof(CTerrain3, name) == 0x0, "CTerrain3.name");
@@ -91,21 +107,20 @@ static_assert(offsetof(CTerrain3, xml_version) == 0x120, "CTerrain3.xml_version"
 static_assert(offsetof(CTerrain3, _pad_124) == 0x124, "CTerrain3._pad_124");
 static_assert(offsetof(CTerrain3, grid_width) == 0x128, "CTerrain3.grid_width");
 static_assert(offsetof(CTerrain3, grid_height) == 0x12C, "CTerrain3.grid_height");
-static_assert(offsetof(CTerrain3, x_offset) == 0x130, "CTerrain3.x_offset");
-static_assert(offsetof(CTerrain3, y_offset) == 0x134, "CTerrain3.y_offset");
-static_assert(offsetof(CTerrain3, z_offset) == 0x138, "CTerrain3.z_offset");
-static_assert(offsetof(CTerrain3, x_offset_2) == 0x13C, "CTerrain3.x_offset_2");
-static_assert(offsetof(CTerrain3, y_offset_2) == 0x140, "CTerrain3.y_offset_2");
-static_assert(offsetof(CTerrain3, z_offset_2) == 0x144, "CTerrain3.z_offset_2");
-static_assert(offsetof(CTerrain3, quantize_bias) == 0x148, "CTerrain3.quantize_bias");
-static_assert(offsetof(CTerrain3, quantize_scale) == 0x14C, "CTerrain3.quantize_scale");
+static_assert(offsetof(CTerrain3, height_cells) == 0x130, "CTerrain3.height_cells");
+static_assert(offsetof(CTerrain3, quantize_bias) == 0x138, "CTerrain3.quantize_bias");
+static_assert(offsetof(CTerrain3, quantize_scale) == 0x13C, "CTerrain3.quantize_scale");
+static_assert(offsetof(CTerrain3, standard_height) == 0x140, "CTerrain3.standard_height");
+static_assert(offsetof(CTerrain3, offset_x) == 0x144, "CTerrain3.offset_x");
+static_assert(offsetof(CTerrain3, offset_y) == 0x148, "CTerrain3.offset_y");
+static_assert(offsetof(CTerrain3, offset_z) == 0x14C, "CTerrain3.offset_z");
 static_assert(offsetof(CTerrain3, cell_width) == 0x150, "CTerrain3.cell_width");
 static_assert(offsetof(CTerrain3, cell_height) == 0x154, "CTerrain3.cell_height");
-static_assert(offsetof(CTerrain3, uv_tiling_x) == 0x158, "CTerrain3.uv_tiling_x");
-static_assert(offsetof(CTerrain3, uv_tiling_y) == 0x15C, "CTerrain3.uv_tiling_y");
-static_assert(offsetof(CTerrain3, standard_height) == 0x160, "CTerrain3.standard_height");
-static_assert(offsetof(CTerrain3, _pad_164) == 0x164, "CTerrain3._pad_164");
-static_assert(offsetof(CTerrain3, heightmap_flags) == 0x168, "CTerrain3.heightmap_flags");
+static_assert(offsetof(CTerrain3, scale_z) == 0x158, "CTerrain3.scale_z");
+static_assert(offsetof(CTerrain3, uv_tiling_0) == 0x15C, "CTerrain3.uv_tiling_0");
+static_assert(offsetof(CTerrain3, uv_tiling_1) == 0x160, "CTerrain3.uv_tiling_1");
+static_assert(offsetof(CTerrain3, uv_tiling_2) == 0x164, "CTerrain3.uv_tiling_2");
+static_assert(offsetof(CTerrain3, uv_tiling_3) == 0x168, "CTerrain3.uv_tiling_3");
 static_assert(offsetof(CTerrain3, _pad_16C) == 0x16C, "CTerrain3._pad_16C");
 static_assert(offsetof(CTerrain3, heightmap_name) == 0x170, "CTerrain3.heightmap_name");
 static_assert(offsetof(CTerrain3, tile_set) == 0x180, "CTerrain3.tile_set");
@@ -123,13 +138,16 @@ static_assert(offsetof(CTerrain3, halfres_w) == 0x1128, "CTerrain3.halfres_w");
 static_assert(offsetof(CTerrain3, halfres_h) == 0x112C, "CTerrain3.halfres_h");
 static_assert(offsetof(CTerrain3, halfres_data) == 0x1130, "CTerrain3.halfres_data");
 static_assert(offsetof(CTerrain3, texmask_name) == 0x1138, "CTerrain3.texmask_name");
-static_assert(offsetof(CTerrain3, texmask_version) == 0x1148, "CTerrain3.texmask_version");
-static_assert(offsetof(CTerrain3, _pad_114C) == 0x114C, "CTerrain3._pad_114C");
+static_assert(offsetof(CTerrain3, texmask_unk_1148) == 0x1148, "CTerrain3.texmask_unk_1148");
+static_assert(offsetof(CTerrain3, texmask_version) == 0x114C, "CTerrain3.texmask_version");
+static_assert(offsetof(CTerrain3, texmask_width) == 0x1150, "CTerrain3.texmask_width");
+static_assert(offsetof(CTerrain3, texmask_height) == 0x1154, "CTerrain3.texmask_height");
+static_assert(offsetof(CTerrain3, texmask_data) == 0x1158, "CTerrain3.texmask_data");
 static_assert(offsetof(CTerrain3, tex_surface) == 0x1160, "CTerrain3.tex_surface");
 static_assert(offsetof(CTerrain3, vertcol_count) == 0x1170, "CTerrain3.vertcol_count");
 static_assert(offsetof(CTerrain3, _pad_1174) == 0x1174, "CTerrain3._pad_1174");
 static_assert(offsetof(CTerrain3, vertcol_capacity) == 0x1178, "CTerrain3.vertcol_capacity");
-static_assert(offsetof(CTerrain3, vertcol_flags) == 0x117C, "CTerrain3.vertcol_flags");
+static_assert(offsetof(CTerrain3, vertcol_grow_factor) == 0x117C, "CTerrain3.vertcol_grow_factor");
 static_assert(offsetof(CTerrain3, vertcol_data) == 0x1180, "CTerrain3.vertcol_data");
 static_assert(offsetof(CTerrain3, vertcol_name) == 0x1188, "CTerrain3.vertcol_name");
 static_assert(offsetof(CTerrain3, hardtile_groups) == 0x1198, "CTerrain3.hardtile_groups");
@@ -141,11 +159,11 @@ static_assert(offsetof(CTerrain3, water_wave_entries) == 0x1200, "CTerrain3.wate
 
 // domain: terrain
 struct DynBuffer {  // 24 bytes (0x18)
-    uint32_t count;  // current byte count
+    uint32_t count;  // current length in bytes
     char _pad_4[4];
-    uint32_t capacity;  // allocated capacity
-    int32_t flags;  // bit 31: allocator selector; bits 0-30: grow hint
-    void * data;  // heap-allocated byte buffer
+    uint32_t capacity;  // allocated length in bytes
+    int32_t flags;  // bit 31: which allocator to use; bits 0-30: minimum growth step in bytes
+    void * data;  // heap byte buffer
 };
 static_assert(sizeof(DynBuffer) == 24, "DynBuffer");
 static_assert(offsetof(DynBuffer, count) == 0x0, "DynBuffer.count");
@@ -155,11 +173,22 @@ static_assert(offsetof(DynBuffer, flags) == 0xC, "DynBuffer.flags");
 static_assert(offsetof(DynBuffer, data) == 0x10, "DynBuffer.data");
 
 // domain: terrain
+struct PaintedLayerLookupEntry {  // 8 bytes (0x8)
+    uint8_t paint_value;  // paint byte to match
+    uint8_t _pad_1[3];
+    int32_t mask_layer;  // index of the terrain mask layer to set (0-15); -1 ends the table
+};
+static_assert(sizeof(PaintedLayerLookupEntry) == 8, "PaintedLayerLookupEntry");
+static_assert(offsetof(PaintedLayerLookupEntry, paint_value) == 0x0, "PaintedLayerLookupEntry.paint_value");
+static_assert(offsetof(PaintedLayerLookupEntry, _pad_1) == 0x1, "PaintedLayerLookupEntry._pad_1");
+static_assert(offsetof(PaintedLayerLookupEntry, mask_layer) == 0x4, "PaintedLayerLookupEntry.mask_layer");
+
+// domain: terrain
 struct TerrainPatchCell {  // 112 bytes (0x70)
-    uint32_t sub_object_count;
-    char _pad_4[12];  // bounds or flags
-    void ** sub_objects;  // array of ptrs to render objects
-    char _rendering_state[88];  // LOD, visibility, culling data
+    uint32_t sub_object_count;  // number of objects in sub_objects
+    char _pad_4[12];  // bounds or flags (unverified)
+    void ** sub_objects;  // array of pointers to the cell's patch objects
+    char _rendering_state[88];  // LOD, visibility, culling data (unverified)
 };
 static_assert(sizeof(TerrainPatchCell) == 112, "TerrainPatchCell");
 static_assert(offsetof(TerrainPatchCell, sub_object_count) == 0x0, "TerrainPatchCell.sub_object_count");
@@ -169,16 +198,16 @@ static_assert(offsetof(TerrainPatchCell, _rendering_state) == 0x18, "TerrainPatc
 
 // domain: terrain
 struct TerrainVertex {  // 40 bytes (0x28)
-    uint32_t state;  // not initialized by allocator (implicitly 0)
-    float world_x;  // world-space X position
-    float world_y;  // world-space Y position
-    float world_z;  // combined: base_height + height_adjust
-    float base_height;  // heightBase * quantizeScale - quantizeBias
+    uint32_t state;  // not written by the grid allocator or initialiser (unverified)
+    float world_x;  // world X: column * cell size X + origin X
+    float world_y;  // world Y: row * cell size Y + origin Y
+    float world_z;  // final height: base_height + height_adjust
+    float base_height;  // (heightBase * quantizeScale - quantizeBias) * scale Z + origin Z
     float height_adjust;  // heightAdjustments * quantizeScale - quantizeBias
-    float base_height_saved;  // copy of base_height (undo reference)
-    uint16_t terrain_mask;  // from t3HeightMapCell.mask; bit 0x9000 = cliff
-    int32_t default_height;  // engine default height constant
-    int32_t alpha;  // default 255 (vertex opacity)
+    float base_height_saved;  // base_height as loaded; restores it and serves as the height brush's starting value
+    uint16_t terrain_mask;  // copied from the height map cell mask; used as the vertex's cliff level
+    int32_t default_height;  // initialised to 0xFFFFFFFF; meaning not established
+    int32_t alpha;  // initialised to 255
     uint16_t _pad_26;
 };
 static_assert(sizeof(TerrainVertex) == 40, "TerrainVertex");
@@ -196,44 +225,40 @@ static_assert(offsetof(TerrainVertex, _pad_26) == 0x26, "TerrainVertex._pad_26")
 
 // domain: terrain
 struct TerrainZone {  // 264 bytes (0x108)
-    int32_t field_0;
+    int32_t tile_count;  // number of 60-byte tile entries, copied from the source hard tile group
     char _pad_4[12];
-    void * data_ptr;  // heap-allocated texture buffer
+    void * tile_data;  // tile entry array copied from the source hard tile group; freed by the destructor
     char _pad_18[24];
-    char sso1[16];  // SSOString (cap=4, inline name)
-    char _pad_40[72];  // material properties, UV params
-    void * render_resource;  // GPU handle; checked on teardown
+    SSOString80 sso1;  // string freed by the destructor; content not established
+    void * render_resource;  // handle created from the zone's tiles; released at terrain teardown if non-zero
     char _pad_90[8];
-    char sso2[16];  // SSOString (shader/material path)
-    char _pad_A8[72];  // additional shader params
-    int32_t dyn_count;  // 12-byte-stride sub-entries
-    int32_t dyn_capacity;
-    int32_t dyn_flags;  // bit 31 = allocator selector
-    void * dyn_data;  // 12 bytes per entry (cell coords + flags?)
-    char _pad_104[4];
+    SSOString80 group_name;  // copy of the source hard tile group's name
+    int32_t dyn_count;  // number of 12-byte entries (unverified)
+    int32_t _pad_F4;
+    int32_t dyn_capacity;  // capacity of the 12-byte entry array
+    uint32_t dyn_grow;  // low 31 bits: minimum number of elements added when the array grows (default 21); bit 31: the buffer is on the general heap
+    void * dyn_data;  // array of 12-byte entries, freed by the destructor
 };
 static_assert(sizeof(TerrainZone) == 264, "TerrainZone");
-static_assert(offsetof(TerrainZone, field_0) == 0x0, "TerrainZone.field_0");
+static_assert(offsetof(TerrainZone, tile_count) == 0x0, "TerrainZone.tile_count");
 static_assert(offsetof(TerrainZone, _pad_4) == 0x4, "TerrainZone._pad_4");
-static_assert(offsetof(TerrainZone, data_ptr) == 0x10, "TerrainZone.data_ptr");
+static_assert(offsetof(TerrainZone, tile_data) == 0x10, "TerrainZone.tile_data");
 static_assert(offsetof(TerrainZone, _pad_18) == 0x18, "TerrainZone._pad_18");
 static_assert(offsetof(TerrainZone, sso1) == 0x30, "TerrainZone.sso1");
-static_assert(offsetof(TerrainZone, _pad_40) == 0x40, "TerrainZone._pad_40");
 static_assert(offsetof(TerrainZone, render_resource) == 0x88, "TerrainZone.render_resource");
 static_assert(offsetof(TerrainZone, _pad_90) == 0x90, "TerrainZone._pad_90");
-static_assert(offsetof(TerrainZone, sso2) == 0x98, "TerrainZone.sso2");
-static_assert(offsetof(TerrainZone, _pad_A8) == 0xA8, "TerrainZone._pad_A8");
+static_assert(offsetof(TerrainZone, group_name) == 0x98, "TerrainZone.group_name");
 static_assert(offsetof(TerrainZone, dyn_count) == 0xF0, "TerrainZone.dyn_count");
-static_assert(offsetof(TerrainZone, dyn_capacity) == 0xF4, "TerrainZone.dyn_capacity");
-static_assert(offsetof(TerrainZone, dyn_flags) == 0xF8, "TerrainZone.dyn_flags");
-static_assert(offsetof(TerrainZone, dyn_data) == 0xFC, "TerrainZone.dyn_data");
-static_assert(offsetof(TerrainZone, _pad_104) == 0x104, "TerrainZone._pad_104");
+static_assert(offsetof(TerrainZone, _pad_F4) == 0xF4, "TerrainZone._pad_F4");
+static_assert(offsetof(TerrainZone, dyn_capacity) == 0xF8, "TerrainZone.dyn_capacity");
+static_assert(offsetof(TerrainZone, dyn_grow) == 0xFC, "TerrainZone.dyn_grow");
+static_assert(offsetof(TerrainZone, dyn_data) == 0x100, "TerrainZone.dyn_data");
 
 // domain: terrain
 struct t3CellFlagsHeader {  // 24 bytes (0x18)
-    uint32_t magic;  // 'LFCT' (0x5443464C LE)
-    uint32_t version;  // max 102 (0x66)
-    char _pad_8[16];  // zeros
+    uint32_t magic;  // 'LFCT' (0x5443464C)
+    uint32_t version;  // at most 102; 100 and below use the sparse layout, 101 and 102 the flat byte grid
+    char _pad_8[16];  // read with the header, not used
 };
 static_assert(sizeof(t3CellFlagsHeader) == 24, "t3CellFlagsHeader");
 static_assert(offsetof(t3CellFlagsHeader, magic) == 0x0, "t3CellFlagsHeader.magic");
@@ -242,9 +267,9 @@ static_assert(offsetof(t3CellFlagsHeader, _pad_8) == 0x8, "t3CellFlagsHeader._pa
 
 // domain: terrain
 struct t3FluffDoodadEntry {  // 12 bytes (0xC)
-    int32_t pos_x;  // cell X coordinate
-    int32_t pos_y;  // cell Y coordinate
-    int32_t flag;  // v103: uint8 flag stored as int32; v102: always 0
+    int32_t pos_x;  // cell X coordinate (unverified)
+    int32_t pos_y;  // cell Y coordinate (unverified)
+    int32_t flag;  // byte read from the file in version 103; 0 for versions 101 and 102
 };
 static_assert(sizeof(t3FluffDoodadEntry) == 12, "t3FluffDoodadEntry");
 static_assert(offsetof(t3FluffDoodadEntry, pos_x) == 0x0, "t3FluffDoodadEntry.pos_x");
@@ -253,17 +278,17 @@ static_assert(offsetof(t3FluffDoodadEntry, flag) == 0x8, "t3FluffDoodadEntry.fla
 
 // domain: terrain
 struct t3HardTileGroup {  // 120 bytes (0x78)
-    uint32_t tile_count;  // number of tile entries in this group
+    uint32_t tile_count;  // number of tiles in this group
     char _pad_4[4];
-    uint32_t capacity;  // tile array allocated capacity
-    uint32_t grow_factor;  // default 8
-    t3HardTileTileEntry * tiles;  // heap array of tile entries
-    char name[88];  // SSOString80 — group name (88 bytes)
+    uint32_t capacity;  // allocated length of the tile array
+    uint32_t grow_factor;  // minimum growth step of the tile array; default 8
+    t3HardTileTileEntry * tiles;  // heap array of tiles
+    char name[88];  // tile definition name, looked up when the group is created; null-terminated in the file, at most 79 characters
     uint8_t flag_a;
     uint8_t flag_b;
     uint8_t flag_c;
     char _pad_73;
-    int32_t model_index;  // -1 = none
+    int32_t model_index;  // number given to the created tile group; -1 (default) = the client picks an unused one
 };
 static_assert(sizeof(t3HardTileGroup) == 120, "t3HardTileGroup");
 static_assert(offsetof(t3HardTileGroup, tile_count) == 0x0, "t3HardTileGroup.tile_count");
@@ -280,19 +305,19 @@ static_assert(offsetof(t3HardTileGroup, model_index) == 0x74, "t3HardTileGroup.m
 
 // domain: terrain
 struct t3HardTileTileEntry {  // 60 bytes (0x3C)
-    int32_t pos_x;
-    int32_t pos_y;
-    int32_t pos_z;
-    float normal_x;  // unit normal, validated [0.99, 1.01] magnitude
+    float pos_x;
+    float pos_y;
+    float pos_z;
+    float normal_x;  // unit normal; a length outside 0.99 to 1.01 discards all groups
     float normal_y;
     float normal_z;
-    int32_t field_18;  // geometry/material data (6 fields)
-    int32_t field_1C;
-    int32_t field_20;
+    float field_18;  // first of three floats, purpose unknown
+    float field_1C;
+    float field_20;
     int32_t field_24;
     int32_t field_28;
     int32_t field_2C;
-    float scale;  // must be >= 0.0
+    float scale;  // a negative value discards all groups
     int32_t field_34;
     uint8_t flag_a;
     uint8_t flag_b;
@@ -319,12 +344,12 @@ static_assert(offsetof(t3HardTileTileEntry, _pad_3A) == 0x3A, "t3HardTileTileEnt
 
 // domain: terrain
 struct t3HeightMap {  // 28 bytes (0x1C)
-    uint32_t sizeX;
-    uint32_t sizeY;
-    t3HeightMapCell * cells;  // heap-allocated, (sizeX*sizeY+16)&~0xF entries
-    float quantizeBias;  // from t3Terrain.xml
-    float quantizeScale;  // from t3Terrain.xml
-    float standardHeight;  // from t3Terrain.xml
+    uint32_t sizeX;  // grid width in cells
+    uint32_t sizeY;  // grid height in cells
+    t3HeightMapCell * cells;  // row-major; (sizeX * sizeY + 16) & ~15 entries allocated
+    float quantizeBias;  // from t3Terrain.xml; 0.0 if the value does not parse
+    float quantizeScale;  // from t3Terrain.xml; 0.1 if the value does not parse
+    float standardHeight;  // from t3Terrain.xml; 8.0 if the value does not parse
 };
 static_assert(sizeof(t3HeightMap) == 28, "t3HeightMap");
 static_assert(offsetof(t3HeightMap, sizeX) == 0x0, "t3HeightMap.sizeX");
@@ -336,9 +361,9 @@ static_assert(offsetof(t3HeightMap, standardHeight) == 0x18, "t3HeightMap.standa
 
 // domain: terrain
 struct t3HeightMapCell {  // 6 bytes (0x6)
-    uint16_t heightBase;  // primary height (plateau/base elevation)
-    uint16_t heightAdjustments;  // fine height offset (dents/jitters)
-    uint16_t mask;  // terrain layer mask
+    uint16_t heightBase;  // base height; height = value * quantizeScale - quantizeBias
+    uint16_t heightAdjustments;  // height offset, scaled the same way and added to the base height
+    uint16_t mask;  // terrain layer mask, copied unchanged to the vertex grid; 1 when no file is read
 };
 static_assert(sizeof(t3HeightMapCell) == 6, "t3HeightMapCell");
 static_assert(offsetof(t3HeightMapCell, heightBase) == 0x0, "t3HeightMapCell.heightBase");
@@ -347,11 +372,11 @@ static_assert(offsetof(t3HeightMapCell, mask) == 0x4, "t3HeightMapCell.mask");
 
 // domain: terrain
 struct t3HeightMapHeader {  // 32 bytes (0x20)
-    uint32_t magic;  // 'HMAP' (0x50414D48 LE)
-    uint32_t version;  // must be exactly 101 (0x65)
-    uint32_t sizeX;  // terrain grid width (cells)
-    uint32_t sizeY;  // terrain grid height (cells)
-    uint8_t padding[16];
+    uint32_t magic;  // 'HMAP' (0x50414D48)
+    uint32_t version;  // must be 101
+    uint32_t sizeX;  // grid width in cells; must equal the terrain width
+    uint32_t sizeY;  // grid height in cells; must equal the terrain height
+    uint8_t padding[16];  // read with the header, not used
 };
 static_assert(sizeof(t3HeightMapHeader) == 32, "t3HeightMapHeader");
 static_assert(offsetof(t3HeightMapHeader, magic) == 0x0, "t3HeightMapHeader.magic");
@@ -362,11 +387,11 @@ static_assert(offsetof(t3HeightMapHeader, padding) == 0x10, "t3HeightMapHeader.p
 
 // domain: terrain
 struct t3SyncCliffLevelGrid {  // 65552 bytes (0x10010)
-    int32_t origin_x;  // centering offset for maps > 256 cells (else 0)
-    int32_t origin_y;
-    int32_t width;  // effective width  = origin_x + 256 when centered, else map width
-    int32_t height;  // effective height = origin_y + 256 when centered, else map height
-    uint8_t cliff_levels[65536];  // 256 x 256, row stride 256, 4-bit dequantized cliff levels
+    int32_t origin_x;  // width / 2 - 128 when the map is wider than 256 cells, else 0
+    int32_t origin_y;  // height / 2 - 128 when the map is taller than 256 cells, else 0
+    int32_t width;  // origin_x + 256 when the map is wider than 256 cells, else the map width in cells
+    int32_t height;  // origin_y + 256 when the map is taller than 256 cells, else the map height in cells
+    uint8_t cliff_levels[65536];  // row stride 256; cliff level in quarter levels (a full byte): (value + 1) >> 2 gives the level, capped at 16
 };
 static_assert(sizeof(t3SyncCliffLevelGrid) == 65552, "t3SyncCliffLevelGrid");
 static_assert(offsetof(t3SyncCliffLevelGrid, origin_x) == 0x0, "t3SyncCliffLevelGrid.origin_x");
@@ -377,8 +402,8 @@ static_assert(offsetof(t3SyncCliffLevelGrid, cliff_levels) == 0x10, "t3SyncCliff
 
 // domain: terrain
 struct t3SyncCliffLevelState {  // 204848 bytes (0x32030)
-    t3SyncCliffLevelGrid grid[3];  // grid[0] populated; grid[1]/grid[2] replicated copies
-    uint8_t extra_state[8192];  // 8,192-byte zeroed post-load scratch
+    t3SyncCliffLevelGrid grid[3];  // grid[0] is loaded from the file or derived; grid[1] and grid[2] are copies of it
+    uint8_t extra_state[8192];  // zeroed when the grid is loaded; purpose not identified
 };
 static_assert(sizeof(t3SyncCliffLevelState) == 204848, "t3SyncCliffLevelState");
 static_assert(offsetof(t3SyncCliffLevelState, grid) == 0x0, "t3SyncCliffLevelState.grid");
@@ -386,8 +411,8 @@ static_assert(offsetof(t3SyncCliffLevelState, extra_state) == 0x30030, "t3SyncCl
 
 // domain: terrain
 struct t3SyncTextureInfoCell {  // 8 bytes (0x8)
-    uint32_t texture_index;  // texture within the set (0..7) — low byte of the disk dword
-    uint32_t texture_set;  // texture-set index (0..7); version >= 101 only (else 0)
+    uint32_t texture_index;  // texture slot within the set; only the low byte of the file value is kept; lookup accepts 0-7
+    uint32_t texture_set;  // texture set index; read from version 101 on, else 0; lookup accepts 0-7
 };
 static_assert(sizeof(t3SyncTextureInfoCell) == 8, "t3SyncTextureInfoCell");
 static_assert(offsetof(t3SyncTextureInfoCell, texture_index) == 0x0, "t3SyncTextureInfoCell.texture_index");
@@ -395,12 +420,12 @@ static_assert(offsetof(t3SyncTextureInfoCell, texture_set) == 0x4, "t3SyncTextur
 
 // domain: terrain
 struct t3SyncTextureInfoState {  // 527376 bytes (0x80C10)
-    int32_t origin_x;  // centering offset for maps > 256 cells (else 0)
-    int32_t origin_y;
-    int32_t width;  // effective width  = origin_x + 256 when centered
-    int32_t height;  // effective height = origin_y + 256 when centered
-    t3SyncTextureInfoCell cells[65536];  // 256 x 256, row stride 256 — 0x80000 bytes
-    SSOString40 texture_names[64];  // up to 8 texture-sets x 8 names (stride 48)
+    int32_t origin_x;  // width / 2 - 128 when the file width exceeds 256, else 0
+    int32_t origin_y;  // height / 2 - 128 when the file height exceeds 256, else 0
+    int32_t width;  // origin_x + 256 when the file width exceeds 256, else the file width
+    int32_t height;  // origin_y + 256 when the file height exceeds 256, else the file height
+    t3SyncTextureInfoCell cells[65536];  // 256 x 256, row stride 256; zeroed before the file cells are read
+    SSOString40 texture_names[64];  // 8 texture sets of 8 names; index = texture_set * 8 + texture_index
 };
 static_assert(sizeof(t3SyncTextureInfoState) == 527376, "t3SyncTextureInfoState");
 static_assert(offsetof(t3SyncTextureInfoState, origin_x) == 0x0, "t3SyncTextureInfoState.origin_x");
@@ -409,6 +434,219 @@ static_assert(offsetof(t3SyncTextureInfoState, width) == 0x8, "t3SyncTextureInfo
 static_assert(offsetof(t3SyncTextureInfoState, height) == 0xC, "t3SyncTextureInfoState.height");
 static_assert(offsetof(t3SyncTextureInfoState, cells) == 0x10, "t3SyncTextureInfoState.cells");
 static_assert(offsetof(t3SyncTextureInfoState, texture_names) == 0x80010, "t3SyncTextureInfoState.texture_names");
+
+// domain: terrain
+struct BlockTextureSetsEntry {  // 4 bytes (0x4)
+    uint32_t tileSet_index;  // value of <blockTextureSet tileSet> for one 8x8 block
+};
+static_assert(sizeof(BlockTextureSetsEntry) == 4, "BlockTextureSetsEntry");
+static_assert(offsetof(BlockTextureSetsEntry, tileSet_index) == 0x0, "BlockTextureSetsEntry.tileSet_index");
+
+// domain: terrain
+struct t3CliffCell {  // 12 bytes (0xC)
+    uint32_t index;  // cell index (<cc i>)
+    uint32_t f;  // flags (<cc f>), 1 if unparsed; bit 2 is cleared for version 112 and older
+    uint16_t cid;  // cliff ID (<cc cid>), default 0
+    uint16_t cvar;  // cliff variant (<cc cvar>), default 0
+};
+static_assert(sizeof(t3CliffCell) == 12, "t3CliffCell");
+static_assert(offsetof(t3CliffCell, index) == 0x0, "t3CliffCell.index");
+static_assert(offsetof(t3CliffCell, f) == 0x4, "t3CliffCell.f");
+static_assert(offsetof(t3CliffCell, cid) == 0x8, "t3CliffCell.cid");
+static_assert(offsetof(t3CliffCell, cvar) == 0xA, "t3CliffCell.cvar");
+
+// domain: terrain
+struct t3CliffDoodad {  // 416 bytes (0x1A0)
+    uint8_t object_header[8];  // object header: runtime object header; not serialised
+    float pos[3];  // world position (<cliffDoodad pos>)
+    float pos_copy[3];
+    SSOString40 name;  // doodad asset name
+    int32_t rot;  // rotation in quarter turns, 0..3 (<cliffDoodad rot>)
+    uint8_t _pad_54;
+    uint8_t _pad_55[3];
+    SSOString260 name_260;  // string of 260-character capacity; use not established
+    int32_t _pad_168;  // zeroed on construction; meaning not established
+    int32_t _pad_16C;  // set to -1 on construction; meaning not established
+    int32_t _pad_170;
+    int32_t _pad_174;
+    Grid2D cell_flags;  // flag grid that is rotated together with rot
+};
+static_assert(sizeof(t3CliffDoodad) == 416, "t3CliffDoodad");
+static_assert(offsetof(t3CliffDoodad, object_header) == 0x0, "t3CliffDoodad.object_header");
+static_assert(offsetof(t3CliffDoodad, pos) == 0x8, "t3CliffDoodad.pos");
+static_assert(offsetof(t3CliffDoodad, pos_copy) == 0x14, "t3CliffDoodad.pos_copy");
+static_assert(offsetof(t3CliffDoodad, name) == 0x20, "t3CliffDoodad.name");
+static_assert(offsetof(t3CliffDoodad, rot) == 0x50, "t3CliffDoodad.rot");
+static_assert(offsetof(t3CliffDoodad, _pad_54) == 0x54, "t3CliffDoodad._pad_54");
+static_assert(offsetof(t3CliffDoodad, _pad_55) == 0x55, "t3CliffDoodad._pad_55");
+static_assert(offsetof(t3CliffDoodad, name_260) == 0x58, "t3CliffDoodad.name_260");
+static_assert(offsetof(t3CliffDoodad, _pad_168) == 0x168, "t3CliffDoodad._pad_168");
+static_assert(offsetof(t3CliffDoodad, _pad_16C) == 0x16C, "t3CliffDoodad._pad_16C");
+static_assert(offsetof(t3CliffDoodad, _pad_170) == 0x170, "t3CliffDoodad._pad_170");
+static_assert(offsetof(t3CliffDoodad, _pad_174) == 0x174, "t3CliffDoodad._pad_174");
+static_assert(offsetof(t3CliffDoodad, cell_flags) == 0x178, "t3CliffDoodad.cell_flags");
+
+// domain: terrain
+struct t3CliffSet {  // 56 bytes (0x38)
+    SSOString8 name;  // cliff set asset name
+    uint8_t _pad_10[32];  // contents not established (unverified)
+    uint32_t index;  // value of <cliffSet i>, the entry's own index
+    uint8_t _pad_34[4];
+};
+static_assert(sizeof(t3CliffSet) == 56, "t3CliffSet");
+static_assert(offsetof(t3CliffSet, name) == 0x0, "t3CliffSet.name");
+static_assert(offsetof(t3CliffSet, _pad_10) == 0x10, "t3CliffSet._pad_10");
+static_assert(offsetof(t3CliffSet, index) == 0x30, "t3CliffSet.index");
+static_assert(offsetof(t3CliffSet, _pad_34) == 0x34, "t3CliffSet._pad_34");
+
+// domain: terrain
+struct t3HeightMapDesc {  // 4208 bytes (0x1070)
+    uint32_t dim_x;  // grid width; set from the first value of <heightMap dim>
+    uint32_t dim_y;  // grid height; set from the second value of <heightMap dim>
+    t3HeightMapCell * cells;  // height cells (6 bytes each), allocated when t3HeightMap is read
+    float quantizeBias;  // <vertData quantizeBias>; 0.0 after reset and when the attribute does not parse
+    float quantizeScale;  // <vertData quantizeScale>; 0.0 after reset, 0.1 when the attribute is present but does not parse
+    float standardHeight;  // <vertData standardHeight>; 0.0 after reset, 8.0 when the attribute is present but does not parse
+    float offset_x;  // world origin X; first value of <heightMap offset>
+    float offset_y;  // world origin Y; second value of <heightMap offset>
+    float offset_z;  // world height origin; third value of <heightMap offset>
+    float scale_x;  // world size of a grid step in X (<heightMap scale>); default 1.0
+    float scale_y;  // world size of a grid step in Y (<heightMap scale>); default 1.0
+    float scale_z;  // height multiplier (<heightMap scale>); default 1.0
+    float uvtiling_0;  // first value of <heightMap uvtiling>; default 1.0
+    float uvtiling_1;  // second value of <heightMap uvtiling>; default 1.0
+    float uvtiling_2;  // third value of <heightMap uvtiling>; default 0.0
+    float uvtiling_3;  // fourth value of <heightMap uvtiling>; default 0.0
+    uint8_t _pad_44[4];
+    SSOString8 vertData_name;  // <vertData name>; default "t3HeightMap"
+    SSOString80 tileSet_name;  // cliff tile set name (<heightMap tileSet>)
+    SSOString80 textureSet_slot[8];  // texture set names, 8 slots selected by <textureSet i>
+    SSOString40 texture_slot[64];  // texture names, 64 slots selected by <texture i> (from version 114)
+    uint32_t blockTexSet_w;  // block grid width, (dim_x-1)/8
+    uint32_t blockTexSet_h;  // block grid height, (dim_y-1)/8
+    uint32_t * blockTexSet_data;  // one uint32 tile set index per block; allocation zeroes only the first width*height bytes
+    DynArray cliffSets;  // array of 56-byte cliff set entries (<cliffSetList>)
+    DynArray ramps;  // array of 240-byte ramp entries (<rampList>)
+    DynArray cliffDoodads;  // array of 416-byte cliff doodad entries (<cliffDoodadList>)
+    Grid2D cell_flags;
+    SSOString8 cellflags_name;
+    uint32_t cliffCell_w;  // cliff cell grid width, (dim_x-1)/2
+    uint32_t cliffCell_h;  // cliff cell grid height, (dim_y-1)/2
+    t3CliffCell * cliffCell_data;  // cliff cells, 12 bytes each, zeroed on allocation
+    SSOString8 masks_name;  // texture mask name (<masks name>); default "t3TextureMasks"
+    uint32_t texmask_unk_10;
+    uint32_t texmask_version;
+    uint32_t texmask_width;
+    uint32_t texmask_height;
+    void * texmask_buffer;
+    void * tex_surface[2];
+    DynArray vertcol;
+    SSOString8 vertcol_name;
+};
+static_assert(sizeof(t3HeightMapDesc) == 4208, "t3HeightMapDesc");
+static_assert(offsetof(t3HeightMapDesc, dim_x) == 0x0, "t3HeightMapDesc.dim_x");
+static_assert(offsetof(t3HeightMapDesc, dim_y) == 0x4, "t3HeightMapDesc.dim_y");
+static_assert(offsetof(t3HeightMapDesc, cells) == 0x8, "t3HeightMapDesc.cells");
+static_assert(offsetof(t3HeightMapDesc, quantizeBias) == 0x10, "t3HeightMapDesc.quantizeBias");
+static_assert(offsetof(t3HeightMapDesc, quantizeScale) == 0x14, "t3HeightMapDesc.quantizeScale");
+static_assert(offsetof(t3HeightMapDesc, standardHeight) == 0x18, "t3HeightMapDesc.standardHeight");
+static_assert(offsetof(t3HeightMapDesc, offset_x) == 0x1C, "t3HeightMapDesc.offset_x");
+static_assert(offsetof(t3HeightMapDesc, offset_y) == 0x20, "t3HeightMapDesc.offset_y");
+static_assert(offsetof(t3HeightMapDesc, offset_z) == 0x24, "t3HeightMapDesc.offset_z");
+static_assert(offsetof(t3HeightMapDesc, scale_x) == 0x28, "t3HeightMapDesc.scale_x");
+static_assert(offsetof(t3HeightMapDesc, scale_y) == 0x2C, "t3HeightMapDesc.scale_y");
+static_assert(offsetof(t3HeightMapDesc, scale_z) == 0x30, "t3HeightMapDesc.scale_z");
+static_assert(offsetof(t3HeightMapDesc, uvtiling_0) == 0x34, "t3HeightMapDesc.uvtiling_0");
+static_assert(offsetof(t3HeightMapDesc, uvtiling_1) == 0x38, "t3HeightMapDesc.uvtiling_1");
+static_assert(offsetof(t3HeightMapDesc, uvtiling_2) == 0x3C, "t3HeightMapDesc.uvtiling_2");
+static_assert(offsetof(t3HeightMapDesc, uvtiling_3) == 0x40, "t3HeightMapDesc.uvtiling_3");
+static_assert(offsetof(t3HeightMapDesc, _pad_44) == 0x44, "t3HeightMapDesc._pad_44");
+static_assert(offsetof(t3HeightMapDesc, vertData_name) == 0x48, "t3HeightMapDesc.vertData_name");
+static_assert(offsetof(t3HeightMapDesc, tileSet_name) == 0x58, "t3HeightMapDesc.tileSet_name");
+static_assert(offsetof(t3HeightMapDesc, textureSet_slot) == 0xB0, "t3HeightMapDesc.textureSet_slot");
+static_assert(offsetof(t3HeightMapDesc, texture_slot) == 0x370, "t3HeightMapDesc.texture_slot");
+static_assert(offsetof(t3HeightMapDesc, blockTexSet_w) == 0xF70, "t3HeightMapDesc.blockTexSet_w");
+static_assert(offsetof(t3HeightMapDesc, blockTexSet_h) == 0xF74, "t3HeightMapDesc.blockTexSet_h");
+static_assert(offsetof(t3HeightMapDesc, blockTexSet_data) == 0xF78, "t3HeightMapDesc.blockTexSet_data");
+static_assert(offsetof(t3HeightMapDesc, cliffSets) == 0xF80, "t3HeightMapDesc.cliffSets");
+static_assert(offsetof(t3HeightMapDesc, ramps) == 0xF98, "t3HeightMapDesc.ramps");
+static_assert(offsetof(t3HeightMapDesc, cliffDoodads) == 0xFB0, "t3HeightMapDesc.cliffDoodads");
+static_assert(offsetof(t3HeightMapDesc, cell_flags) == 0xFC8, "t3HeightMapDesc.cell_flags");
+static_assert(offsetof(t3HeightMapDesc, cellflags_name) == 0xFF0, "t3HeightMapDesc.cellflags_name");
+static_assert(offsetof(t3HeightMapDesc, cliffCell_w) == 0x1000, "t3HeightMapDesc.cliffCell_w");
+static_assert(offsetof(t3HeightMapDesc, cliffCell_h) == 0x1004, "t3HeightMapDesc.cliffCell_h");
+static_assert(offsetof(t3HeightMapDesc, cliffCell_data) == 0x1008, "t3HeightMapDesc.cliffCell_data");
+static_assert(offsetof(t3HeightMapDesc, masks_name) == 0x1010, "t3HeightMapDesc.masks_name");
+static_assert(offsetof(t3HeightMapDesc, texmask_unk_10) == 0x1020, "t3HeightMapDesc.texmask_unk_10");
+static_assert(offsetof(t3HeightMapDesc, texmask_version) == 0x1024, "t3HeightMapDesc.texmask_version");
+static_assert(offsetof(t3HeightMapDesc, texmask_width) == 0x1028, "t3HeightMapDesc.texmask_width");
+static_assert(offsetof(t3HeightMapDesc, texmask_height) == 0x102C, "t3HeightMapDesc.texmask_height");
+static_assert(offsetof(t3HeightMapDesc, texmask_buffer) == 0x1030, "t3HeightMapDesc.texmask_buffer");
+static_assert(offsetof(t3HeightMapDesc, tex_surface) == 0x1038, "t3HeightMapDesc.tex_surface");
+static_assert(offsetof(t3HeightMapDesc, vertcol) == 0x1048, "t3HeightMapDesc.vertcol");
+static_assert(offsetof(t3HeightMapDesc, vertcol_name) == 0x1060, "t3HeightMapDesc.vertcol_name");
+
+// domain: terrain
+struct t3Ramp {  // 240 bytes (0xF0)
+    uint8_t object_header[8];  // object header: runtime object header; not serialised
+    uint8_t valid;  // validity flag, set to 1 on construction; a ramp with 0 is not stored. Not an XML attribute
+    uint8_t _pad_9[3];
+    int32_t dir;  // ramp direction (<ramp dir>), must be below 8
+    int32_t hi;  // high height index (<ramp hi>), must be below 16
+    int32_t lo;  // low height index (<ramp lo>), must be below 16
+    t3TerrainTileSet leftLo_ts;  // tile set rectangle from <ramp leftLo>
+    t3TerrainTileSet rightLo_ts;  // tile set rectangle from <ramp rightLo>
+    t3TerrainTileSet leftHi_ts;  // tile set rectangle from <ramp leftHi>
+    t3TerrainTileSet rightHi_ts;  // tile set rectangle from <ramp rightHi>
+    t3TerrainTileSet base_ts;  // tile set rectangle from <ramp base>
+    t3TerrainTileSet mid_ts;  // tile set rectangle from <ramp mid>
+    uint32_t cid;  // cliff ID (<ramp cid>)
+    uint32_t leftLoVar;  // variant number from <ramp leftLoVar>
+    uint32_t rightLoVar;  // variant number from <ramp rightLoVar>
+    uint32_t leftHiVar;  // variant number from <ramp leftHiVar>
+    uint32_t rightHiVar;  // variant number from <ramp rightHiVar>
+    uint8_t _pad_EC[4];
+};
+static_assert(sizeof(t3Ramp) == 240, "t3Ramp");
+static_assert(offsetof(t3Ramp, object_header) == 0x0, "t3Ramp.object_header");
+static_assert(offsetof(t3Ramp, valid) == 0x8, "t3Ramp.valid");
+static_assert(offsetof(t3Ramp, _pad_9) == 0x9, "t3Ramp._pad_9");
+static_assert(offsetof(t3Ramp, dir) == 0xC, "t3Ramp.dir");
+static_assert(offsetof(t3Ramp, hi) == 0x10, "t3Ramp.hi");
+static_assert(offsetof(t3Ramp, lo) == 0x14, "t3Ramp.lo");
+static_assert(offsetof(t3Ramp, leftLo_ts) == 0x18, "t3Ramp.leftLo_ts");
+static_assert(offsetof(t3Ramp, rightLo_ts) == 0x38, "t3Ramp.rightLo_ts");
+static_assert(offsetof(t3Ramp, leftHi_ts) == 0x58, "t3Ramp.leftHi_ts");
+static_assert(offsetof(t3Ramp, rightHi_ts) == 0x78, "t3Ramp.rightHi_ts");
+static_assert(offsetof(t3Ramp, base_ts) == 0x98, "t3Ramp.base_ts");
+static_assert(offsetof(t3Ramp, mid_ts) == 0xB8, "t3Ramp.mid_ts");
+static_assert(offsetof(t3Ramp, cid) == 0xD8, "t3Ramp.cid");
+static_assert(offsetof(t3Ramp, leftLoVar) == 0xDC, "t3Ramp.leftLoVar");
+static_assert(offsetof(t3Ramp, rightLoVar) == 0xE0, "t3Ramp.rightLoVar");
+static_assert(offsetof(t3Ramp, leftHiVar) == 0xE4, "t3Ramp.leftHiVar");
+static_assert(offsetof(t3Ramp, rightHiVar) == 0xE8, "t3Ramp.rightHiVar");
+static_assert(offsetof(t3Ramp, _pad_EC) == 0xEC, "t3Ramp._pad_EC");
+
+// domain: terrain
+struct t3TextureMasksDescriptor {  // 56 bytes (0x38)
+    SSOString8 name;  // string holding the file type name "t3TextureMasks"
+    uint32_t reserved;  // copy of the header reserved word; always 0 because other values are rejected
+    uint32_t version;  // copy of the header version; 102 before a file is loaded
+    uint32_t width;  // header width; halved by a half-resolution load
+    uint32_t height;  // header height; halved by a half-resolution load
+    uint8_t * pixels;  // CPU copy of the masks: two planes of 16-bit texels, 4 * width * height bytes
+    void * texture0;  // GPU texture for layers 0-3
+    void * texture1;  // GPU texture for layers 4-7
+};
+static_assert(sizeof(t3TextureMasksDescriptor) == 56, "t3TextureMasksDescriptor");
+static_assert(offsetof(t3TextureMasksDescriptor, name) == 0x0, "t3TextureMasksDescriptor.name");
+static_assert(offsetof(t3TextureMasksDescriptor, reserved) == 0x10, "t3TextureMasksDescriptor.reserved");
+static_assert(offsetof(t3TextureMasksDescriptor, version) == 0x14, "t3TextureMasksDescriptor.version");
+static_assert(offsetof(t3TextureMasksDescriptor, width) == 0x18, "t3TextureMasksDescriptor.width");
+static_assert(offsetof(t3TextureMasksDescriptor, height) == 0x1C, "t3TextureMasksDescriptor.height");
+static_assert(offsetof(t3TextureMasksDescriptor, pixels) == 0x20, "t3TextureMasksDescriptor.pixels");
+static_assert(offsetof(t3TextureMasksDescriptor, texture0) == 0x28, "t3TextureMasksDescriptor.texture0");
+static_assert(offsetof(t3TextureMasksDescriptor, texture1) == 0x30, "t3TextureMasksDescriptor.texture1");
 
 // domain: terrain
 struct t3VertColArray {  // 24 bytes (0x18)
@@ -427,13 +665,13 @@ static_assert(offsetof(t3VertColArray, entries) == 0x10, "t3VertColArray.entries
 
 // domain: terrain
 struct t3VertColEntry {  // 56 bytes (0x38)
-    uint8_t enabled;  // v104: (file_field_7 != 0); v103: 0
+    uint8_t enabled;  // true when the 7th stored value is not zero (version 104); false in version 103
     char _pad_1[3];
-    int32_t texture_index;  // first int32 from file
-    int32_t layer_index;  // second int32 from file
-    int32_t color_data[4];  // 4 × int32 color/weight components
-    int32_t blend_mode;  // v104: file_field_8; v103: 0
-    DynBuffer sub_data;  // 24-byte dynamic buffer (see below)
+    int32_t texture_index;  // 1st stored value of the entry
+    int32_t layer_index;  // 2nd stored value of the entry
+    int32_t color_data[4];  // 4 × int32 color/weight components (unverified)
+    int32_t blend_mode;  // 8th stored value in version 104; 0 in version 103
+    DynBuffer sub_data;  // variable byte block: 4-byte size, then that many bytes
 };
 static_assert(sizeof(t3VertColEntry) == 56, "t3VertColEntry");
 static_assert(offsetof(t3VertColEntry, enabled) == 0x0, "t3VertColEntry.enabled");
@@ -446,10 +684,10 @@ static_assert(offsetof(t3VertColEntry, sub_data) == 0x20, "t3VertColEntry.sub_da
 
 // domain: terrain
 struct t3VertColHeader {  // 32 bytes (0x20)
-    uint32_t magic;  // 'VTCL' (0x4C435456 LE)
+    uint32_t magic;  // 'VTCL' (0x4C435456)
     uint32_t version;  // 103 or 104
-    uint32_t entry_count;  // number of vertex color entries
-    char _pad_C[20];  // zeros
+    uint32_t entry_count;  // number of entries that follow
+    char _pad_C[20];  // read with the header, not used; written as zeros
 };
 static_assert(sizeof(t3VertColHeader) == 32, "t3VertColHeader");
 static_assert(offsetof(t3VertColHeader, magic) == 0x0, "t3VertColHeader.magic");
@@ -459,11 +697,11 @@ static_assert(offsetof(t3VertColHeader, _pad_C) == 0xC, "t3VertColHeader._pad_C"
 
 // domain: terrain
 struct t3WaterHeader {  // 32 bytes (0x20)
-    uint32_t magic;  // 'WATR' (0x52544157 LE)
-    uint32_t version;  // 104–110
-    uint32_t wave_entry_count;  // global wave entries (section 2)
-    uint32_t body_count;  // water body count (section 1)
-    char _pad_10[16];  // zeros
+    uint32_t magic;  // 'WATR' (0x52544157)
+    uint32_t version;  // 104 to 110
+    uint32_t wave_entry_count;  // number of 56-byte entries stored after the water bodies
+    uint32_t body_count;  // number of water bodies
+    char _pad_10[16];  // read with the header, not used
 };
 static_assert(sizeof(t3WaterHeader) == 32, "t3WaterHeader");
 static_assert(offsetof(t3WaterHeader, magic) == 0x0, "t3WaterHeader.magic");
@@ -474,40 +712,40 @@ static_assert(offsetof(t3WaterHeader, _pad_10) == 0x10, "t3WaterHeader._pad_10")
 
 // domain: terrain
 struct t3WaterWaveRecord {  // 116 bytes (0x74)
-    char base_data[32];  // 8 × float (position/direction/extent)
-    int32_t field_20;  // 4 B
-    char field_24[16];  // 4 × float (RGBA or bounds)
-    int32_t field_34;  // 4 B
-    int32_t field_38;  // v108+: read from stream; v<108: 0
-    int32_t field_3C;  // 4 B
-    int32_t field_40;  // 4 B
-    char field_44[16];  // 4 × float
-    int32_t field_54;  // 4 B
-    float uv_scale_u;  // default 1.0f; see version notes
-    float uv_scale_v;  // default 1.0f; see version notes
-    int32_t field_60;  // 4 B
-    int32_t field_64;  // 4 B
-    int32_t field_68;  // 4 B
-    int32_t field_6C;  // 4 B
-    int32_t field_70;  // 4 B
+    char name[32];  // water state name, 32 bytes, null-terminated
+    float height;  // water state height
+    float color[4];  // water state color, 4 floats
+    float color_falloff;
+    float caustics_falloff;  // caustics falloff; stored from version 108, 0 for older files
+    float specularity;
+    float specular_scaler;
+    float uv_rate[4];  // UV rate, 4 floats
+    float uv_rotate;  // UV rotation
+    float mesh_roughness;  // mesh roughness; 1.0 below version 106; versions 106-109 store one value for mesh and texture roughness
+    float texture_roughness;  // texture roughness; 1.0 below version 106; its own stored value from version 110
+    float reflection_distortion;
+    float refraction_distortion;
+    float shadow_distortion;
+    float min_reflection;  // minimum reflection
+    float reflectivity_power;
 };
 static_assert(sizeof(t3WaterWaveRecord) == 116, "t3WaterWaveRecord");
-static_assert(offsetof(t3WaterWaveRecord, base_data) == 0x0, "t3WaterWaveRecord.base_data");
-static_assert(offsetof(t3WaterWaveRecord, field_20) == 0x20, "t3WaterWaveRecord.field_20");
-static_assert(offsetof(t3WaterWaveRecord, field_24) == 0x24, "t3WaterWaveRecord.field_24");
-static_assert(offsetof(t3WaterWaveRecord, field_34) == 0x34, "t3WaterWaveRecord.field_34");
-static_assert(offsetof(t3WaterWaveRecord, field_38) == 0x38, "t3WaterWaveRecord.field_38");
-static_assert(offsetof(t3WaterWaveRecord, field_3C) == 0x3C, "t3WaterWaveRecord.field_3C");
-static_assert(offsetof(t3WaterWaveRecord, field_40) == 0x40, "t3WaterWaveRecord.field_40");
-static_assert(offsetof(t3WaterWaveRecord, field_44) == 0x44, "t3WaterWaveRecord.field_44");
-static_assert(offsetof(t3WaterWaveRecord, field_54) == 0x54, "t3WaterWaveRecord.field_54");
-static_assert(offsetof(t3WaterWaveRecord, uv_scale_u) == 0x58, "t3WaterWaveRecord.uv_scale_u");
-static_assert(offsetof(t3WaterWaveRecord, uv_scale_v) == 0x5C, "t3WaterWaveRecord.uv_scale_v");
-static_assert(offsetof(t3WaterWaveRecord, field_60) == 0x60, "t3WaterWaveRecord.field_60");
-static_assert(offsetof(t3WaterWaveRecord, field_64) == 0x64, "t3WaterWaveRecord.field_64");
-static_assert(offsetof(t3WaterWaveRecord, field_68) == 0x68, "t3WaterWaveRecord.field_68");
-static_assert(offsetof(t3WaterWaveRecord, field_6C) == 0x6C, "t3WaterWaveRecord.field_6C");
-static_assert(offsetof(t3WaterWaveRecord, field_70) == 0x70, "t3WaterWaveRecord.field_70");
+static_assert(offsetof(t3WaterWaveRecord, name) == 0x0, "t3WaterWaveRecord.name");
+static_assert(offsetof(t3WaterWaveRecord, height) == 0x20, "t3WaterWaveRecord.height");
+static_assert(offsetof(t3WaterWaveRecord, color) == 0x24, "t3WaterWaveRecord.color");
+static_assert(offsetof(t3WaterWaveRecord, color_falloff) == 0x34, "t3WaterWaveRecord.color_falloff");
+static_assert(offsetof(t3WaterWaveRecord, caustics_falloff) == 0x38, "t3WaterWaveRecord.caustics_falloff");
+static_assert(offsetof(t3WaterWaveRecord, specularity) == 0x3C, "t3WaterWaveRecord.specularity");
+static_assert(offsetof(t3WaterWaveRecord, specular_scaler) == 0x40, "t3WaterWaveRecord.specular_scaler");
+static_assert(offsetof(t3WaterWaveRecord, uv_rate) == 0x44, "t3WaterWaveRecord.uv_rate");
+static_assert(offsetof(t3WaterWaveRecord, uv_rotate) == 0x54, "t3WaterWaveRecord.uv_rotate");
+static_assert(offsetof(t3WaterWaveRecord, mesh_roughness) == 0x58, "t3WaterWaveRecord.mesh_roughness");
+static_assert(offsetof(t3WaterWaveRecord, texture_roughness) == 0x5C, "t3WaterWaveRecord.texture_roughness");
+static_assert(offsetof(t3WaterWaveRecord, reflection_distortion) == 0x60, "t3WaterWaveRecord.reflection_distortion");
+static_assert(offsetof(t3WaterWaveRecord, refraction_distortion) == 0x64, "t3WaterWaveRecord.refraction_distortion");
+static_assert(offsetof(t3WaterWaveRecord, shadow_distortion) == 0x68, "t3WaterWaveRecord.shadow_distortion");
+static_assert(offsetof(t3WaterWaveRecord, min_reflection) == 0x6C, "t3WaterWaveRecord.min_reflection");
+static_assert(offsetof(t3WaterWaveRecord, reflectivity_power) == 0x70, "t3WaterWaveRecord.reflectivity_power");
 
 #pragma pack(pop)
 

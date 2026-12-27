@@ -5,8 +5,6 @@
 // Domain: data (3 definitions).
 #pragma once
 #include "base.h"
-#include "engine.h"
-#include "ui.h"
 
 namespace sc2 {
 
@@ -15,17 +13,17 @@ namespace sc2 {
 // domain: data
 struct CVariable {  // 72 bytes (0x48)
     uint8_t object_header[8];  // object header
-    SSOString16 name;  // variable name (SSO capacity 8, heap for long names)
+    SSOString16 name;  // CVar name; short string of capacity 8, longer names go to the heap
     uint32_t name_hash;  // registry bucket key
     uint32_t _pad_1C;
-    void * hash_next;  // intrusive hash-bucket list (bit 0 = sentinel); node offset = 32
-    uint16_t typeId;  // 0 = bool / int, 6 = string; bit 0x10 = registered
+    void * hash_next;  // next link of the registry hash bucket; bit 0 marks the end of the chain
+    uint16_t flags;  // flag word passed to the constructor, not a value type; 0x10 is set once registered
     uint16_t observerTypeId;
     uint32_t _pad_2C;
     void * pChangeCallback;
-    uint32_t regFlags;  // 1 = register in the registry
+    uint32_t regFlags;  // variable sources whose level is above this value are skipped (seen values 1 and 2)
     uint32_t _pad_3C;
-    void * observerListHead;  // head of the change-observer list
+    void * observerListHead;  // head of the change-observer list (unverified)
 };
 static_assert(sizeof(CVariable) == 72, "CVariable");
 static_assert(offsetof(CVariable, object_header) == 0x0, "CVariable.object_header");
@@ -33,7 +31,7 @@ static_assert(offsetof(CVariable, name) == 0x8, "CVariable.name");
 static_assert(offsetof(CVariable, name_hash) == 0x18, "CVariable.name_hash");
 static_assert(offsetof(CVariable, _pad_1C) == 0x1C, "CVariable._pad_1C");
 static_assert(offsetof(CVariable, hash_next) == 0x20, "CVariable.hash_next");
-static_assert(offsetof(CVariable, typeId) == 0x28, "CVariable.typeId");
+static_assert(offsetof(CVariable, flags) == 0x28, "CVariable.flags");
 static_assert(offsetof(CVariable, observerTypeId) == 0x2A, "CVariable.observerTypeId");
 static_assert(offsetof(CVariable, _pad_2C) == 0x2C, "CVariable._pad_2C");
 static_assert(offsetof(CVariable, pChangeCallback) == 0x30, "CVariable.pChangeCallback");
@@ -47,8 +45,8 @@ struct CVariableT_string {  // 136 bytes (0x88)
     void * pOnChange;
     void * pParseFn;
     void * pSerializeFn;
-    SSOString16 defaultValue;  // SSO string (16 bytes)
-    SSOString16 currentValue;  // SSO string (16 bytes)
+    SSOString16 defaultValue;  // default value, copied into the current value
+    SSOString16 currentValue;
     void * contextListHead;
 };
 static_assert(sizeof(CVariableT_string) == 136, "CVariableT_string");

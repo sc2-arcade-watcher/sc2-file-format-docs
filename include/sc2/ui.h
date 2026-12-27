@@ -5,7 +5,6 @@
 // Domain: ui (18 definitions).
 #pragma once
 #include "base.h"
-#include "engine.h"
 
 namespace sc2 {
 
@@ -24,7 +23,7 @@ static_assert(offsetof(CFrameCurveSample, value) == 0x4, "CFrameCurveSample.valu
 struct CUIEditorLayer {  // 1632 bytes (0x660)
     uint8_t object_header[8];  // object header
     char clayer_base[548];
-    uint32_t state_flags;  // bit0 session open, bit1 panel notified
+    uint32_t state_flags;  // bit 0 = session initialised on first command, bit 1 = editor panel activated; further bits gate the info tooltip
     uint32_t frame_sel_count;
     char _pad_234[12];
     void * frame_sel_array;
@@ -35,10 +34,10 @@ struct CUIEditorLayer {  // 1632 bytes (0x660)
     char _pad_274[12];
     void * marquee_array;
     char _pad_288[80];
-    void * hover_frame;  // frame under the cursor
+    void * hover_frame;  // frame that the info tooltip describes (unverified)
     int32_t hover_sel_idx;
     char _pad_2E4[12];
-    void * info_tooltip;  // tooltip frame showing the hovered frame's info
+    void * info_tooltip;  // info tooltip object
     char _pad_2F8[32];
     uint32_t undo_count;
     char _pad_31C[12];
@@ -169,18 +168,18 @@ struct DescNode {  // 120 bytes (0x78)
     uint64_t sibling_prev;  // tagged pointer: previous sibling in the parent's child list
     uint64_t sibling_next;  // tagged pointer: next sibling in the parent's child list
     DescNode * parent;  // parent node (walked by $parent, $layer)
-    uint64_t children_head_a;  // tagged pointer: child list A (sparse)
-    uint64_t children_head_b;  // tagged pointer: child list B, the list holding the children (file nodes under the root)
+    uint64_t last_child;  // tagged link to the last child; updated on every append
+    uint64_t first_child;  // tagged link to the first child, head of the single child list (file nodes under the root)
     void * type_info;  // pre-resolved frame type; its first field is the interned type-name handle
     DescNode * base_desc;  // template inheritance chain (template= attribute)
     uint32_t prop_count;  // property entries set by this node itself
     uint32_t _pad_44;
     uint64_t _pad_48;
     void ** props;  // array of pointers to property entries
-    void * name_signal;  // pointer to the name handle (the name string is at +0x18 of that object)
+    void * name;  // pointer to the frame's name handle; the name string is at +0x18 of that object; null means empty
     uint64_t _pad_60;
     uint64_t _pad_68;
-    uint32_t node_state;  // state flags (bit meanings not described here)
+    uint32_t node_state;  // state flag bits
     uint32_t _pad_74;
 };
 static_assert(sizeof(DescNode) == 120, "DescNode");
@@ -188,15 +187,15 @@ static_assert(offsetof(DescNode, object_header) == 0x0, "DescNode.object_header"
 static_assert(offsetof(DescNode, sibling_prev) == 0x8, "DescNode.sibling_prev");
 static_assert(offsetof(DescNode, sibling_next) == 0x10, "DescNode.sibling_next");
 static_assert(offsetof(DescNode, parent) == 0x18, "DescNode.parent");
-static_assert(offsetof(DescNode, children_head_a) == 0x20, "DescNode.children_head_a");
-static_assert(offsetof(DescNode, children_head_b) == 0x28, "DescNode.children_head_b");
+static_assert(offsetof(DescNode, last_child) == 0x20, "DescNode.last_child");
+static_assert(offsetof(DescNode, first_child) == 0x28, "DescNode.first_child");
 static_assert(offsetof(DescNode, type_info) == 0x30, "DescNode.type_info");
 static_assert(offsetof(DescNode, base_desc) == 0x38, "DescNode.base_desc");
 static_assert(offsetof(DescNode, prop_count) == 0x40, "DescNode.prop_count");
 static_assert(offsetof(DescNode, _pad_44) == 0x44, "DescNode._pad_44");
 static_assert(offsetof(DescNode, _pad_48) == 0x48, "DescNode._pad_48");
 static_assert(offsetof(DescNode, props) == 0x50, "DescNode.props");
-static_assert(offsetof(DescNode, name_signal) == 0x58, "DescNode.name_signal");
+static_assert(offsetof(DescNode, name) == 0x58, "DescNode.name");
 static_assert(offsetof(DescNode, _pad_60) == 0x60, "DescNode._pad_60");
 static_assert(offsetof(DescNode, _pad_68) == 0x68, "DescNode._pad_68");
 static_assert(offsetof(DescNode, node_state) == 0x70, "DescNode.node_state");
@@ -205,11 +204,11 @@ static_assert(offsetof(DescNode, _pad_74) == 0x74, "DescNode._pad_74");
 // domain: ui
 struct DescPropEntry {  // 32 bytes (0x20)
     uint8_t object_header[8];  // object header
-    void * name_signal;  // name handle; string at +0x18 of the handle
-    uint16_t flags;  // bit0 set, bit4 bound / reference (the binding text is kept in a side table)
+    void * name_signal;  // property name handle; the string is at +0x18 of the handle
+    uint16_t flags;  // bit 0 = property is set; bit 4 = bound or reference (binding text kept in a side table) (unverified)
     uint16_t _pad_12;
     uint32_t _pad_14;
-    uint64_t value;  // string types: interned handle; numeric types: stored inline
+    uint64_t value;  // strings: interned handle; numbers: stored inline
 };
 static_assert(sizeof(DescPropEntry) == 32, "DescPropEntry");
 static_assert(offsetof(DescPropEntry, object_header) == 0x0, "DescPropEntry.object_header");
@@ -395,15 +394,6 @@ enum class ETextTagEvent : uint32_t {
 static_assert(sizeof(ETextTagEvent) == 4, "ETextTagEvent");
 
 // domain: ui
-struct StrView {  // 16 bytes (0x10)
-    const char * begin;
-    const char * end;
-};
-static_assert(sizeof(StrView) == 16, "StrView");
-static_assert(offsetof(StrView, begin) == 0x0, "StrView.begin");
-static_assert(offsetof(StrView, end) == 0x8, "StrView.end");
-
-// domain: ui
 struct TextMarkupConstant {  // 64 bytes (0x40)
     SSOString24 name;
     SSOString24 value;
@@ -413,6 +403,33 @@ static_assert(sizeof(TextMarkupConstant) == 64, "TextMarkupConstant");
 static_assert(offsetof(TextMarkupConstant, name) == 0x0, "TextMarkupConstant.name");
 static_assert(offsetof(TextMarkupConstant, value) == 0x18, "TextMarkupConstant.value");
 static_assert(offsetof(TextMarkupConstant, _pad_30) == 0x30, "TextMarkupConstant._pad_30");
+
+// domain: ui
+struct TextMarkupSink {  // 96 bytes (0x60)
+    uint8_t object_header[8];  // object header
+    uint64_t filterMask;  // ETextMarkupFilter; written from the caller's mask at the start of every parse
+    uint8_t text[24];
+    uint8_t _pad_28[16];
+    uint32_t validatorStack;
+    uint32_t remainingLength;
+    uint32_t constantCount;
+    uint8_t _pad_44[12];
+    void * constants;
+    uint8_t suppressText;
+    uint8_t _pad_59[7];
+};
+static_assert(sizeof(TextMarkupSink) == 96, "TextMarkupSink");
+static_assert(offsetof(TextMarkupSink, object_header) == 0x0, "TextMarkupSink.object_header");
+static_assert(offsetof(TextMarkupSink, filterMask) == 0x8, "TextMarkupSink.filterMask");
+static_assert(offsetof(TextMarkupSink, text) == 0x10, "TextMarkupSink.text");
+static_assert(offsetof(TextMarkupSink, _pad_28) == 0x28, "TextMarkupSink._pad_28");
+static_assert(offsetof(TextMarkupSink, validatorStack) == 0x38, "TextMarkupSink.validatorStack");
+static_assert(offsetof(TextMarkupSink, remainingLength) == 0x3C, "TextMarkupSink.remainingLength");
+static_assert(offsetof(TextMarkupSink, constantCount) == 0x40, "TextMarkupSink.constantCount");
+static_assert(offsetof(TextMarkupSink, _pad_44) == 0x44, "TextMarkupSink._pad_44");
+static_assert(offsetof(TextMarkupSink, constants) == 0x50, "TextMarkupSink.constants");
+static_assert(offsetof(TextMarkupSink, suppressText) == 0x58, "TextMarkupSink.suppressText");
+static_assert(offsetof(TextMarkupSink, _pad_59) == 0x59, "TextMarkupSink._pad_59");
 
 // domain: ui
 struct TextTagAttr {  // 32 bytes (0x20)
