@@ -1,0 +1,347 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1086" height="310" viewBox="0 0 1086 310" role="img">
+<title>Client build 96921: section, entropy and owner along the file</title><desc>Three rows from the start of the file to its end. The tables of the page give the same data.</desc>
+<style>text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;fill:#191919}
+.title{font-size:14px;font-weight:bold}
+.dim{fill:#5c5c5c}
+.card{fill:#ffffff;stroke:#c2c2c2}
+.plate{fill:#ffffff}
+.s0{fill:#e9e9e9}
+.s1{fill:#cfcfcf}
+.edge{stroke:#666666;fill:none}
+.hbg{fill:#f2f2f2}
+.hl{stroke:#8a8a8a;stroke-width:1.5}
+.g-online{fill:#257de0}
+.g-ui{fill:#f47230}
+.g-script{fill:#00b894}
+.g-sim{fill:#f2a600}
+.g-gfx{fill:#ee7fac}
+.g-engine{fill:#008a17}
+.g-libs{fill:#6a4ce2}
+.g-tables{fill:#b9b9b9}
+.e-zero{fill:#f4f4f4}
+.e-sparse{fill:#cde2fb}
+.e-text-or-table{fill:#8fbdf3}
+.e-code{fill:#3b87dc}
+.e-high{fill:#123f7a}
+.g-unknown{fill:url(#slant)}
+.g-hidden,.e-hidden{fill:url(#flat)}
+@media (prefers-color-scheme: dark){
+text{fill:#efefef}
+.dim{fill:#a8a8a8}
+.card{fill:#191919;stroke:#474747}
+.plate{fill:#191919}
+.s0{fill:#3a3a3a}
+.s1{fill:#525252}
+.edge{stroke:#9c9c9c}
+.hbg{fill:#242424}
+.hl{stroke:#787878}
+.g-online{fill:#338ced}
+.g-ui{fill:#e76624}
+.g-script{fill:#00a888}
+.g-sim{fill:#d28e05}
+.g-gfx{fill:#e24d8b}
+.g-engine{fill:#0aac23}
+.g-libs{fill:#9887ef}
+.g-tables{fill:#6e6e6e}
+.e-zero{fill:#262626}
+.e-sparse{fill:#14283f}
+.e-text-or-table{fill:#1d5088}
+.e-code{fill:#338ced}
+.e-high{fill:#c4ddfc}
+}</style>
+<defs><pattern id="slant" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="hbg" width="7" height="7"/><line class="hl" x1="0" y1="0" x2="0" y2="7"/></pattern><pattern id="flat" width="5" height="5" patternUnits="userSpaceOnUse"><rect class="hbg" width="5" height="5"/><line class="hl" x1="0" y1="2" x2="5" y2="2"/></pattern></defs>
+<rect class="card" x="0.0" y="0" width="1086.0" height="310"/>
+<text x="8.0" y="20" class="title" text-anchor="start">Client build 96921: section, entropy and owner along the file</text>
+<text x="70.0" y="42" class="dim" text-anchor="start">0%</text>
+<text x="320.0" y="42" class="dim" text-anchor="middle">25%</text>
+<text x="570.0" y="42" class="dim" text-anchor="middle">50%</text>
+<text x="820.0" y="42" class="dim" text-anchor="middle">75%</text>
+<text x="1070.0" y="42" class="dim" text-anchor="end">100%</text>
+<text x="62.0" y="67" class="dim" text-anchor="end">section</text>
+<rect class="s0" x="70.0" y="48" width="0.0" height="30"/>
+<rect class="s1" x="70.0" y="48" width="647.5" height="30"/>
+<rect class="s0" x="717.5" y="48" width="257.8" height="30"/>
+<rect class="s1" x="975.3" y="48" width="37.2" height="30"/>
+<rect class="s0" x="1012.4" y="48" width="38.2" height="30"/>
+<rect class="s1" x="1050.6" y="48" width="3.1" height="30"/>
+<rect class="s0" x="1053.7" y="48" width="8.0" height="30"/>
+<rect class="s1" x="1061.7" y="48" width="8.2" height="30"/>
+<rect class="s0" x="1069.8" y="48" width="0.2" height="30"/>
+<rect class="plate" x="374.0" y="56" width="39.5" height="15"/>
+<text x="393.8" y="67" text-anchor="middle">.text</text>
+<rect class="plate" x="823.3" y="56" width="46.2" height="15"/>
+<text x="846.4" y="67" text-anchor="middle">.rdata</text>
+<rect class="edge" x="70.0" y="48" width="1000.0" height="30"/>
+<text x="62.0" y="103" class="dim" text-anchor="end">entropy</text>
+<rect class="e-code" x="70.0" y="84" width="25.0" height="30"/>
+<rect class="e-hidden" x="95.0" y="84" width="1.0" height="30"/>
+<rect class="e-code" x="96.0" y="84" width="622.0" height="30"/>
+<rect class="e-text-or-table" x="718.0" y="84" width="41.0" height="30"/>
+<rect class="e-hidden" x="759.0" y="84" width="110.0" height="30"/>
+<rect class="e-text-or-table" x="869.0" y="84" width="1.0" height="30"/>
+<rect class="e-sparse" x="870.0" y="84" width="1.0" height="30"/>
+<rect class="e-text-or-table" x="871.0" y="84" width="105.0" height="30"/>
+<rect class="e-zero" x="976.0" y="84" width="1.0" height="30"/>
+<rect class="e-text-or-table" x="977.0" y="84" width="5.0" height="30"/>
+<rect class="e-zero" x="982.0" y="84" width="1.0" height="30"/>
+<rect class="e-text-or-table" x="983.0" y="84" width="1.0" height="30"/>
+<rect class="e-zero" x="984.0" y="84" width="24.0" height="30"/>
+<rect class="e-text-or-table" x="1008.0" y="84" width="62.0" height="30"/>
+<rect class="plate" x="390.6" y="92" width="32.8" height="15"/>
+<text x="407.0" y="103" text-anchor="middle">code</text>
+<rect class="plate" x="767.5" y="92" width="93.1" height="15"/>
+<text x="814.0" y="103" text-anchor="middle">not described</text>
+<rect class="plate" x="873.6" y="92" width="99.8" height="15"/>
+<text x="923.5" y="103" text-anchor="middle">text or tables</text>
+<rect class="edge" x="70.0" y="84" width="1000.0" height="30"/>
+<text x="62.0" y="139" class="dim" text-anchor="end">owner</text>
+<rect class="g-unknown" x="70.0" y="120" width="14.0" height="30"/>
+<rect class="g-script" x="84.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="85.0" y="120" width="1.0" height="30"/>
+<rect class="g-sim" x="86.0" y="120" width="2.0" height="30"/>
+<rect class="g-engine" x="88.0" y="120" width="2.0" height="30"/>
+<rect class="g-sim" x="90.0" y="120" width="2.0" height="30"/>
+<rect class="g-unknown" x="92.0" y="120" width="2.0" height="30"/>
+<rect class="g-engine" x="94.0" y="120" width="1.0" height="30"/>
+<rect class="g-hidden" x="95.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="96.0" y="120" width="5.0" height="30"/>
+<rect class="g-sim" x="101.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="102.0" y="120" width="6.0" height="30"/>
+<rect class="g-sim" x="108.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="109.0" y="120" width="5.0" height="30"/>
+<rect class="g-sim" x="114.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="115.0" y="120" width="13.0" height="30"/>
+<rect class="g-sim" x="128.0" y="120" width="2.0" height="30"/>
+<rect class="g-unknown" x="130.0" y="120" width="20.0" height="30"/>
+<rect class="g-sim" x="150.0" y="120" width="2.0" height="30"/>
+<rect class="g-unknown" x="152.0" y="120" width="1.0" height="30"/>
+<rect class="g-sim" x="153.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="154.0" y="120" width="5.0" height="30"/>
+<rect class="g-sim" x="159.0" y="120" width="2.0" height="30"/>
+<rect class="g-unknown" x="161.0" y="120" width="1.0" height="30"/>
+<rect class="g-sim" x="162.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="163.0" y="120" width="5.0" height="30"/>
+<rect class="g-script" x="168.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="169.0" y="120" width="1.0" height="30"/>
+<rect class="g-engine" x="170.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="171.0" y="120" width="8.0" height="30"/>
+<rect class="g-sim" x="179.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="180.0" y="120" width="4.0" height="30"/>
+<rect class="g-gfx" x="184.0" y="120" width="2.0" height="30"/>
+<rect class="g-unknown" x="186.0" y="120" width="9.0" height="30"/>
+<rect class="g-script" x="195.0" y="120" width="4.0" height="30"/>
+<rect class="g-unknown" x="199.0" y="120" width="2.0" height="30"/>
+<rect class="g-sim" x="201.0" y="120" width="1.0" height="30"/>
+<rect class="g-script" x="202.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="203.0" y="120" width="4.0" height="30"/>
+<rect class="g-ui" x="207.0" y="120" width="3.0" height="30"/>
+<rect class="g-unknown" x="210.0" y="120" width="1.0" height="30"/>
+<rect class="g-engine" x="211.0" y="120" width="2.0" height="30"/>
+<rect class="g-unknown" x="213.0" y="120" width="4.0" height="30"/>
+<rect class="g-script" x="217.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="218.0" y="120" width="1.0" height="30"/>
+<rect class="g-sim" x="219.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="220.0" y="120" width="4.0" height="30"/>
+<rect class="g-ui" x="224.0" y="120" width="1.0" height="30"/>
+<rect class="g-sim" x="225.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="226.0" y="120" width="2.0" height="30"/>
+<rect class="g-sim" x="228.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="229.0" y="120" width="1.0" height="30"/>
+<rect class="g-ui" x="230.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="231.0" y="120" width="1.0" height="30"/>
+<rect class="g-ui" x="232.0" y="120" width="3.0" height="30"/>
+<rect class="g-unknown" x="235.0" y="120" width="2.0" height="30"/>
+<rect class="g-ui" x="237.0" y="120" width="2.0" height="30"/>
+<rect class="g-unknown" x="239.0" y="120" width="7.0" height="30"/>
+<rect class="g-ui" x="246.0" y="120" width="3.0" height="30"/>
+<rect class="g-unknown" x="249.0" y="120" width="4.0" height="30"/>
+<rect class="g-ui" x="253.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="254.0" y="120" width="3.0" height="30"/>
+<rect class="g-ui" x="257.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="258.0" y="120" width="1.0" height="30"/>
+<rect class="g-ui" x="259.0" y="120" width="2.0" height="30"/>
+<rect class="g-unknown" x="261.0" y="120" width="2.0" height="30"/>
+<rect class="g-gfx" x="263.0" y="120" width="2.0" height="30"/>
+<rect class="g-unknown" x="265.0" y="120" width="1.0" height="30"/>
+<rect class="g-ui" x="266.0" y="120" width="1.0" height="30"/>
+<rect class="g-online" x="267.0" y="120" width="1.0" height="30"/>
+<rect class="g-engine" x="268.0" y="120" width="1.0" height="30"/>
+<rect class="g-ui" x="269.0" y="120" width="5.0" height="30"/>
+<rect class="g-unknown" x="274.0" y="120" width="2.0" height="30"/>
+<rect class="g-ui" x="276.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="277.0" y="120" width="12.0" height="30"/>
+<rect class="g-ui" x="289.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="290.0" y="120" width="1.0" height="30"/>
+<rect class="g-ui" x="291.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="292.0" y="120" width="2.0" height="30"/>
+<rect class="g-ui" x="294.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="295.0" y="120" width="22.0" height="30"/>
+<rect class="g-ui" x="317.0" y="120" width="4.0" height="30"/>
+<rect class="g-unknown" x="321.0" y="120" width="7.0" height="30"/>
+<rect class="g-ui" x="328.0" y="120" width="2.0" height="30"/>
+<rect class="g-unknown" x="330.0" y="120" width="2.0" height="30"/>
+<rect class="g-ui" x="332.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="333.0" y="120" width="3.0" height="30"/>
+<rect class="g-gfx" x="336.0" y="120" width="2.0" height="30"/>
+<rect class="g-unknown" x="338.0" y="120" width="8.0" height="30"/>
+<rect class="g-gfx" x="346.0" y="120" width="2.0" height="30"/>
+<rect class="g-unknown" x="348.0" y="120" width="21.0" height="30"/>
+<rect class="g-online" x="369.0" y="120" width="1.0" height="30"/>
+<rect class="g-sim" x="370.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="371.0" y="120" width="5.0" height="30"/>
+<rect class="g-gfx" x="376.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="377.0" y="120" width="3.0" height="30"/>
+<rect class="g-engine" x="380.0" y="120" width="1.0" height="30"/>
+<rect class="g-ui" x="381.0" y="120" width="2.0" height="30"/>
+<rect class="g-unknown" x="383.0" y="120" width="1.0" height="30"/>
+<rect class="g-ui" x="384.0" y="120" width="10.0" height="30"/>
+<rect class="g-unknown" x="394.0" y="120" width="1.0" height="30"/>
+<rect class="g-ui" x="395.0" y="120" width="12.0" height="30"/>
+<rect class="g-unknown" x="407.0" y="120" width="1.0" height="30"/>
+<rect class="g-ui" x="408.0" y="120" width="2.0" height="30"/>
+<rect class="g-unknown" x="410.0" y="120" width="11.0" height="30"/>
+<rect class="g-sim" x="421.0" y="120" width="3.0" height="30"/>
+<rect class="g-engine" x="424.0" y="120" width="1.0" height="30"/>
+<rect class="g-libs" x="425.0" y="120" width="1.0" height="30"/>
+<rect class="g-ui" x="426.0" y="120" width="13.0" height="30"/>
+<rect class="g-unknown" x="439.0" y="120" width="1.0" height="30"/>
+<rect class="g-ui" x="440.0" y="120" width="9.0" height="30"/>
+<rect class="g-unknown" x="449.0" y="120" width="15.0" height="30"/>
+<rect class="g-libs" x="464.0" y="120" width="5.0" height="30"/>
+<rect class="g-online" x="469.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="470.0" y="120" width="1.0" height="30"/>
+<rect class="g-engine" x="471.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="472.0" y="120" width="8.0" height="30"/>
+<rect class="g-sim" x="480.0" y="120" width="1.0" height="30"/>
+<rect class="g-engine" x="481.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="482.0" y="120" width="9.0" height="30"/>
+<rect class="g-libs" x="491.0" y="120" width="5.0" height="30"/>
+<rect class="g-online" x="496.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="497.0" y="120" width="36.0" height="30"/>
+<rect class="g-script" x="533.0" y="120" width="3.0" height="30"/>
+<rect class="g-unknown" x="536.0" y="120" width="1.0" height="30"/>
+<rect class="g-script" x="537.0" y="120" width="3.0" height="30"/>
+<rect class="g-unknown" x="540.0" y="120" width="7.0" height="30"/>
+<rect class="g-online" x="547.0" y="120" width="25.0" height="30"/>
+<rect class="g-unknown" x="572.0" y="120" width="3.0" height="30"/>
+<rect class="g-sim" x="575.0" y="120" width="2.0" height="30"/>
+<rect class="g-unknown" x="577.0" y="120" width="7.0" height="30"/>
+<rect class="g-online" x="584.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="585.0" y="120" width="1.0" height="30"/>
+<rect class="g-online" x="586.0" y="120" width="9.0" height="30"/>
+<rect class="g-unknown" x="595.0" y="120" width="1.0" height="30"/>
+<rect class="g-ui" x="596.0" y="120" width="2.0" height="30"/>
+<rect class="g-unknown" x="598.0" y="120" width="8.0" height="30"/>
+<rect class="g-script" x="606.0" y="120" width="3.0" height="30"/>
+<rect class="g-unknown" x="609.0" y="120" width="2.0" height="30"/>
+<rect class="g-script" x="611.0" y="120" width="9.0" height="30"/>
+<rect class="g-unknown" x="620.0" y="120" width="19.0" height="30"/>
+<rect class="g-online" x="639.0" y="120" width="2.0" height="30"/>
+<rect class="g-sim" x="641.0" y="120" width="2.0" height="30"/>
+<rect class="g-unknown" x="643.0" y="120" width="1.0" height="30"/>
+<rect class="g-sim" x="644.0" y="120" width="2.0" height="30"/>
+<rect class="g-unknown" x="646.0" y="120" width="1.0" height="30"/>
+<rect class="g-online" x="647.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="648.0" y="120" width="1.0" height="30"/>
+<rect class="g-online" x="649.0" y="120" width="25.0" height="30"/>
+<rect class="g-unknown" x="674.0" y="120" width="1.0" height="30"/>
+<rect class="g-online" x="675.0" y="120" width="3.0" height="30"/>
+<rect class="g-sim" x="678.0" y="120" width="1.0" height="30"/>
+<rect class="g-online" x="679.0" y="120" width="19.0" height="30"/>
+<rect class="g-unknown" x="698.0" y="120" width="13.0" height="30"/>
+<rect class="g-ui" x="711.0" y="120" width="2.0" height="30"/>
+<rect class="g-unknown" x="713.0" y="120" width="4.0" height="30"/>
+<rect class="g-engine" x="717.0" y="120" width="2.0" height="30"/>
+<rect class="g-unknown" x="719.0" y="120" width="1.0" height="30"/>
+<rect class="g-script" x="720.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="721.0" y="120" width="1.0" height="30"/>
+<rect class="g-ui" x="722.0" y="120" width="5.0" height="30"/>
+<rect class="g-unknown" x="727.0" y="120" width="1.0" height="30"/>
+<rect class="g-ui" x="728.0" y="120" width="4.0" height="30"/>
+<rect class="g-engine" x="732.0" y="120" width="3.0" height="30"/>
+<rect class="g-ui" x="735.0" y="120" width="1.0" height="30"/>
+<rect class="g-engine" x="736.0" y="120" width="1.0" height="30"/>
+<rect class="g-ui" x="737.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="738.0" y="120" width="4.0" height="30"/>
+<rect class="g-ui" x="742.0" y="120" width="2.0" height="30"/>
+<rect class="g-unknown" x="744.0" y="120" width="1.0" height="30"/>
+<rect class="g-ui" x="745.0" y="120" width="2.0" height="30"/>
+<rect class="g-unknown" x="747.0" y="120" width="4.0" height="30"/>
+<rect class="g-libs" x="751.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="752.0" y="120" width="4.0" height="30"/>
+<rect class="g-online" x="756.0" y="120" width="3.0" height="30"/>
+<rect class="g-hidden" x="759.0" y="120" width="110.0" height="30"/>
+<rect class="g-online" x="869.0" y="120" width="2.0" height="30"/>
+<rect class="g-unknown" x="871.0" y="120" width="3.0" height="30"/>
+<rect class="g-online" x="874.0" y="120" width="7.0" height="30"/>
+<rect class="g-unknown" x="881.0" y="120" width="5.0" height="30"/>
+<rect class="g-ui" x="886.0" y="120" width="1.0" height="30"/>
+<rect class="g-script" x="887.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="888.0" y="120" width="3.0" height="30"/>
+<rect class="g-online" x="891.0" y="120" width="1.0" height="30"/>
+<rect class="g-unknown" x="892.0" y="120" width="2.0" height="30"/>
+<rect class="g-online" x="894.0" y="120" width="2.0" height="30"/>
+<rect class="g-unknown" x="896.0" y="120" width="15.0" height="30"/>
+<rect class="g-online" x="911.0" y="120" width="3.0" height="30"/>
+<rect class="g-unknown" x="914.0" y="120" width="2.0" height="30"/>
+<rect class="g-tables" x="916.0" y="120" width="59.0" height="30"/>
+<rect class="g-unknown" x="975.0" y="120" width="37.0" height="30"/>
+<rect class="g-tables" x="1012.0" y="120" width="39.0" height="30"/>
+<rect class="g-unknown" x="1051.0" y="120" width="3.0" height="30"/>
+<rect class="g-tables" x="1054.0" y="120" width="16.0" height="30"/>
+<rect class="plate" x="767.5" y="128" width="93.1" height="15"/>
+<text x="814.0" y="139" text-anchor="middle">not described</text>
+<rect class="plate" x="922.4" y="128" width="46.2" height="15"/>
+<text x="945.5" y="139" text-anchor="middle">tables</text>
+<rect class="edge" x="70.0" y="120" width="1000.0" height="30"/>
+<text x="8.0" y="179" class="dim" text-anchor="start">entropy</text>
+<rect class="e-zero" x="70.0" y="168" width="14.0" height="14"/>
+<rect class="edge" x="70.0" y="168" width="14.0" height="14"/>
+<text x="90.0" y="179" text-anchor="start">all zero</text>
+<rect class="e-sparse" x="405.0" y="168" width="14.0" height="14"/>
+<rect class="edge" x="405.0" y="168" width="14.0" height="14"/>
+<text x="425.0" y="179" text-anchor="start">mostly zero</text>
+<rect class="e-text-or-table" x="740.0" y="168" width="14.0" height="14"/>
+<rect class="edge" x="740.0" y="168" width="14.0" height="14"/>
+<text x="760.0" y="179" text-anchor="start">text or tables</text>
+<rect class="e-code" x="70.0" y="188" width="14.0" height="14"/>
+<rect class="edge" x="70.0" y="188" width="14.0" height="14"/>
+<text x="90.0" y="199" text-anchor="start">code</text>
+<rect class="e-high" x="405.0" y="188" width="14.0" height="14"/>
+<rect class="edge" x="405.0" y="188" width="14.0" height="14"/>
+<text x="425.0" y="199" text-anchor="start">near random</text>
+<rect class="e-hidden" x="740.0" y="188" width="14.0" height="14"/>
+<rect class="edge" x="740.0" y="188" width="14.0" height="14"/>
+<text x="760.0" y="199" text-anchor="start">not described</text>
+<text x="8.0" y="227" class="dim" text-anchor="start">owner</text>
+<rect class="g-online" x="70.0" y="216" width="14.0" height="14"/>
+<rect class="edge" x="70.0" y="216" width="14.0" height="14"/>
+<text x="90.0" y="227" text-anchor="start">Online services (Battle.net)</text>
+<rect class="g-ui" x="405.0" y="216" width="14.0" height="14"/>
+<rect class="edge" x="405.0" y="216" width="14.0" height="14"/>
+<text x="425.0" y="227" text-anchor="start">User interface</text>
+<rect class="g-script" x="740.0" y="216" width="14.0" height="14"/>
+<rect class="edge" x="740.0" y="216" width="14.0" height="14"/>
+<text x="760.0" y="227" text-anchor="start">Script engine (Galaxy)</text>
+<rect class="g-sim" x="70.0" y="236" width="14.0" height="14"/>
+<rect class="edge" x="70.0" y="236" width="14.0" height="14"/>
+<text x="90.0" y="247" text-anchor="start">Simulation, game data, content</text>
+<rect class="g-gfx" x="405.0" y="236" width="14.0" height="14"/>
+<rect class="edge" x="405.0" y="236" width="14.0" height="14"/>
+<text x="425.0" y="247" text-anchor="start">Graphics and terrain</text>
+<rect class="g-engine" x="740.0" y="236" width="14.0" height="14"/>
+<rect class="edge" x="740.0" y="236" width="14.0" height="14"/>
+<text x="760.0" y="247" text-anchor="start">Engine, audio, input, interfaces, shared</text>
+<rect class="g-libs" x="70.0" y="256" width="14.0" height="14"/>
+<rect class="edge" x="70.0" y="256" width="14.0" height="14"/>
+<text x="90.0" y="267" text-anchor="start">Libraries</text>
+<rect class="g-tables" x="405.0" y="256" width="14.0" height="14"/>
+<rect class="edge" x="405.0" y="256" width="14.0" height="14"/>
+<text x="425.0" y="267" text-anchor="start">Tables, headers and resources</text>
+<rect class="g-unknown" x="740.0" y="256" width="14.0" height="14"/>
+<rect class="edge" x="740.0" y="256" width="14.0" height="14"/>
+<text x="760.0" y="267" text-anchor="start">Unknown</text>
+<rect class="g-hidden" x="70.0" y="276" width="14.0" height="14"/>
+<rect class="edge" x="70.0" y="276" width="14.0" height="14"/>
+<text x="90.0" y="287" text-anchor="start">Not described</text>
+</svg>
