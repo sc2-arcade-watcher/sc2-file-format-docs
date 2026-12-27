@@ -16,13 +16,15 @@ Battle.net cache (Global and CN sessions, 2025-01 to 2026-10).
 
 **Handle layout** (40 bytes):
 
+<!-- generated: struct:Cache_Handle -->
 ```c
-struct Cache_Handle {
-    /* +0x00 */ char    usage[4];    // big-endian FourCC: 3-char 'xml' is "\0xml"
-    /* +0x04 */ char    region[4];   // big-endian FourCC; "US" is "\0\0US"
-    /* +0x08 */ uint8_t sha256[32];
+struct Cache_Handle {                   // 40 bytes (0x28)
+    /* +0x00 */ char             usage[4];   // FourCC read as a big-endian number, leading zero bytes skipped: "xml" is stored as 00 78 6D 6C
+    /* +0x04 */ char             region[4];  // FourCC read as a big-endian number, leading zero bytes skipped: "US" is stored as 00 00 55 53
+    /* +0x08 */ uint8_t          sha256[32];
 };
 ```
+<!-- /generated: struct:Cache_Handle -->
 
 FourCCs become strings by skipping leading NULs. A handle is written as 80 hex characters in tools and captures.
 
@@ -158,13 +160,22 @@ missing and unindexed files; `show` unwraps ZpmC and decodes PFTY; `s2sites` par
 
 Used by some depot files (`s2gs`, most `pfty`): a 16-byte header, then a zlib stream.
 
+<!-- generated: struct:ZpmC_Header -->
 ```c
-struct ZpmC_Header {
-    /* +0x00 */ char magic[4];          // 'ZpmC' (u32 LE 0x436D705A)
-    /* +0x04 */ u32  version;           // must be 0
-    /* +0x08 */ u64  uncompressedSize;  // LE; equals the inflated length in all corpus files
+struct ZpmC_Header {                    // 16 bytes (0x10)
+    /* +0x00 */ char             magic[4];          // bytes "ZpmC" (little-endian u32 0x436D705A)
+    /* +0x04 */ uint32_t         version;           // must be 0
+    /* +0x08 */ uint64_t         uncompressedSize;  // size of the inflated data, little-endian; sizes the output buffer and must not be 0
 };
 ```
+<!-- /generated: struct:ZpmC_Header -->
+
+<!-- generated: bytes:ZpmC_Header -->
+<img src="img/bytes/ZpmC_Header.svg" alt="Byte map of ZpmC_Header">
+
+<!-- /generated: bytes:ZpmC_Header -->
+
+In every cached file checked, `uncompressedSize` equals the inflated length.
 
 ## 5. Usage FourCCs and file formats
 

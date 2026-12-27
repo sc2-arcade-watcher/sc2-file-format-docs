@@ -21,16 +21,23 @@ Segment *n* covers storage offsets `n << 30` … (1 GiB each; the segment file n
 reconstruction headers** (30 B each, `flags` = 1, `size` = 30); after them, blobs are packed back to back: a 30-byte local header,
 then the BLTE bytes exactly as on the CDN ([blte.md](blte.md)).
 
+<!-- generated: struct:LocalHeader -->
 ```c
-struct LocalHeader {                    /* 30 B, built by the client's local-header builder */
-  /* +0x00 */ uint8_t  ekey_reversed[16]; /* EKey, byte order reversed */
-  /* +0x10 */ uint32_t size;              /* LE, includes the 30-byte header */
-  /* +0x14 */ uint8_t  flags;             /* 0 data, 1 segment reconstruction header */
-  /* +0x15 */ uint8_t  zero;
-  /* +0x16 */ uint32_t hash;              /* hashlittle(hdr, 22, 0x3D6BE971) */
-  /* +0x1A */ uint8_t  fold[4];           /* see below */
+struct LocalHeader {                    // 30 bytes (0x1E)
+    /* +0x00 */ uint8_t          ekey_reversed[16];  // the EKey, byte order reversed
+    /* +0x10 */ uint32_t         size;               // little-endian, includes this header
+    /* +0x14 */ uint8_t          flags;              // 0 data, 1 segment reconstruction header
+    /* +0x15 */ uint8_t          zero;               // 0
+    /* +0x16 */ uint32_t         hash;               // hashlittle(header, 22, 0x3D6BE971), over the bytes before this field
+    /* +0x1A */ uint8_t          fold[4];            // checksum over the 26 bytes before this field
 };
 ```
+<!-- /generated: struct:LocalHeader -->
+
+<!-- generated: bytes:LocalHeader -->
+<img src="img/bytes/LocalHeader.svg" alt="Byte map of LocalHeader">
+
+<!-- /generated: bytes:LocalHeader -->
 
 `hashlittle` is Bob Jenkins' lookup3 `hashlittle` (`hashlittle2` below is its two-output variant).
 

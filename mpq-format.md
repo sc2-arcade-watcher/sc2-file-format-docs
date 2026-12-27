@@ -8,20 +8,64 @@ StarCraft II uses the Storm/SFile MPQ library compiled directly into the game bi
 
 Storm scans for the magic value `0x1A51504D` (`"MPQ\x1A"`) at 512-byte-aligned offsets within the file. On finding a valid magic, it reads and validates the header.
 
+<!-- generated: struct:MPQHeader -->
 ```c
-struct MPQHeader {                           // version-dependent size
-    /* +0x00 */ uint32_t magic;              // 0x1A51504D ("MPQ\x1A")
-    /* +0x04 */ uint32_t header_size;        // v0=32, v1=44, v2=68(→v1), v3+=208
-    /* +0x08 */ uint32_t archive_size;       // (v0 only)
-    /* +0x0C */ uint16_t format_version;     // 0=classic, 1=extended, 2=v3, 3+=large
-    /* +0x0E */ uint8_t  sector_size_shift;  // sector size = 512 << this
-    /* +0x10 */ uint32_t hash_table_offset;
-    /* +0x14 */ uint32_t block_table_offset;
-    /* +0x18 */ uint32_t hash_table_count;
-    /* +0x1C */ uint32_t block_table_count;
-    // v1+ extras at +0x20...
+struct MPQHeader {                      // 32 bytes (0x20)
+    /* +0x00 */ uint32_t         magic;              // 0x1A51504D ("MPQ\x1A")
+    /* +0x04 */ uint32_t         header_size;        // 32 for version 0, 44 for 1, 68 or 44 for 2 (read as 1), at least 208 for 3 and later
+    /* +0x08 */ uint32_t         archive_size;       // used by versions 0-1 without a hi-block table, capped at the end of the block table
+    /* +0x0C */ uint16_t         format_version;     // 0 and 1 are the classic layouts; 2 is read as 1; 3 and later need a header of 208 bytes or more
+    /* +0x0E */ uint16_t         sector_size_shift;  // sector size = 512 << low byte
+    /* +0x10 */ uint32_t         hash_table_offset;
+    /* +0x14 */ uint32_t         block_table_offset;
+    /* +0x18 */ uint32_t         hash_table_count;
+    /* +0x1C */ uint32_t         block_table_count;
 };
 ```
+<!-- /generated: struct:MPQHeader -->
+
+<!-- generated: bytes:MPQHeader -->
+<img src="img/bytes/MPQHeader.svg" alt="Byte map of MPQHeader">
+
+<!-- /generated: bytes:MPQHeader -->
+
+The structure above is the version 0 header, <!-- generated: size:MPQHeader -->32<!-- /generated: size:MPQHeader --> bytes. Later versions continue after it. The client copies the header it read (208 bytes) into its archive handle at `+0x048` (see *Archive Handle Internals*), so a handle offset minus `0x48` is the offset in the header.
+
+The 208-byte header of version 3 and later:
+
+<!-- generated: struct:MPQHeaderV4 -->
+```c
+struct MPQHeaderV4 {                    // 208 bytes (0xD0)
+    /* +0x00 */ uint32_t         magic;                  // 0x1A51504D ("MPQ\x1A")
+    /* +0x04 */ uint32_t         header_size;            // at least 208 for this layout
+    /* +0x08 */ uint32_t         archive_size;
+    /* +0x0C */ uint16_t         format_version;         // 3 or later
+    /* +0x0E */ uint16_t         sector_size_shift;      // sector size = 512 << low byte
+    /* +0x10 */ uint32_t         hash_table_offset;
+    /* +0x14 */ uint32_t         block_table_offset;
+    /* +0x18 */ uint32_t         hash_table_count;
+    /* +0x1C */ uint32_t         block_table_count;
+    /* +0x20 */ uint64_t         hi_block_table_offset;  // table of the upper 16 bits of each file offset; 0 if absent
+    /* +0x28 */ uint16_t         hash_table_offset_hi;   // bits 32-47 of hash_table_offset
+    /* +0x2A */ uint16_t         block_table_offset_hi;  // bits 32-47 of block_table_offset
+    /* +0x2C */ uint64_t         archive_size64;
+    /* +0x34 */ uint64_t         bet_table_offset;
+    /* +0x3C */ uint64_t         het_table_offset;
+    /* +0x44 */ uint64_t         hash_table_size;
+    /* +0x4C */ uint64_t         block_table_size;
+    /* +0x54 */ uint64_t         hi_block_table_size;
+    /* +0x5C */ uint64_t         het_table_size;
+    /* +0x64 */ uint64_t         bet_table_size;
+    /* +0x6C */ uint32_t         raw_chunk_size;
+    /* +0x70 */ uint8_t          md5_block_table[16];
+    /* +0x80 */ uint8_t          md5_hash_table[16];
+    /* +0x90 */ uint8_t          md5_hi_block_table[16];
+    /* +0xA0 */ uint8_t          md5_bet_table[16];
+    /* +0xB0 */ uint8_t          md5_het_table[16];
+    /* +0xC0 */ uint8_t          md5_header[16];         // MD5 of the first 192 bytes of the header
+};
+```
+<!-- /generated: struct:MPQHeaderV4 -->
 
 **Header version sizes:**
 
@@ -29,10 +73,10 @@ struct MPQHeader {                           // version-dependent size
 |-----------------|--------------|-------------|
 | 0 (classic)     | 32 bytes     | Used as-is |
 | 1 (extended)    | 44 bytes     | Used as-is |
-| 2               | 68 bytes     | Silently rewritten to version 1 in-place |
-| 3+              | 208 bytes    | Full v3+ fields read |
+| 2               | 68 or 44 bytes | Silently rewritten to version 1 in-place |
+| 3+              | at least 208 bytes | Full v3+ fields read |
 
-**Sector size:** `sector_size = 512 << sector_size_shift`. The default in SC2 archives is `0x4000` (16 KB), corresponding to `sector_size_shift = 5`.
+**Sector size:** `sector_size = 512 << sector_size_shift` (low byte of the field). Archives that the client creates use `0x4000` (16 KB), `sector_size_shift = 5`.
 
 ### User-Data Block
 
@@ -40,7 +84,18 @@ Before the main MPQ header, some archives contain a user-data block identified b
 
 - Magic: `0x1B51504D` (`"MPQ\x1B"`)
 - Contains an application-defined payload preceding the actual MPQ header.
+- The magic is followed by two 32-bit fields: the size of the user data, and the distance from the start of this block to the MPQ header (a multiple of 512). The user data starts 12 bytes into the block.
 - Storm can write this block and read it back as a file handle.
+
+<!-- generated: struct:MPQUserDataHeader -->
+```c
+struct MPQUserDataHeader {              // 12 bytes (0xC)
+    /* +0x00 */ uint32_t         magic;           // 0x1B51504D ("MPQ\x1B")
+    /* +0x04 */ uint32_t         user_data_size;  // size of the user data, which starts 12 bytes into the block
+    /* +0x08 */ uint32_t         header_offset;   // distance from the start of this block to the MPQ header; a multiple of 512
+};
+```
+<!-- /generated: struct:MPQUserDataHeader -->
 
 ---
 
@@ -48,15 +103,39 @@ Before the main MPQ header, some archives contain a user-data block identified b
 
 ### Hash Table
 
-The hash table is a flat array of fixed-size entries used for filename-to-block mapping. Each entry stores three hash values derived from the filename — a file-position hash, a name hash A, and a name hash B — plus locale and platform fields and a block index. Lookup walks the hash table starting at `filename_hash % hash_table_count`, using linear probing until a match is found or an empty slot is encountered.
+The hash table is a flat array of 16-byte entries mapping filenames to blocks. Each entry holds two name hashes (A and B), a 16-bit locale, an 8-bit platform, a flags byte cleared on load, and a block index. Lookup starts at the position hash masked with `count - 1` (the position hash is not stored) and probes linearly, wrapping, until a match or a never-used entry (block index `0xFFFFFFFF`). Deleted entries (`0xFFFFFFFE`) are skipped; they exist only in memory, because a table read from a file may hold only `0xFFFFFFFF` or an index below the block count. An exact locale and platform match is preferred; otherwise a neutral (0) value can be accepted.
+
+<!-- generated: struct:MPQHashEntry -->
+```c
+struct MPQHashEntry {                   // 16 bytes (0x10)
+    /* +0x00 */ uint32_t         name_hash_a;  // first name hash
+    /* +0x04 */ uint32_t         name_hash_b;  // second name hash
+    /* +0x08 */ uint16_t         locale;
+    /* +0x0A */ uint8_t          platform;
+    /* +0x0B */ uint8_t          flags;        // cleared on load
+    /* +0x0C */ uint32_t         block_index;  // 0xFFFFFFFF: never used. In memory 0xFFFFFFFE marks a deleted entry; when a table is loaded, every other value must be below the block count
+};
+```
+<!-- /generated: struct:MPQHashEntry -->
 
 ### Block Table
 
-The block table is a parallel array indexed by the block index from the hash table. Each block entry records the file offset within the archive, compressed size, uncompressed size, and flags describing compression and encryption.
+The block table is an array of 16-byte entries, indexed by the block index from the hash table. Each entry holds four 32-bit values: the file offset within the archive, the compressed size, the uncompressed size, and flags describing compression and encryption.
+
+<!-- generated: struct:MPQBlockEntry -->
+```c
+struct MPQBlockEntry {                  // 16 bytes (0x10)
+    /* +0x00 */ uint32_t         file_offset;  // offset of the file in the archive, low 32 bits
+    /* +0x04 */ uint32_t         compressed_size;
+    /* +0x08 */ uint32_t         file_size;
+    /* +0x0C */ uint32_t         flags;
+};
+```
+<!-- /generated: struct:MPQBlockEntry -->
 
 ### v1+ Extensions
 
-Version 1+ archives add a **hi-block table** at the offset recorded in `hdr_hi_block_table_pos`. This table stores the upper 16 bits of the file offset for each block entry, extending the addressing range beyond 4 GB.
+Version 1+ archives add a **hi-block table**; its 64-bit offset is at `+0x20` of the header (`hdr_hi_block_table_pos` in the handle). This table stores the upper 16 bits of the file offset for each block entry, extending the addressing range beyond 4 GB.
 
 ### BET and HET Tables (v3+)
 
@@ -65,156 +144,126 @@ Version 3+ archives introduce two additional table types:
 - **HET (Hash Entry Table):** A compact hash index replacing the classic hash table. The offset is stored in `hdr_het_table_pos` (handle field `+0x084`).
 - **BET (Block Entry Table):** A compact block index replacing the classic block table. The offset is stored in `hdr_bet_table_pos` (handle field `+0x07C`).
 
-In SC2's in-memory archive handle, the HET and BET tables have their compressed sizes stored at `+0x0A4` and `+0x0AC` respectively — fields that standard StormLib uses for MD5 hashes (see SC2-Specific Divergences below).
+The in-memory handle keeps the HET and BET table sizes at `+0x0A4` and `+0x0AC`, copied with the rest of the header. The client reads these tables only when an open flag (`0x400`) is set and `0x10` is clear; otherwise, or if reading fails, it uses the classic tables.
 
 ---
 
 ## SC2-Specific Divergences
 
-SC2's embedded Storm library diverges from standard StormLib behavior in four documented ways:
+Behaviour worth noting in SC2's embedded Storm library:
 
-1. **HET/BET size fields repurposed from MD5 fields.** Fields at handle offsets `+0x0A4` and `+0x0AC` (which v3+ StormLib defines as `MD5_HashTable` and `MD5_BlockTable`) are repurposed in SC2 to store the compressed byte sizes of the HET and BET tables respectively.
+1. **Header validation fills in table sizes for v0 and v1.** For versions 0 and 1 the validation step writes the hash, block and hi-block table sizes in bytes at `+0x08C`, `+0x094` and `+0x09C`, and clears the raw chunk size at `+0x0B4`. Longer headers keep the values read from the file.
 
-2. **Header validation overwrites raw header fields with computed offsets.** After copying the raw MPQ header into the handle at `+0x048`, the validation step overwrites `+0x08C` through `+0x0B4` with computed absolute byte offsets for the block table, hash table, and hi-block table. This clobbers the raw v3+ `RawChunkSize` and `MD5_BlockTable` fields that would normally live there.
+2. **Format version 2 is silently rewritten to 1.** When header validation encounters `hdr_format_version == 2`, it writes `1` back to `hdr_format_version` in-place and handles the archive as version 1.
 
-3. **Format version 2 is silently rewritten to 1.** When header validation encounters `hdr_format_version == 2`, it writes `1` back to `hdr_format_version` in-place and handles the archive as version 1.
-
-4. **Last-error is per-thread (TLS), not per-handle.** The last-error setter and getter use thread-local storage, making error state thread-local. Standard StormLib typically stores error state per-handle.
+3. **Last-error is per-thread (TLS).**
 
 ---
 
 ## Archive Handle Internals
 
-The Storm-internal representation of an opened archive is a 1048-byte (0x418) heap block. The block is zero-allocated; the part that mirrors the on-disk header is followed by runtime bookkeeping (scan state, tables, open-file and patch-chain lists, locks and a reference count).
+The Storm-internal representation of an opened archive is a 1048-byte (0x418) heap block. The block is zero-allocated; the part that mirrors the on-disk header is followed by runtime bookkeeping (scan state, tables, linked lists, locks and a reference count).
 
+<!-- generated: struct:ArchiveHandle -->
 ```c
-struct ArchiveHandle {                       // 1048 bytes (0x418)
-    /* +0x000 */ RTL_CRITICAL_SECTION cs_main;       // 40 bytes
-    /* +0x028 */ uint64_t   handle_id;               // opaque token; slot = table[id & 0x3FF]
-    /* +0x030 */ void      *file_stream;             // file-stream object
-    /* +0x038 */ uint32_t   priority;                // archive search priority (open parameter)
-    /* +0x03C */ uint32_t   serial;                  // auto-incrementing open counter
-    /* +0x040 */ uint64_t   parent_handle_id;        // handle_id of parent archive (patch chain); 0 = root
-
-    // --- Raw MPQ header copy (208 bytes at +0x048) ---
-    // Header validation overwrites fields at +0x08C..+0x0B4
-    // with computed absolute offsets, clobbering v3+ MD5 fields.
-    /* +0x048 */ uint32_t   hdr_magic;               // 0x1A51504D ('MPQ\x1a')
-    /* +0x04C */ uint32_t   hdr_size;                // header byte count
-    /* +0x050 */ uint32_t   hdr_archive_size32;      // v0/v1 archive size (32-bit)
-    /* +0x054 */ uint16_t   hdr_format_version;      // 0=v0, 1=v1, 2→rewritten to 1, 3+=v3+
-    /* +0x056 */ uint16_t   hdr_block_size_shift;    // sector = 512 << (low byte)
-    /* +0x058 */ uint32_t   hdr_hash_table_pos;      // hash table file offset (low 32)
-    /* +0x05C */ uint32_t   hdr_block_table_pos;     // block table file offset (low 32)
-    /* +0x060 */ uint32_t   hdr_hash_table_count;    // hash table entry count
-    /* +0x064 */ uint32_t   hdr_block_table_count;   // block table entry count
-    /* +0x068 */ uint64_t   hdr_hi_block_table_pos;  // v1+: hi-block table offset (64-bit)
-    /* +0x070 */ uint16_t   hdr_hash_table_pos_hi;   // v1+: hash offset high 16 bits
-    /* +0x072 */ uint16_t   hdr_block_table_pos_hi;  // v1+: block offset high 16 bits
-    /* +0x074 */ uint64_t   hdr_archive_size64;      // v2+: 64-bit archive size
-    /* +0x07C */ uint64_t   hdr_bet_table_pos;       // v3+: BET file offset
-    /* +0x084 */ uint64_t   hdr_het_table_pos;       // v3+: HET file offset
-    // +0x08C..+0x0B4: OVERWRITTEN by header validation with computed offsets
-    /* +0x08C */ uint64_t   computed_block_table_offset;  // absolute block table byte offset
-    /* +0x094 */ uint64_t   computed_hash_table_offset;   // absolute hash table byte offset
-    /* +0x09C */ uint64_t   computed_hi_block_bytes;      // = 2 * block_table_count
-    /* +0x0A4 */ uint32_t   hdr_het_table_size;      // SC2-specific: repurposed from MD5_HashTable
-    /* +0x0AC */ uint32_t   hdr_bet_table_size;      // SC2-specific: repurposed from MD5_HashTable
-    // +0x0B8..+0x117: remaining v3+ header bytes (decrypt buffers, etc.)
-    /* +0x0B8 */ uint8_t    _hdr_tail[0x60];         // raw tail / decrypt work area
-
-    // --- Scan / position state ---
-    /* +0x118 */ uint64_t   header_scan_offset;      // current MPQ-magic scan position
-    /* +0x120 */ uint64_t   data_start_pos;          // header_offset + archive_size64
-
-    // --- MPQ user-data block (MPQ\x1b) ---
-    /* +0x128 */ uint64_t   userdata_offset;         // file offset of user-data block
-    /* +0x130 */ uint32_t   userdata_size;           // size from MPQ\x1b header
-    /* +0x134 */ uint32_t   open_flags;              // flags passed to the archive-open call
-    /* +0x138 */ uint32_t   sector_size;             // default 0x4000; = 512 << block_size_shift
-    /* +0x13C */ uint32_t   _pad;
-    /* +0x140 */ uint16_t   unk_140;
-    /* +0x142 */ uint16_t   table_mismatch;          // 1 if hash/block table size mismatch
-    /* +0x144 */ uint32_t   unk_144;
-    /* +0x148 */ uint8_t    unk_148;                 // set to 1 at allocation
-    /* +0x149 */ uint8_t    _pad[7];
-    /* +0x150 */ uint64_t   unk_150;
-
-    // --- Archive path (MAX_PATH buffer) ---
-    /* +0x158 */ char       path_buf[260];           // NUL-terminated archive path
-
-    // --- Secondary name (SSOString, 15-char inline) ---
-    /* +0x260 */ char      *name_ptr;                // inline -> name_inline, or heap
-    /* +0x268 */ uint64_t   name_len;
-    /* +0x270 */ uint64_t   name_cap_flags;
-    /* +0x278 */ char       name_inline[16];          // 15 chars + NUL
-
-    // --- BET/HET table pointers ---
-    /* +0x288 */ uint32_t   unk_288;
-    /* +0x28C */ uint32_t   _pad;
-    /* +0x290 */ uint64_t   patch_info;              // 232-byte BET/patch-info struct
-    /* +0x298 */ uint64_t   het_table;               // 64-byte HET struct
-
-    // --- Block table (dynamic array) ---
-    /* +0x2A0 */ void      *block_table_data;
-    /* +0x2A8 */ uint64_t   block_table_count;
-    /* +0x2B0 */ uint64_t   block_table_cap_flags;
-
-    // --- Hash table (dynamic array) ---
-    /* +0x2B8 */ void      *hash_table_data;
-    /* +0x2C0 */ uint64_t   hash_table_count;
-    /* +0x2C8 */ uint64_t   hash_table_cap_flags;
-
-    // --- Open-file linked list ---
-    /* +0x2D0 */ void      *file_list_head;          // first open file handle
-    /* +0x2D8 */ void      *file_list_sentinel_fwd;  // -> this+0x2D0
-    /* +0x2E0 */ void      *file_list_sentinel_bck;  // -> this+0x2D0
-    /* +0x2E8 */ uint64_t   file_list_unk;
-
-    // --- State flags ---
-    /* +0x2F0 */ uint8_t    tables_modified;         // 1 after table free
-    /* +0x2F1 */ uint8_t    _pad[7];
-    /* +0x2F8 */ char       unk_array2[24];          // 3-QWORD container
-    /* +0x310 */ uint8_t    tables_loaded;           // 0=not loaded, 1=loaded
-    /* +0x311 */ uint8_t    _pad[3];
-    /* +0x314 */ uint32_t   table_init_state;        // set to 5 after MPQ header parse
-    /* +0x318 */ uint8_t    _pad[8];
-    /* +0x320 */ char       locale_list[24];         // 3-QWORD locale/open-mode list
-
-    // --- Callbacks and ext ---
-    /* +0x338 */ uint64_t   unk_338;
-    /* +0x340 */ void     (*close_callback)(void*, uint64_t, uint64_t);
-    /* +0x348 */ uint32_t   unk_348;
-    /* +0x34C */ uint32_t   _pad;
-    /* +0x350 */ void      *ext_struct_ptr;          // 32-byte external struct
-    /* +0x358 */ char       unk_array3[24];          // 3-QWORD container
-    /* +0x370 */ uint64_t   unk_370;
-    /* +0x378 */ uint64_t   unk_378;
-    /* +0x380 */ void      *unk_380_ptr;
-
-    // --- Patch state ---
-    /* +0x388 */ uint8_t    unk_388;
-    /* +0x389 */ uint8_t    _pad[7];
-
-    // --- Critical section for the file list ---
-    /* +0x390 */ RTL_CRITICAL_SECTION cs_files;      // 40 bytes
-    /* +0x3B8 */ uint64_t   unk_3B8;                 // set to -1 at allocation
-
-    // --- Critical section for the patch chain ---
-    /* +0x3C0 */ uint8_t    _pad[8];
-    /* +0x3C8 */ RTL_CRITICAL_SECTION cs_patch;      // 40 bytes
-
-    // --- Patch chain linked list ---
-    /* +0x3F0 */ void      *patch_chain_head;
-    /* +0x3F8 */ void      *patch_chain_sentinel_fwd;// -> this+0x3F0
-    /* +0x400 */ void      *patch_chain_sentinel_bck;// -> this+0x3F0
-    /* +0x408 */ uint64_t   patch_chain_unk;
-
-    // --- Reference count ---
-    /* +0x410 */ int32_t    ref_count;               // interlocked increment/decrement
-    /* +0x414 */ uint32_t   _pad;
+struct ArchiveHandle {                  // 1048 bytes (0x418)
+    /* +0x000 */ char             cs_main[40];               // main lock of the handle; held by the table loader
+    /* +0x028 */ uint64_t         handle_id;                 // opaque handle value; its low 10 bits index the handle table
+    /* +0x030 */ void *           file_stream;               // file stream object; absent for a folder archive
+    /* +0x038 */ uint32_t         priority;                  // search priority, from the open call
+    /* +0x03C */ uint32_t         serial;                    // counter value assigned at open
+    /* +0x040 */ uint64_t         parent_handle_id;          // for a view of a sub-path: handle of the containing archive, whose tables it uses; 0 otherwise
+    /* +0x048 */ uint32_t         hdr_magic;                 // 0x1A51504D ("MPQ\x1A")
+    /* +0x04C */ uint32_t         hdr_size;                  // header size in bytes
+    /* +0x050 */ uint32_t         hdr_archive_size32;        // 32-bit archive size, used by versions 0-1
+    /* +0x054 */ uint16_t         hdr_format_version;        // format version; 2 is rewritten to 1; 3 and later need a header of 208 bytes or more
+    /* +0x056 */ uint16_t         hdr_block_size_shift;      // sector size = 512 << low byte
+    /* +0x058 */ uint32_t         hdr_hash_table_pos;        // low 32 bits of the hash table offset
+    /* +0x05C */ uint32_t         hdr_block_table_pos;       // low 32 bits of the block table offset
+    /* +0x060 */ uint32_t         hdr_hash_table_count;      // hash table entry count (16-byte entries)
+    /* +0x064 */ uint32_t         hdr_block_table_count;     // block table entry count (16-byte entries in the file)
+    /* +0x068 */ uint64_t         hdr_hi_block_table_pos;    // 64-bit hi-block table offset, 0 if absent; zeroed for version 0
+    /* +0x070 */ uint16_t         hdr_hash_table_pos_hi;     // high 16 bits of the hash table offset; zeroed for version 0
+    /* +0x072 */ uint16_t         hdr_block_table_pos_hi;    // high 16 bits of the block table offset; zeroed for version 0
+    /* +0x074 */ uint64_t         hdr_archive_size64;        // 64-bit archive size; computed for versions 0 and 1
+    /* +0x07C */ uint64_t         hdr_bet_table_pos;         // BET table offset (version 3 and later)
+    /* +0x084 */ uint64_t         hdr_het_table_pos;         // HET table offset (version 3 and later)
+    /* +0x08C */ uint64_t         hash_table_size;           // hash table size in bytes; computed for versions 0-1, read from the header for 3 and later
+    /* +0x094 */ uint64_t         block_table_size;          // block table size in bytes; computed for versions 0-1, read from the header for 3 and later
+    /* +0x09C */ uint64_t         hi_block_table_size;       // hi-block table size in bytes; 2 per block entry, computed for versions 0-1
+    /* +0x0A4 */ uint32_t         hdr_het_table_size;        // HET table size in bytes, from the header
+    /* +0x0A8 */ uint32_t         _pad_A8;
+    /* +0x0AC */ uint32_t         hdr_bet_table_size;        // BET table size in bytes, from the header
+    /* +0x0B0 */ uint32_t         _pad_B0;
+    /* +0x0B4 */ uint32_t         _pad_B4;
+    /* +0x0B8 */ char             _hdr_tail[96];             // rest of the version 3 header, including the MD5 digests of the block, hash, hi-block, BET and HET tables
+    /* +0x118 */ uint64_t         header_scan_offset;        // file position where the header search is looking; steps by 512
+    /* +0x120 */ uint64_t         archive_end_pos;           // file position where the archive ends: header position plus archive size
+    /* +0x128 */ uint64_t         userdata_offset;           // file position of the user data itself, 12 bytes past the user-data block start
+    /* +0x130 */ uint32_t         userdata_size;             // second field of the user-data block header (user data size)
+    /* +0x134 */ uint32_t         open_flags;                // flags passed to the archive-open call
+    /* +0x138 */ uint32_t         sector_size;               // sector size in bytes; 0x4000 until a header is read, then 512 << shift
+    /* +0x13C */ uint32_t         _pad_13C;
+    /* +0x140 */ uint16_t         _pad_140;
+    /* +0x142 */ uint16_t         table_mismatch;            // not used by the table loader; a compressed hash or block table is flagged 2 bytes earlier (unverified)
+    /* +0x144 */ uint32_t         _pad_144;
+    /* +0x148 */ uint8_t          _pad_148;                  // set to 1 at allocation; use unknown (unverified)
+    /* +0x149 */ char             _pad_149[7];
+    /* +0x150 */ uint64_t         _pad_150;
+    /* +0x158 */ char             path_buf[260];             // NUL-terminated archive path
+    /* +0x25C */ uint32_t         _pad_25C;
+    /* +0x260 */ char *           name_ptr;                  // sub-path string of an archive view; points to the inline buffer or the heap
+    /* +0x268 */ uint64_t         name_len;
+    /* +0x270 */ uint64_t         name_cap_flags;
+    /* +0x278 */ char             name_inline[16];           // inline buffer of the sub-path string (15 characters and NUL) (unverified)
+    /* +0x288 */ uint32_t         _pad_288;
+    /* +0x28C */ uint32_t         _pad_28C;
+    /* +0x290 */ uint64_t         bet_table;                 // BET table object (232 bytes), when the archive has or builds one
+    /* +0x298 */ uint64_t         het_table;                 // HET table object, when present
+    /* +0x2A0 */ void *           block_table_data;
+    /* +0x2A8 */ uint64_t         block_table_count;
+    /* +0x2B0 */ uint64_t         block_table_cap_flags;
+    /* +0x2B8 */ void *           hash_table_data;
+    /* +0x2C0 */ uint64_t         hash_table_count;
+    /* +0x2C8 */ uint64_t         hash_table_cap_flags;
+    /* +0x2D0 */ void *           file_list_head;            // head of a linked list whose nodes are freed with the handle; purpose unknown (unverified)
+    /* +0x2D8 */ void *           file_list_sentinel_fwd;    // list sentinel; points back to the list head when empty
+    /* +0x2E0 */ void *           file_list_sentinel_bck;    // list sentinel; points back to the list head when empty
+    /* +0x2E8 */ uint64_t         file_list_unk;
+    /* +0x2F0 */ uint8_t          tables_modified;           // 1 after empty tables are created in memory; 0 after tables are loaded from the file
+    /* +0x2F1 */ char             _pad_2F1[7];
+    /* +0x2F8 */ char             unk_array2[24];            // growable array (pointer, count, capacity) (unverified)
+    /* +0x310 */ uint8_t          tables_loaded;             // 1 once the file tables are loaded
+    /* +0x311 */ char             _pad_311[3];
+    /* +0x314 */ uint32_t         table_init_state;          // byte: platform value used to match and write hash entries
+    /* +0x318 */ char             _pad_318[8];
+    /* +0x320 */ char             locale_list[24];           // growable array holding the locale or open-mode list (unverified)
+    /* +0x338 */ uint64_t         _pad_338;
+    /* +0x340 */ void *           close_callback;
+    /* +0x348 */ uint32_t         _pad_348;
+    /* +0x34C */ uint32_t         _pad_34C;
+    /* +0x350 */ void *           ext_struct_ptr;            // pointer to a 32-byte object used while listing file names (unverified)
+    /* +0x358 */ char             unk_array3[24];            // growable array of 16-byte name entries (unverified)
+    /* +0x370 */ uint64_t         _pad_370;
+    /* +0x378 */ uint64_t         _pad_378;
+    /* +0x380 */ void *           unk_380_ptr;
+    /* +0x388 */ uint8_t          _pad_388;
+    /* +0x389 */ char             _pad_389[7];
+    /* +0x390 */ char             cs_files[40];              // 40-byte lock; only its creation and deletion were found (unverified)
+    /* +0x3B8 */ uint64_t         _pad_3B8;                  // next free write position; -1 until computed
+    /* +0x3C0 */ char             _pad_3C0[8];
+    /* +0x3C8 */ char             cs_patch[40];              // lock of the write-position allocator
+    /* +0x3F0 */ void *           patch_chain_head;
+    /* +0x3F8 */ void *           patch_chain_sentinel_fwd;  // list sentinel; points back to the list head when empty
+    /* +0x400 */ void *           patch_chain_sentinel_bck;  // list sentinel; points back to the list head when empty
+    /* +0x408 */ uint64_t         patch_chain_unk;
+    /* +0x410 */ int32_t          ref_count;                 // reference count, changed with interlocked operations
+    /* +0x414 */ uint32_t         _pad_414;
 };
 ```
+<!-- /generated: struct:ArchiveHandle -->
+
+The BET and HET table objects that the handle points to are 232 and 64 bytes.
 
 ---
 
@@ -232,11 +281,11 @@ This indexes into a global 1024-entry handle table. The upper bits of `handle_id
 
 ### Archive Serial Numbering
 
-Each opened archive receives a unique `serial` value at `+0x03C`, assigned by an auto-incrementing global counter. The serial is used as a tie-breaker when two archives have the same priority: the archive with the higher serial (opened later) wins.
+Each opened archive receives a unique `serial` value at `+0x03C`, assigned by an auto-incrementing global counter. The serial is used as a tie-breaker when two archives have the same priority: the archive with the higher serial (opened later) wins (unverified).
 
 ### How Archives Are Identified at Runtime
 
-An archive's identity string is `"path#view"` for sub-archive views, or just `"path"` for top-level archives. The `path_buf` at `+0x158` holds the NUL-terminated path. An archive lookup cache (keyed by Jenkins hash of the path) lets the archive manager reuse previously opened handles without re-scanning.
+An archive's identity string is `"path#view"` for sub-archive views, or just `"path"` for top-level archives. The `path_buf` at `+0x158` holds the NUL-terminated path. The archive manager also keeps a cache keyed by a Jenkins hash of the path, used after opening to check which sub-archives were expected; it reuses a handle only when the caller passes it in.
 
 ---
 
@@ -244,8 +293,8 @@ An archive's identity string is `"path#view"` for sub-archive views, or just `"p
 
 Both MPQ archives and loose filesystem directories are opened through the same reader class. After the archive open call returns, an MPQ check probes whether the handle refers to a packed MPQ or a directory and sets the reader's `is_mpq` flag accordingly:
 
-- `is_mpq=1`: the path contains the MPQ magic (`0x1A51504D`) — packed archive.
-- `is_mpq=0`: the path is a filesystem directory — loose files.
+- `is_mpq=1`: the archive handle has a file stream — packed archive.
+- `is_mpq=0`: there is no file stream; the path is a filesystem directory — loose files.
 
 The behavioral differences between the two modes:
 
@@ -271,19 +320,22 @@ The behavioral differences between the two modes:
 
 All archive readers extend one abstract base (904 bytes):
 
+<!-- generated: struct:ArchiveReader -->
 ```c
-struct ArchiveReader {                       // 904 bytes (abstract base)
+struct ArchiveReader {                  // 904 bytes (0x388)
     /* +0x000 */ (object header, 8 bytes)
-    /* +0x008 */ int64_t       slot_index;   // archive manager slot index
-    /* +0x010 */ int           flags;        // serial number assigned by an interlocked increment at open; tie-breaker in the priority sort
-    /* +0x018 */ SSOString260  inner_path;   // archive-relative path (for sub-archive views)
-    /* +0x138 */ SSOString260  archive_path; // archive filesystem path
-    /* +0x258 */ SSOString260  fs_path;      // filesystem/view path
-    /* +0x378 */ int           open_flags2;  // secondary open flags (+888); bit 0 = writable archive
-    /* +0x37C */ int           priority;     // search order across archives (+892); higher value = searched first
-    /* +0x380 */ int64_t       parent_handle;// non-zero when opened as a sub-archive view inside a CASC/NGDP parent (+896)
+    /* +0x008 */ int64_t          owner_slot;         // reader slot that owns this reader
+    /* +0x010 */ int32_t          flags;              // serial number from an interlocked increment at open; breaks priority ties
+    /* +0x014 */ int32_t          _pad;
+    /* +0x018 */ char             inner_path[288];    // path as passed to the open call, relative to the parent archive for a view
+    /* +0x138 */ char             archive_path[288];  // full path: the parent's path or the data root, then the path passed
+    /* +0x258 */ char             fs_path[288];       // file system path: the parent's, or the path passed when there is no parent
+    /* +0x378 */ int32_t          open_flags2;        // open flags; bit 0: create the archive, bit 1: writable
+    /* +0x37C */ int32_t          priority;           // search order across archives; higher values are searched first
+    /* +0x380 */ int64_t          parent_handle;      // parent reader slot when opened as a view inside another archive; an NGDP parent is refused
 };
 ```
+<!-- /generated: struct:ArchiveReader -->
 
 The path members are [SSOString260](sso-string.md) values. The base reader interface (all methods except the destructor are pure virtual):
 
@@ -297,33 +349,43 @@ The path members are [SSOString260](sso-string.md) values. The base reader inter
 
 `FindFile` takes the path as a `{ptr, len}` pair: the leading part of a `PathView` ([archive-system.md](archive-system.md#path-and-helper-types)), which is what callers pass. The reader, file-handle and path helper functions of this code range are catalogued in [archive-system.md](archive-system.md#functions-501596921).
 
-The MPQ directory reader extends the base by 40 bytes:
+The MPQ directory reader extends the base by 40 bytes. In this layout and in the NGDP entry's, the member shown as `slot_index` is the same value as `owner_slot` above, and `flags` is the serial number:
 
+<!-- generated: struct:MPQDirReader -->
 ```c
-struct MPQDirReader {                        // 944 bytes (0x3B0)
-    // --- inherited ArchiveReader (904 bytes) ---
-    // --- MPQDirReader-specific (40 bytes) ---
-    /* +0x388 */ int64_t     sfile_handle;   // +904  Storm archive handle
-    /* +0x390 */ int         sfile_state;    // +912  bit 0 = disabled
-    /* +0x394 */ uint8_t     is_mpq;         // +916  1=MPQ archive, 0=DIR filesystem
-    /* +0x395 */ char        _pad[3];
-    /* +0x398 */ int         buf_size;       // +920
-    /* +0x39C */ int         buf_capacity;   // +924  default 256 entries
-    /* +0x3A0 */ int         buf_flags;      // +928
-    /* +0x3A4 */ char        _pad2[4];
-    /* +0x3A8 */ int64_t    *read_buf;       // +936  optional read buffer
+struct MPQDirReader {                   // 944 bytes (0x3B0)
+    /* +0x000 */ (object header, 8 bytes)
+    /* +0x008 */ int64_t          slot_index;
+    /* +0x010 */ int32_t          flags;
+    /* +0x014 */ int32_t          _pad_14;
+    /* +0x018 */ SSOPath288       inner_path;
+    /* +0x138 */ SSOPath288       archive_path;
+    /* +0x258 */ SSOPath288       fs_path;
+    /* +0x378 */ int32_t          open_flags2;
+    /* +0x37C */ int32_t          priority;
+    /* +0x380 */ int64_t          parent_handle;
+    /* +0x388 */ int64_t          sfile_handle;  // storm archive handle
+    /* +0x390 */ int32_t          sfile_state;   // bit 0 = disabled
+    /* +0x394 */ uint8_t          is_mpq;        // 1 = the handle has a packed file stream (MPQ); 0 = folder
+    /* +0x395 */ char             _pad_395[3];
+    /* +0x398 */ int32_t          buf_size;      // element count of the read buffer array (unverified)
+    /* +0x39C */ char             _pad_39C[4];
+    /* +0x3A0 */ uint32_t         buf_capacity;  // allocated capacity of the read buffer
+    /* +0x3A4 */ uint32_t         buf_grow;      // low 31 bits: minimum number of elements added when the array grows (default 256); bit 31: the buffer is on the general heap
+    /* +0x3A8 */ int64_t *        read_buf;      // optional buffer, freed with the reader (unverified)
 };
 ```
+<!-- /generated: struct:MPQDirReader -->
 
 ### Open Dispatch Logic
 
 The MPQ directory reader's open routine selects the Storm open call from its flags:
 
 1. Open flag bit 0 set: **create** a writable archive (`SFileCreateArchive`).
-2. Otherwise, a non-zero parent handle: open an **archive view** inside the CASC parent (the sub-archive path), passing the reader's priority.
+2. Otherwise, a non-zero parent handle: open an **archive view** inside the parent archive (a CASC parent is refused earlier), passing the reader's priority.
 3. Otherwise: open directly from the filesystem (`SFileOpenArchive`) with the reader's priority and open flags.
 
-It then runs the MPQ check (setting `is_mpq`), records the parent slot path on the archive, and sets the archive limit to 5.
+It then runs the MPQ check (setting `is_mpq`), records the parent slot path on the archive, and sets a limit of 5 on the archive (meaning unverified).
 
 ### The Three Reader Backend Types
 
@@ -354,6 +416,7 @@ Asset sub-archives can be split into numbered variants (`<stem>_%03u.<ext>`); na
 
 Opening a file through the archive framework dispatches on the reader type: NGDP readers allocate the 400-byte NGDP file handle (see [archive-system.md](archive-system.md)), all other readers allocate the 328-byte MPQ/DIR file handle. Both share a common 308-byte prefix:
 
+<!-- generated: struct:CFileHandleBase -->
 ```c
 struct CFileHandleBase {                // 308 bytes (0x134)
     /* +0x000 */ (object header, 8 bytes)
@@ -362,7 +425,11 @@ struct CFileHandleBase {                // 308 bytes (0x134)
     /* +0x120 */ PathMeta16       path_meta;
     /* +0x130 */ int32_t          open_flags;
 };
+```
+<!-- /generated: struct:CFileHandleBase -->
 
+<!-- generated: struct:CFileHandleMPQDir -->
+```c
 struct CFileHandleMPQDir {              // 328 bytes (0x148)
     /* +0x000 */ (object header, 8 bytes)
     /* +0x008 */ void *           owner_out;
@@ -372,21 +439,35 @@ struct CFileHandleMPQDir {              // 328 bytes (0x148)
     /* +0x128 */ int32_t          path_file_start;
     /* +0x12C */ int32_t          path_ext_start;
     /* +0x130 */ CFileOpenFlags   open_flags;
-    /* +0x134 */ int32_t          _pad;
+    /* +0x134 */ int32_t          _pad_134;
     /* +0x138 */ int64_t          sfile_handle;
     /* +0x140 */ char             is_writable;
-    /* +0x141 */ char             _pad[7];
-};
-
-enum CFileOpenFlags : uint32_t {   // bit flags
-    CFILE_WRITE           = 0x01,  // write mode -> create file
-    CFILE_WRITE_SECONDARY = 0x02,  // secondary write flag -> sets Storm flag 0x04
-    CFILE_READ_MODIFIER   = 0x04,  // read flag modifier -> storm_flags |= 1
-    CFILE_DIRECT_CREATE   = 0x08,  // direct create mode -> storm_flags = 9
-    CFILE_NO_FALLBACK     = 0x10,  // skip fallback archive check
-    CFILE_EXTENDED        = 0x20,  // sets Storm flag 0x8000
+    /* +0x141 */ char             _pad_141[7];
 };
 ```
+<!-- /generated: struct:CFileHandleMPQDir -->
+
+<!-- generated: enum:CFileOpenFlags -->
+```c
+enum CFileOpenFlags : uint32_t {   // bit flags
+    CFILE_WRITE = 0x1,
+    CFILE_WRITE_SECONDARY = 0x2,
+    CFILE_READ_MODIFIER = 0x4,
+    CFILE_DIRECT_CREATE = 0x8,
+    CFILE_NO_FALLBACK = 0x10,
+    CFILE_EXTENDED = 0x20,
+};
+```
+<!-- /generated: enum:CFileOpenFlags -->
+
+| Flag | Effect |
+|------|--------|
+| `CFILE_WRITE` `0x01` | write mode: the file is created |
+| `CFILE_WRITE_SECONDARY` `0x02` | sets Storm flag `0x04` |
+| `CFILE_READ_MODIFIER` `0x04` | adds Storm flag `0x01` |
+| `CFILE_DIRECT_CREATE` `0x08` | Storm flags are set to `9` |
+| `CFILE_NO_FALLBACK` `0x10` | skips the fallback archive check |
+| `CFILE_EXTENDED` `0x20` | sets Storm flag `0x8000` |
 
 The base declares the path metadata as one 16-byte `PathMeta16 path_meta` at `+0x120`: the path byte length (`+0x120`) followed by three cached ints (`+0x124`, `+0x128`, `+0x12C`). The three ints are a lazy path-meta cache over the path string, copied from the open's path view and filled on demand; -1 means "not computed". `+0x124` (`path_dir_end`) is the end of the root prefix (`X:`, `X:\`, or `\\server\share\`) and is 0 for an ordinary relative path; it is not a directory-separator position. `+0x128` (`path_file_start`) is the index where the filename starts. `+0x12C` (`path_ext_start`) is the index of the extension dot, or the path length if there is no extension. The derived MPQ/DIR and NGDP handle layouts show the same bytes as separate ints (`path_byte_len`, `path_dir_end`, `path_file_start`, `path_ext_start`) and copy them verbatim.
 

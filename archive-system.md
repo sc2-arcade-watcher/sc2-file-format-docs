@@ -1,6 +1,6 @@
 # SC2 Archive System
 
-The engine organises all game content into a hierarchy of archives. A top-level archive (`.SC2Mod`, `.SC2Campaign`, etc.) contains up to 27 sub-archives arranged in a 3 × 9 matrix. The dependency manager (`CDependencyManager`) decides which top-level archives to open and in what order; the archive manager opens each one; the VFS reader framework resolves individual files through a priority-sorted reader list.
+The engine organises all game content into a hierarchy of archives. A top-level archive (`.SC2Mod`, `.SC2Campaign`, etc.) has 27 sub-archive slots arranged in a 3 × 9 matrix, of which at most the nine of tier 0 are filled when it is opened. The dependency manager (`CDependencyManager`) decides which top-level archives to open and in what order; the archive manager opens each one; the VFS reader framework resolves individual files through a priority-sorted reader list.
 
 ---
 
@@ -14,15 +14,15 @@ The file extensions used by the archive system (`.SC2Assets`, `.SC2Data`, `.SC2M
 
 ### The 3 × 9 = 27 Sub-Slot Layout
 
-For every top-level archive that is opened, the engine attempts to open up to 27 sub-archives. These are arranged as an outer loop of **3 tiers** × an inner loop of **9 sub-archive types**.
+For every top-level archive that is opened, the engine reserves 27 sub-slots. These are arranged as an outer loop of **3 tiers** × an inner loop of **9 sub-archive types**.
 
-The 9 sub-archive types are defined by static suffix, fallback, and type tables:
+The 9 sub-archive types are defined by static suffix, parent, and type tables:
 
-| Slot (subtype) | Path Suffix | Fallback Slot | Type | Required | Description |
+| Slot (subtype) | Path Suffix | Parent Slot | Type | Required | Description |
 |----------------|-------------|---------------|------|----------|-------------|
-| 0 | *(root path itself)* | — | root | YES | Root archive, locale-0 slot |
-| 1 | *(root path itself)* | — | root | YES | Root archive, locale-1 fallback slot |
-| 2 | *(root path itself)* | — | root | YES | Root archive, data-fallback slot |
+| 0 | *(root path itself)* | — | root | YES | Root archive, parent of slots 3, 4, 7 and 8 |
+| 1 | *(root path itself)* | — | root | YES | Root archive, parent of slot 5 |
+| 2 | *(root path itself)* | — | root | YES | Root archive, parent of slot 6 |
 | 3 | `Base.SC2Assets` | → [0] | named | no | Base product asset archive |
 | 4 | `Base.SC2Data` | → [0] | named | no | Base product data archive |
 | 5 | `<locale>.SC2Assets` | → [1] | locale | no | Locale-specific assets |
@@ -33,93 +33,106 @@ The 9 sub-archive types are defined by static suffix, fallback, and type tables:
 
 Placeholders substituted at runtime:
 - `<locale>` → the client locale tag (e.g. `"enUS"`), probed when the archive is opened. The `<product>` tag substituted into other sub-archive names is the product short name (`"SC2"`), not the locale.
-- The product extension suffix (`SC2Assets`, `SC2Data`) is substituted from the product extension table.
+- So `Base.<product>Assets` becomes `Base.SC2Assets`.
 
-**Fallback chain:** locale slots fall back to the corresponding root slot — slot 5 falls back to slot 1 (locale-1), slot 6 falls back to slot 2 (data-fallback). This means if `enUS.SC2Assets` is absent, the engine uses the root archive for that slot instead.
+**Parent slots:** the parent column is not a fallback. A named sub-archive is opened inside the archive of its parent slot in the same tier (slot 5 inside slot 1, slot 6 inside slot 2, the others inside slot 0), and only when that parent slot holds an enabled reader. A missing locale archive is not replaced by the root archive.
 
-**Tier loop:** the outer 3-tier loop generates a complete set of 9 sub-archives per tier. Each tier is checked independently; tiers can represent base, patch, and override layers.
+**Tier loop:** the routine runs the 9 types three times. The mod path is given only to the root slots of tier 0, so the root slots of tiers 1 and 2 stay empty and nothing is opened inside them.
 
 ### Sub-Archive Loading Matrix — Concrete Example
 
-Loading `Mods/Liberty.SC2Mod` with locale `enUS` opens (per tier):
+Loading `Mods/Liberty.SC2Mod` with locale `enUS` opens:
 
 ```
-Mods/Liberty.SC2Mod/                     ← root × 3 tiers (slots 0, 1, 2)
+Mods/Liberty.SC2Mod/                     ← root (slots 0, 1, 2, tier 0 only)
 Mods/Liberty.SC2Mod/Base.SC2Assets       ← base assets (slot 3)
 Mods/Liberty.SC2Mod/Base.SC2Data         ← base data (slot 4)
 Mods/Liberty.SC2Mod/enUS.SC2Assets       ← locale assets (slot 5)
 Mods/Liberty.SC2Mod/enUS.SC2Data         ← locale data (slot 6)
 Mods/Liberty.SC2Mod/Teen.SC2Assets       ← teen overlay (slot 7)
 Mods/Liberty.SC2Mod/Team.SC2Assets       ← team overlay (slot 8)
-  × 3 tiers
-= up to 27 sub-archive attempts total
+= up to 9 sub-archives (tier 0; 27 slots are reserved)
 ```
 
 ### Numbered Variants
 
-Within each sub-archive slot, the engine also enumerates up to **999 numbered variants** named `<stem>_%03u.<ext>`: after opening `Base.SC2Assets` it tries `Base_001.SC2Assets`, `Base_002.SC2Assets`, … `Base_999.SC2Assets`, and stops at the first one that fails to open. Each variant that opens successfully is added to a singly-linked list hanging off the sub-slot.
+Within each sub-archive slot, the engine also enumerates up to **999 numbered variants** named `<stem>_%03u.<ext>`: after opening `Base.SC2Assets` it tries `Base_001.SC2Assets`, `Base_002.SC2Assets`, … `Base_999.SC2Assets`, and stops at the first one that fails to open. Each variant that opens successfully is added to a circular list hanging off the sub-slot.
 
 - Variants are enumerated only for slots 3, 5 and 7 (`Base`, `<locale>` and `Teen` `.SC2Assets`), tier 0, and only when bit 0 of the open flags is clear (see Locale Flags below).
 - A variant is opened with no parent archive, so a relative name resolves against the install root rather than the mod's folder.
 
 Each list node is a heap-allocated `SubArchiveNode`:
 
+<!-- generated: struct:SubArchiveNode -->
 ```c
-struct SubArchiveNode {                      // 24 bytes (heap-allocated)
-    /* +0x00 */ SubArchiveNode *next;         // next node (bit 0 = terminal marker)
-    /* +0x08 */ ArchiveReader  *reader;       // reader for this sub-archive variant
-    /* +0x10 */ int             open_count;   // active file-open references
-    /* +0x14 */ int             _pad;
+struct SubArchiveNode {                 // 24 bytes (0x18)
+    /* +0x00 */ SubArchiveNode * next;        // next variant in a circular list; bit 0 set marks the link back to the owning slot
+    /* +0x08 */ void *           reader;      // reader of this numbered variant
+    /* +0x10 */ int32_t          open_count;  // open-file count of this variant
+    /* +0x14 */ int32_t          _pad;
 };
 ```
+<!-- /generated: struct:SubArchiveNode -->
 
-The list uses **tagged pointers**: bit 0 of `next` marks the last node (`next = self | 1`, a self-referencing terminal). Walk with `next & ~1`; stop when `next & 1`. Resetting a slot walks the list, closes each node's reader and frees the node.
+The list is circular and goes through the slot itself: the first 8 bytes of the sub-slot are its `next` link, and the slot's list field points at the last node. Bit 0 is set on the link that leads back to the slot (on the slot's own link, pointing at itself, when there are no variants). Resetting a slot walks the list, closes each node's reader and frees the node.
 
 ### Archive Handle
 
-Each opened top-level archive is tracked as a handle holding its path, a root reader slot, 27 sub-slots (each: archive serial number, primary reader, open count, head of the numbered-variant list), the handle's index in the archive database, and a link in the path-hash cache. This is the archive manager's handle, not the Storm-internal handle described in [mpq-format.md](mpq-format.md); it is named `ModArchiveHandle` here to tell the two apart.
+Each opened top-level archive is tracked as a handle holding its path, a reader slot for an outer container archive, 27 sub-slots (each: list link, primary reader, open count, last node of the numbered-variant list), the handle's index in the archive database, and a link in the path-hash cache. This is the archive manager's handle, not the Storm-internal handle described in [mpq-format.md](mpq-format.md); it is named `ModArchiveHandle` here to tell the two apart.
 
+<!-- generated: struct:ModArchiveHandle -->
 ```c
-struct ModArchiveHandle {                    // 912 bytes (0x390)
-    /* +0x000 */ char              path_header[16];   // SSOString header — mod archive path
-    /* +0x010 */ ReaderSlot        root_slot;  // 16 B — root archive reader
-    /* +0x020 */ ArchiveSubSlot    sub_archives[27];    // 864 B — sub-archive slots (32 B × 27)
-    /* +0x380 */ int               slot_index;   // index in ArchiveDatabase.handles[]
-    /* +0x384 */ char              is_new;     // 1 if freshly allocated
-    /* +0x385 */ char              _pad[3];
-    /* +0x388 */ int64_t           hash_next;  // hash cache linked list
-};
-
-struct ReaderSlot {                          // 16 bytes — minimal reader storage (root slot)
-    /* +0x00 */ ArchiveReader *reader;        // reader pointer (NULL = empty)
-    /* +0x08 */ int      open_count;          // active file-open references (>0 → in use)
-    /* +0x0C */ int      _pad;
-};
-
-struct ArchiveSubSlot {                      // 32 bytes — one of the 27 sub-archive entries
-    /* +0x00 */ int64_t           serial;     // archive serial number
-    /* +0x08 */ ArchiveReader    *reader;     // primary reader for this slot
-    /* +0x10 */ int               open_count; // active file-open references
-    /* +0x14 */ int               _pad;
-    /* +0x18 */ SubArchiveNode   *sub_list;   // linked list of additional readers (tagged ptrs)
+struct ModArchiveHandle {               // 912 bytes (0x390)
+    /* +0x000 */ char             path_header[16];   // mod archive path
+    /* +0x010 */ ReaderSlot       root_slot;         // reader for the outer container archive; opened only when the caller passes a container path
+    /* +0x020 */ ArchiveSubSlot   sub_archives[27];  // 27 sub-archive slots, index 9*tier+type
+    /* +0x380 */ int32_t          slot_index;        // index of this handle in the archive database; selects the priority band
+    /* +0x384 */ char             is_new;            // if set, the next open that reuses the handle reassigns the slot index to the database count and clears it
+    /* +0x385 */ char             _pad[3];
+    /* +0x388 */ int64_t          hash_next;         // cleared when the handle is created; no other use found (unverified)
 };
 ```
+<!-- /generated: struct:ModArchiveHandle -->
 
-A `ReaderSlot` has acquire/release operations that increment and decrement `open_count`; closing a root reader whose `open_count` is above zero logs `"Archive closed while in CFile::Open"` because a file handle is still active.
+<!-- generated: struct:ReaderSlot -->
+```c
+struct ReaderSlot {                     // 16 bytes (0x10)
+    /* +0x00 */ void *           reader;      // reader pointer (null = empty slot)
+    /* +0x08 */ int32_t          open_count;  // open-file count; above 0 the reader is in use
+    /* +0x0C */ int32_t          _pad;
+};
+```
+<!-- /generated: struct:ReaderSlot -->
+
+<!-- generated: struct:ArchiveSubSlot -->
+```c
+struct ArchiveSubSlot {                 // 32 bytes (0x20)
+    /* +0x00 */ int64_t          next;        // list link to the first numbered variant; points back to the slot, bit 0 set, when there is none
+    /* +0x08 */ void *           reader;      // primary reader of this slot
+    /* +0x10 */ int32_t          open_count;  // open-file count of the primary reader
+    /* +0x14 */ int32_t          _pad;
+    /* +0x18 */ SubArchiveNode * sub_list;    // tail of the circular list of numbered variants; points at the slot itself when empty
+};
+```
+<!-- /generated: struct:ArchiveSubSlot -->
+
+A `ReaderSlot` has acquire/release operations that increment and decrement `open_count`; closing a reader whose `open_count` is above zero logs `"Archive closed while in CFile::Open"` because a file handle is still active.
 
 All open handles are stored in one growable database in open order; that order determines priority (see Archive Priority System).
 
+<!-- generated: struct:ArchiveDatabase -->
 ```c
-struct ArchiveDatabase {                     // 32 bytes
-    /* +0x00 */ int           base_tier_offset;
-    /* +0x04 */ int           _pad;
-    /* +0x08 */ unsigned int  count;          // number of loaded archives
-    /* +0x0C */ int           _pad;
-    /* +0x10 */ unsigned int  capacity;       // allocated handle slots
-    /* +0x14 */ int           growth_flags;   // bit 31 = use heap allocator
-    /* +0x18 */ ModArchiveHandle **handles;    // array of ModArchiveHandle*
+struct ArchiveDatabase {                // 32 bytes (0x20)
+    /* +0x00 */ int32_t          base_tier_offset;
+    /* +0x04 */ int32_t          _pad_4;
+    /* +0x08 */ uint32_t         count;         // number of loaded archive handles
+    /* +0x0C */ int32_t          _pad_C;
+    /* +0x10 */ uint32_t         capacity;      // allocated handle slots
+    /* +0x14 */ int32_t          growth_flags;  // low 31 bits: minimum growth step; bit 31: use the alternate allocator
+    /* +0x18 */ ModArchiveHandle ** handles;    // array of archive handle pointers
 };
 ```
+<!-- /generated: struct:ArchiveDatabase -->
 
 ---
 
@@ -131,43 +144,44 @@ The 22-entry mod descriptor table (names, paths, `type_flags`, era index, FourCC
 
 ## Dependency Ordering
 
-The dependency manager keeps a list of entries — one per loaded mod archive, each with its path, a chain flag (0 = standalone, 1 = chained), the NGDP CDN root key and the archive handle. It decides which archives to load, in what order, and delegates the actual opening to the archive manager.
+The dependency manager keeps a list of entries — one per loaded mod archive, each with its path, a chain flag (set when the mod and the next requested one belong to one chain), the NGDP CDN root key and the archive handle. It decides which archives to load, in what order, and delegates the actual opening to the archive manager.
 
+<!-- generated: struct:CDependencyManager -->
 ```c
-struct CDependencyManager {                      // 72 bytes (0x48)
-    /* +0x00 */ (object header, 8 bytes)         // 15 virtual methods (see below)
-    /* +0x08 */ unsigned int         entry_count;  // loaded mod count
-    /* +0x0C */ unsigned int         _pad;
-    /* +0x10 */ int64_t              field_10;
-    /* +0x18 */ DependencyEntry     *entries;      // array, 352 bytes per entry
-    /* +0x20 */ char                 field_20;
-    /* +0x21 */ char                 ngdp_flag;    // checked in Refresh for NGDP key
-    /* +0x22 */ char                 _pad[6];
-    /* +0x28 */ char                 dep_notif[16]; // notification list — dependency notifications
-    /* +0x38 */ char                 load_notif[16]; // notification list — load notifications
-};
-
-struct DependencyEntry {                         // 352 bytes (0x160)
-    /* +0x000 */ SSOString260        path;         // 272 bytes — mod archive path (see sso-string.md)
-
-    // --- Path metadata ---
-    /* +0x110 */ unsigned int        path_byte_len;  // actual byte length
-    /* +0x114 */ int                 path_dir_end;    // root-prefix end; -1 = not computed
-    /* +0x118 */ int                 path_file_start; // filename start; -1 = not computed
-    /* +0x11C */ int                 path_ext_start;  // extension dot (or length); -1 = not computed
-
-    /* +0x120 */ int64_t             field_120;       // load flags (copied into the load task, below)
-
-    // --- Dependency metadata ---
-    /* +0x128 */ int                 chain_flag;      // 0 = standalone, 1 = chained on previous
-    /* +0x12C */ char                ngdp_key[16];    // NGDP CDN root key (16 bytes)
-    /* +0x13C */ char                _pad[4];
-
-    // --- Archive ---
-    /* +0x140 */ uint64_t    archive_handle;  // handle returned by the archive manager's open-by-path
-    /* +0x148 */ char                post_data[24];   // filled after load
+struct CDependencyManager {             // 72 bytes (0x48)
+    /* +0x00 */ (object header, 8 bytes)
+    /* +0x08 */ uint32_t         entry_count;     // loaded mod count
+    /* +0x0C */ uint32_t         _pad_C;
+    /* +0x10 */ int64_t          field_10;
+    /* +0x18 */ DependencyEntry * entries;        // array of loaded mod entries, 352 bytes each
+    /* +0x20 */ char             field_20;
+    /* +0x21 */ char             ngdp_flag;       // when nonzero, a non-empty testmod setting is applied during dependency refresh
+    /* +0x22 */ char             _pad_22[6];
+    /* +0x28 */ char             dep_notif[16];   // two listener lists, notified before a mod is loaded and before it is unloaded
+    /* +0x38 */ char             load_notif[16];  // two listener lists, notified after a mod is loaded and after it is unloaded
 };
 ```
+<!-- /generated: struct:CDependencyManager -->
+
+The same `ngdp_flag` also gates the `testmod` and `extramods` steps of mod resolution.
+
+<!-- generated: struct:DependencyEntry -->
+```c
+struct DependencyEntry {                // 352 bytes (0x160)
+    /* +0x000 */ SSOString260     path;             // mod archive path
+    /* +0x110 */ uint32_t         path_byte_len;    // path length in bytes
+    /* +0x114 */ int32_t          path_dir_end;     // length of the path's root prefix; -1 = not computed
+    /* +0x118 */ int32_t          path_file_start;  // offset of the file name within the path
+    /* +0x11C */ int32_t          path_ext_start;   // offset of the extension dot, or the path length
+    /* +0x120 */ int64_t          field_120;        // flags from the requested dependency; bit 0 marks a chain member; passed to the load task
+    /* +0x128 */ int32_t          chain_flag;       // nonzero when this mod and the next requested one are both chain members
+    /* +0x12C */ char             ngdp_key[16];     // NGDP root key of the mod (16 bytes)
+    /* +0x13C */ char             _pad[4];
+    /* +0x140 */ uint64_t         archive_handle;   // mod archive handle returned by open-by-path
+    /* +0x148 */ char             post_data[24];    // array of sub-entries (count, capacity, flags, pointer), filled after the archive loads
+};
+```
+<!-- /generated: struct:DependencyEntry -->
 
 The `path` member is an [SSOString260](sso-string.md).
 
@@ -200,14 +214,16 @@ The factory methods create **DepEntry** command objects and insert them into a s
 
 Every DepEntry starts with a common header:
 
+<!-- generated: struct:DepEntryBase -->
 ```c
-struct DepEntryBase {                             // 32 bytes (0x20)
-    /* +0x00 */ (object header, 8 bytes)          // entry interface (below)
-    /* +0x08 */ int64_t             link_next;      // linked list next (low-bit tagged)
-    /* +0x10 */ int64_t             link_prev;      // linked list prev (low-bit tagged)
-    /* +0x18 */ int64_t             list_head;      // backpointer to list head
+struct DepEntryBase {                   // 32 bytes (0x20)
+    /* +0x00 */ (object header, 8 bytes)
+    /* +0x08 */ int64_t          link_next;  // next link of the task list; bit 0 set on the link back to the list head
+    /* +0x10 */ int64_t          link_prev;  // previous link of the task list; bit 0 set when it refers to the list head
+    /* +0x18 */ int64_t          list_head;  // list this entry is queued on
 };
 ```
+<!-- /generated: struct:DepEntryBase -->
 
 The entry interface:
 
@@ -231,51 +247,70 @@ Five entry types exist:
 | DepExpansionUnloadEntry | 384 | 40960 | Unload an expansion's dependency entry |
 | DepNGDPEntry | 48 | 0 | NGDP-specific load |
 
+<!-- generated: struct:DepLoadEntry -->
 ```c
-struct DepLoadEntry {                              // 336 bytes (0x150)
-    /* +0x000 */ DepEntryBase        base;           // 32 bytes
-    /* +0x020 */ SSOString260        path;            // 272 bytes — mod archive path
-    /* +0x130 */ unsigned int        path_byte_len;
-    /* +0x134 */ int                 path_dir_end;    // root-prefix end; -1 = not computed
-    /* +0x138 */ int                 path_file_start; // filename start; -1 = not computed
-    /* +0x13C */ int                 path_ext_start;  // extension dot (or length); -1 = not computed
-    /* +0x140 */ int                 load_flags;      // from DependencyEntry +0x120
-    /* +0x144 */ char                _pad[4];
-    /* +0x148 */ int                 mode;            // chain_flag from the factory argument
-    /* +0x14C */ char                _pad[4];
-};
-
-struct DepExpansionUnloadEntry {                    // 384 bytes (0x180)
-    /* +0x000 */ DepEntryBase        base;           // 32 bytes
-    /* +0x020 */ SSOString260        path;            // 272 bytes
-    /* +0x130 */ unsigned int        path_byte_len;
-    /* +0x134 */ int                 path_dir_end;
-    /* +0x138 */ int                 path_file_start;
-    /* +0x13C */ int                 path_ext_start;
-    /* +0x140 */ int                 load_flags;      // from source +0x120
-    /* +0x144 */ char                _pad[4];
-    /* +0x148 */ int                 field_148;       // from source +0x128
-    /* +0x14C */ char                ngdp_key[16];    // NGDP key from source +0x12C
-    /* +0x15C */ char                _pad[4];
-    /* +0x160 */ int64_t             field_160;       // from source +0x140
-    /* +0x168 */ int                 num_sub_entries; // copied from source +0x148
-    /* +0x16C */ char                _pad[4];
-    /* +0x170 */ int                 sub_capacity;    // from source +0x148
-    /* +0x174 */ int                 sub_flags;       // from source +0x154
-    /* +0x178 */ void               *sub_entries;     // heap-allocated array (296 bytes/entry)
-};
-
-struct DepNGDPEntry {                               // 48 bytes (0x30)
-    /* +0x000 */ DepEntryBase        base;           // 32 bytes
-    /* +0x020 */ uint8_t             ngdp_key[16];       // 16-byte NGDP root key
+struct DepLoadEntry {                   // 336 bytes (0x150)
+    /* +0x000 */ (object header, 8 bytes)           // entry interface table; the first 32 bytes are the common queue-entry header
+    /* +0x008 */ int64_t          link_next;
+    /* +0x010 */ int64_t          link_prev;
+    /* +0x018 */ int64_t          list_head;
+    /* +0x020 */ SSOString260     path;             // copy of the mod archive path
+    /* +0x130 */ uint32_t         path_byte_len;
+    /* +0x134 */ int32_t          path_dir_end;     // copied from the source entry: length of the path's root prefix
+    /* +0x138 */ int32_t          path_file_start;  // copied from the source entry: offset of the file name
+    /* +0x13C */ int32_t          path_ext_start;   // copied from the source entry: offset of the extension dot
+    /* +0x140 */ int32_t          load_flags;       // copied from the dependency entry's flags
+    /* +0x144 */ char             _pad_144[4];
+    /* +0x148 */ int32_t          mode;             // chain argument given when the load task was created
+    /* +0x14C */ char             _pad_14C[4];
 };
 ```
+<!-- /generated: struct:DepLoadEntry -->
+
+<!-- generated: struct:DepExpansionUnloadEntry -->
+```c
+struct DepExpansionUnloadEntry {        // 384 bytes (0x180)
+    /* +0x000 */ (object header, 8 bytes)           // entry interface table; the first 32 bytes are the common queue-entry header
+    /* +0x008 */ int64_t          link_next;
+    /* +0x010 */ int64_t          link_prev;
+    /* +0x018 */ int64_t          list_head;
+    /* +0x020 */ SSOString260     path;             // copy of the mod archive path
+    /* +0x130 */ uint32_t         path_byte_len;
+    /* +0x134 */ int32_t          path_dir_end;
+    /* +0x138 */ int32_t          path_file_start;
+    /* +0x13C */ int32_t          path_ext_start;
+    /* +0x140 */ int32_t          load_flags;       // copied from the dependency entry's flags
+    /* +0x144 */ char             _pad_144[4];
+    /* +0x148 */ int32_t          field_148;        // copied from the dependency entry's chain flag
+    /* +0x14C */ char             ngdp_key[16];     // copied from the dependency entry's NGDP root key
+    /* +0x15C */ char             _pad_15C[4];
+    /* +0x160 */ int64_t          field_160;        // copied from the dependency entry's archive handle
+    /* +0x168 */ int32_t          num_sub_entries;  // number of copied sub-entries
+    /* +0x16C */ char             _pad_16C[4];
+    /* +0x170 */ int32_t          sub_capacity;     // allocated sub-entry slots, set to the source count
+    /* +0x174 */ int32_t          sub_flags;        // copied from the source array's flags word
+    /* +0x178 */ void *           sub_entries;      // heap array of sub-entries, 296 bytes each: 8-byte value and a path
+};
+```
+<!-- /generated: struct:DepExpansionUnloadEntry -->
+
+<!-- generated: struct:DepNGDPEntry -->
+```c
+struct DepNGDPEntry {                   // 48 bytes (0x30)
+    /* +0x00 */ (object header, 8 bytes)        // entry interface table; the first 32 bytes are the common queue-entry header
+    /* +0x08 */ int64_t          link_next;
+    /* +0x10 */ int64_t          link_prev;
+    /* +0x18 */ int64_t          list_head;
+    /* +0x20 */ uint8_t          ngdp_key[16];  // 16-byte NGDP root key
+};
+```
+<!-- /generated: struct:DepNGDPEntry -->
 
 The queue is processed by inserting at the list head and by a filter that walks the list, calls `CheckFlag` on each entry and destroys the matches through `Dtor`.
 
 ### Archive Lookup Cache
 
-The archive manager keeps a hash cache (keyed by Jenkins hash of the archive path) to locate previously opened handles without re-scanning the database. When the same mod path is opened a second time, the cache hit returns the existing handle immediately.
+The archive manager keeps a hash cache keyed by a Jenkins hash of the archive path. The open routine consults it after loading the sub-archives: per slot it reports an expected archive that is missing and disables readers that should be off. An existing handle is reused only when the caller passes it in with open flag bit 3.
 
 ### Core Always First
 
@@ -308,7 +343,7 @@ The multi-mod chain resolver is called with the value of the `meleeMod` CVar (de
 1. Iterate the multiplayer mod stacking chain **backward** (BalanceMulti → LibertyMulti).
 2. Substring-match the `meleeMod` value against each entry's path string.
 3. On match (e.g. `"Void"` matches `"Mods/VoidMulti.SC2Mod"`): mark found.
-4. For the matched entry and all entries below it: check `requires_prev` and queue the mod for loading.
+4. From the matched entry downward, queue only the first entry that passes the `requires_prev` check, then stop. Its dependencies bring in the rest.
 
 Example: `meleeMod=Swarm` loads `LibertyMulti` + `SwarmMulti` only. `meleeMod=Void` loads `LibertyMulti` + `SwarmMulti` + `VoidMulti`.
 
@@ -316,7 +351,7 @@ Example: `meleeMod=Swarm` loads `LibertyMulti` + `SwarmMulti` only. `meleeMod=Vo
 
 The 21-entry locale dependency table (see [product-system.md](product-system.md)) provides per-mod dependency chains used when opening locale sub-archives. The resolver finds the entry for a given mod path and walks its parents (up to 4), building a dependency list in parent-first order (e.g. for `VoidStory`: first the locale chain of `Void Campaign`, then `VoidStory`'s own locale data).
 
-The table is checked before opening any archive; if the mod has no entry, locale sub-archives (slots 5–6) are skipped.
+The table is checked before opening any archive and selects the open flags (see Locale Flags below). It does not remove slots 5 and 6 from the open routine.
 
 ### Load Pipeline (4 Phases)
 
@@ -340,7 +375,7 @@ bool Refresh(CDependencyManager *self, void *new_dep_list,
     // 1. Find last matching entry between old and new lists
     int match_point = -1;
     for (int i = 0; i < old_count && i < new_count; i++) {
-        if (old_entries[i].path != new_entries[i].path) break;
+        if (old_entries[i].path != new_entries[i].path || ngdp_key_changed(i)) break;
         match_point = i;
     }
 
@@ -357,7 +392,7 @@ bool Refresh(CDependencyManager *self, void *new_dep_list,
 }
 ```
 
-Only entries that differ from the matched prefix are reloaded. Archives shared between old and new states are not touched.
+Entries after the matched prefix are reloaded. The prefix also ends at a changed NGDP root key, the testmod match is forced to reload, and the prefix is shortened by one when it would split a chain.
 
 ### Mod Path Validation Algorithm
 
@@ -388,13 +423,10 @@ bool Load(CDependencyManager *self, string mod_path,
     // 2. Check locale availability
     bool has_locale = LocaleTableHasEntry(mod_path);
     uint32_t flags = 0x11;
-    if (check_locale && has_locale) {
+    if (check_locale && has_locale)
         flags = 0x10;
-    } else if (has_locale && NGDPSessionActive()) {
-        flags |= 0x20;   // locale data present on disk
-    } else {
-        flags &= ~0x20;  // no locale
-    }
+    if (has_locale && NGDPSessionActive())
+        flags |= 0x20;   // NGDP session active
 
     // 3. Open archive and all sub-archives (see Archive Priority System)
     OpenByPath(&archive_database, mod_path, &handle, &flags, &name);
@@ -404,28 +436,23 @@ bool Load(CDependencyManager *self, string mod_path,
 }
 ```
 
-Locale flags flow into the open-by-path call, where they determine which sub-archive slots (locale slots 5–6) are attempted:
-- `bit 0 clear` = locale data available → load locale sub-archives
-- `bit 0 set` = no locale data → skip locale sub-archives
+The open flags built above change how the open-by-path call works, but none of them removes the locale slots (5-6); they are always attempted.
 
 ### Locale Flags and Archive Loading
 
-When the locale table has an entry for a mod path, the engine sets flag bits on the open flags passed to the open-by-path call. These bits control which sub-archive slots (locale-specific slots 5–6) are attempted:
+| Flag bit | Effect in the open routine |
+|----------|----------------------------|
+| bit 0 clear | Numbered variants are enumerated, some loose-folder sub-archives without a packed parent are dropped, and the root slots are closed after each tier |
+| bit 0 set | No variant enumeration; the root slots stay open |
+| `0x20` | Tiers 0 and 1 are opened without falling back to a local file when NGDP has no entry |
 
-| Source | Flag Bit | Meaning |
-|--------|----------|---------|
-| Load (above) | `0x10` set, bit 0 clear | Locale table entry found; load locale sub-archives (slots 5–6) |
-| Load (above) | `0x10` + `0x20` | Locale entry found AND NGDP session active (locale data confirmed on CDN) |
-| Opening a mod's archives | bit 0 clear | Locale data available → attempt locale sub-archives |
-| Opening a mod's archives | bit 0 set | No locale entry → skip locale sub-archives entirely |
-
-Mods that lack a locale table entry have locale sub-archives skipped unconditionally, even if locale files happen to exist on disk. The locale table is the authoritative gating mechanism for locale archive loading.
+In the load step above, bit 0 is clear only when the caller asks for the locale check and the mod has a locale table entry.
 
 ---
 
 ## Launch and Mod-Selection CVars
 
-Four CVars control game launch behavior and mod loading. Priority order for mod loading: **testmod → extramods → meleeMod**. The `run` CVar is separate — it specifies what to launch rather than which mods to load. For the full CVar list see [cvariable-list.md](cvariable-list.md).
+Four CVars control game launch behavior and mod loading. Mod resolution queues the `meleeMod` chain first, then applies `testmod`, then appends `extramods`. The `run` CVar is separate — it specifies what to launch rather than which mods to load. For the full CVar list see [cvariable-list.md](cvariable-list.md).
 
 ### `-run`
 
@@ -441,9 +468,9 @@ Default: empty string. Example: `-run "Maps/MyMap.SC2Map"`.
 
 ### `-testmod`
 
-Highest-priority mod override. When non-empty, it is processed **first** by the dependency refresh and mod resolution, before `extramods` or `meleeMod`. The value is **at most two** `;`-separated tokens `A;B` (e.g. `"Mods/MyTestMod.SC2Mod;Mods/AnotherMod.SC2Mod"`).
+Mod override, applied when the manager's override flag is set: by the dependency refresh, and by mod resolution after the `meleeMod` chain and before `extramods`. The value is **at most two** `;`-separated tokens `A;B` (e.g. `"Mods/MyTestMod.SC2Mod;Mods/AnotherMod.SC2Mod"`).
 
-- In the refresh, when an NGDP session is active and testmod is non-empty, the first token acts as a forced match override in the old-vs-new dependency diff, affecting what gets unloaded and reloaded.
+- In the refresh, when the manager's override flag is set and testmod is non-empty, the first token acts as a forced match override in the old-vs-new dependency diff, affecting what gets unloaded and reloaded.
 - In mod resolution, only tokens 1 and 2 are read. If both are valid paths, the map's dependency array is searched for a dependency matching B; on a match, that dependency is **replaced in place with A** (unless a conflict check refuses). Otherwise (no B, invalid B, or no match) A is **appended** to the load queue. Further tokens are ignored. The `extramods` step then runs.
 
 Default: empty string. A map load request sets it during map loading — the request **replaces** the CVar, and an empty request field clears it. It is read per map load, never at boot.
@@ -463,7 +490,7 @@ Default: `"Void"` (the latest expansion). Can be overridden from the network dur
 
 ### `-extramods`
 
-Additional mod archive paths to load (`;`-separated). Consumed by mod resolution as a secondary step, after `testmod` but before `meleeMod`: every non-empty token is appended to the load queue in order (no pairing). It is a process-global CVar; no map load request field carries it. The step is applied for map launches.
+Additional mod archive paths to load (`;`-separated). Consumed by mod resolution after the `meleeMod` chain and `testmod`: every non-empty token is appended to the load queue in order (no pairing). It is a process-global CVar; no map load request field carries it. The step is applied for map launches, when the manager's override flag is set.
 
 Default: empty string.
 
@@ -479,18 +506,20 @@ Every archive reader carries a `priority` sort key. It is computed when each sub
 priority = 100 * (db_slot + 1) + 10 * subtype + tier
 ```
 
+The archive database also holds a base offset that is added to every priority; it is 0 by default (unverified).
+
 Where:
 - `db_slot` = index of this archive handle in the archive database (assigned in open order)
 - `subtype` = inner loop variable, range 0–8 (matches the slot table above)
 - `tier` = outer loop variable, range 0–2
 
-**Priority offsets by subtype (within one db_slot):**
+**Priority offsets by subtype (within one db_slot).** The tier columns follow from the formula; the open routine itself opens nothing in tiers 1 and 2 (see *Tier loop*):
 
 | Subtype | Archive type | Offset (tier 0 / 1 / 2) |
 |---------|-------------|--------------------------|
-| 0 | root locale-0 | +0 / +1 / +2 |
-| 1 | root locale-1 | +10 / +11 / +12 |
-| 2 | root locale-2 | +20 / +21 / +22 |
+| 0 | root (slot 0) | +0 / +1 / +2 |
+| 1 | root (slot 1) | +10 / +11 / +12 |
+| 2 | root (slot 2) | +20 / +21 / +22 |
 | 3 | Base.SC2Assets | +30 / +31 / +32 |
 | 4 | Base.SC2Data | +40 / +41 / +42 |
 | 5 | `<locale>`.SC2Assets | +50 / +51 / +52 |
@@ -508,10 +537,10 @@ Teen.SC2Assets slot 2  =  300 + 70  =  370
 Team.SC2Assets slot 1  =  200 + 80  =  280
 …
 Team.SC2Assets slot 0  =  100 + 80  =  180
-root locale-0 slot 0   =  100 + 0   =  100   (lowest — searched last)
+root (slot 0) slot 0   =  100 + 0   =  100   (lowest — searched last)
 ```
 
-**Key property:** the 100-point per-slot stride exceeds the maximum within-slot range (82 + 2 = 84). Therefore, **a later-loaded archive's lowest-priority sub-archive always outranks an earlier archive's highest-priority sub-archive**. A mod loaded after the base game completely overrides the base game content for every sub-archive type.
+**Key property:** the 100-point per-slot stride exceeds the maximum within-slot range (82, the Team.SC2Assets offset at tier 2). Therefore, **a later-loaded archive's lowest-priority sub-archive always outranks an earlier archive's highest-priority sub-archive**. A mod loaded after the base game completely overrides the base game content for every sub-archive type.
 
 ### Serial Number (Tie-Breaking)
 
@@ -546,17 +575,27 @@ Every archive reader carries a serial number (assigned at open time) and a `prio
 | DIR | MPQ directory reader (`is_mpq=0`) | 944 B | loose filesystem directory |
 | NGDP | NGDP archive entry | 920 B | CASC/CDN content-addressed storage (see [ngdp-casc.md](ngdp-casc.md)) |
 
-**NGDP backend:** When an active NGDP/CASC session is present, the archive manager first checks whether the archive path exists in the CDN index. If found, an NGDP reader is created instead of an MPQ/DIR reader. NGDP readers extend the base reader (904 bytes) by 16 bytes (920 bytes total) with a `sort_key` (-1 = unset), `state_flags` (bit 1 = enabled, bit 0 = in lock list) and a pointer to the CDN session node.
+**NGDP backend:** When an active NGDP/CASC session is present, the archive manager first checks whether the archive path exists in the CDN index. If found, an NGDP reader is created instead of an MPQ/DIR reader. NGDP readers extend the base reader (904 bytes) by 16 bytes (920 bytes total) with a content package index (-1 = none), `state_flags` (bit 1 = enabled, bit 0 = in lock list) and a pointer to a reference-counted package record.
 
+<!-- generated: struct:NGDPEntry -->
 ```c
-struct NGDPEntry {                           // 920 bytes
-    // --- inherited ArchiveReader base (904 bytes; see mpq-format.md) ---
-    // --- NGDP-specific ---
-    /* +0x388 */ int         sort_key;       // priority sort key (-1 = unset)
-    /* +0x38C */ int         state_flags;    // bit 1 = enabled, bit 0 = in lock list
-    /* +0x390 */ int64_t     file_entry_ptr; // NGDP file entry / session node
+struct NGDPEntry {                      // 920 bytes (0x398)
+    /* +0x000 */ (object header, 8 bytes)
+    /* +0x008 */ int64_t          slot_index;
+    /* +0x010 */ int32_t          flags;
+    /* +0x014 */ int32_t          _pad;
+    /* +0x018 */ SSOPath288       inner_path;
+    /* +0x138 */ SSOPath288       archive_path;
+    /* +0x258 */ SSOPath288       fs_path;
+    /* +0x378 */ int32_t          open_flags2;
+    /* +0x37C */ int32_t          priority;
+    /* +0x380 */ int64_t          parent_handle;
+    /* +0x388 */ int32_t          package_index;   // package index of the path in the content index; -1 = none
+    /* +0x38C */ int32_t          state_flags;     // bit 0: registered in the reader list; bit 1: enabled
+    /* +0x390 */ int64_t          file_entry_ptr;  // reference-counted record linking this reader to its package
 };
 ```
+<!-- /generated: struct:NGDPEntry -->
 
 The base reader layout (904 bytes) is described in [mpq-format.md](mpq-format.md#reader-base-class). Actual data delivery for NGDP content goes through the NGDP streaming coordinator.
 
@@ -564,17 +603,20 @@ Per-file handles for NGDP content are 400 bytes and share the 308-byte file-hand
 
 The per-open read handle embeds one content reference (`NGDPMndxContentRef`) copied whole from the MNDX root lookup (see [mndx-root.md](mndx-root.md)): the 16-byte content key, the content size and the tier.
 
+<!-- generated: struct:NGDPMndxContentRef -->
 ```c
 struct NGDPMndxContentRef {             // 32 bytes (0x20)
-    /* +0x000 */ uint8_t          ckey[16];
-    /* +0x010 */ uint64_t         content_size;
-    /* +0x018 */ uint8_t          tier;
-    /* +0x019 */ uint8_t          _pad[7];
+    /* +0x00 */ uint8_t          ckey[16];
+    /* +0x10 */ uint64_t         content_size;
+    /* +0x18 */ uint8_t          tier;
+    /* +0x19 */ uint8_t          _pad[7];
 };
 ```
+<!-- /generated: struct:NGDPMndxContentRef -->
 
 The handle itself:
 
+<!-- generated: struct:CFileHandleNGDP -->
 ```c
 struct CFileHandleNGDP {                // 400 bytes (0x190)
     /* +0x000 */ (object header, 8 bytes)
@@ -585,20 +627,21 @@ struct CFileHandleNGDP {                // 400 bytes (0x190)
     /* +0x128 */ int32_t          path_file_start;
     /* +0x12C */ int32_t          path_ext_start;
     /* +0x130 */ CFileOpenFlags   open_flags;
-    /* +0x134 */ int32_t          _pad;
+    /* +0x134 */ int32_t          _pad_134;
     /* +0x138 */ void *           package_ref;
     /* +0x140 */ NGDPMndxContentRef content_ref;
     /* +0x160 */ int64_t          ngdp_handle;
     /* +0x168 */ uint64_t         session_content_size;
     /* +0x170 */ uint64_t         read_pos;
     /* +0x178 */ int32_t          last_page_idx;
-    /* +0x17C */ int32_t          _pad;
+    /* +0x17C */ int32_t          _pad_17C;
     /* +0x180 */ uint8_t *        mem_data;
     /* +0x188 */ uint8_t          auto_download;
     /* +0x189 */ uint8_t          no_cache_hint;
-    /* +0x18A */ char             _pad[6];
+    /* +0x18A */ char             _pad_18A[6];
 };
 ```
+<!-- /generated: struct:CFileHandleNGDP -->
 
 The path metadata of the shared base (`PathMeta16 path_meta`, 16 bytes at `+0x120`, see [mpq-format.md](mpq-format.md#file-handles)) appears in this handle as `path_byte_len` and three cached ints, copied verbatim from the open's path view. They are a lazy path-meta cache over the path string (-1 means "not computed"): `path_dir_end` (`+0x124`) is the end of the root prefix (`X:`, `X:\`, `\\server\share\`), 0 for an ordinary relative path; `path_file_start` (`+0x128`) is the filename start index; `path_ext_start` (`+0x12C`) is the extension-dot index, or the path length if there is no extension. `auto_download` is seeded from `!(open_flags & 0x4000)` and cleared by the open; it is a prefetch flag.
 
@@ -653,7 +696,7 @@ void OpenReader(ArchiveSlot *slot, string path, int *flags,
 | Path resolution | Archive-internal names | `MultiByteToWideChar` → Win32 path |
 | Enumeration | MPQ hash table walk (144-byte enumerator) | `FindFirstFile`/`FindNextFile` (128-byte enumerator) |
 
-The MPQ directory reader's read buffer defaults to 256 entries.
+The MPQ directory reader's read buffer is a growable array with a growth step of 256.
 
 ---
 
@@ -706,15 +749,20 @@ Reader, file-handle and path helpers of the VFS. The four `Path_Get*AppDir` gett
 
 The path metadata is computed lazily; `-1` means not computed yet. `root_end` is the end of the drive or UNC root prefix (`X:`, `X:\`, `\\srv\share\`), not the last directory separator. `PathEntry312` is the element layout of `PathEntryArray` (the array holds a pointer to them). The 16-byte metadata quad and the 288-byte path string that embeds it are in [sso-string.md](sso-string.md#path-helpers). Types known by name only (layout not documented here): the stream reader (104 bytes, partly mapped), the polymorphic file-handle base in a CFile slot, the NGDP package reference (24 bytes: refcount `u32` at +0x08, owner `ReaderSlot` pointer at +0x10; body deferred), an 8-byte NGDP read argument, the directory watcher and the tagged-list head.
 
+<!-- generated: struct:PathView -->
 ```c
 struct PathView {                       // 24 bytes (0x18)
-    /* +0x000 */ const char *     ptr;
-    /* +0x008 */ uint32_t         byte_len;
-    /* +0x00C */ int32_t          root_end;
-    /* +0x010 */ int32_t          file_start;
-    /* +0x014 */ int32_t          ext_start;
+    /* +0x00 */ const char *     ptr;
+    /* +0x08 */ uint32_t         byte_len;
+    /* +0x0C */ int32_t          root_end;
+    /* +0x10 */ int32_t          file_start;
+    /* +0x14 */ int32_t          ext_start;
 };
+```
+<!-- /generated: struct:PathView -->
 
+<!-- generated: struct:PathEntry312 -->
+```c
 struct PathEntry312 {                   // 312 bytes (0x138)
     /* +0x000 */ PathStr288       path;
     /* +0x120 */ uint32_t         attrs;
@@ -722,15 +770,20 @@ struct PathEntry312 {                   // 312 bytes (0x138)
     /* +0x128 */ uint64_t         field_128;
     /* +0x130 */ uint64_t         field_130;
 };
+```
+<!-- /generated: struct:PathEntry312 -->
 
+<!-- generated: struct:PathEntryArray -->
+```c
 struct PathEntryArray {                 // 24 bytes (0x18)
-    /* +0x000 */ uint32_t         count;
-    /* +0x004 */ uint32_t         _pad;
-    /* +0x008 */ uint32_t         capacity;
-    /* +0x00C */ uint32_t         grow_quantum;
-    /* +0x010 */ PathEntry312 *   data;
+    /* +0x00 */ uint32_t         count;
+    /* +0x04 */ uint32_t         _pad;
+    /* +0x08 */ uint32_t         capacity;
+    /* +0x0C */ uint32_t         grow_quantum;
+    /* +0x10 */ PathEntry312 *   data;
 };
 ```
+<!-- /generated: struct:PathEntryArray -->
 
 ---
 

@@ -22,40 +22,74 @@ Every multi-byte integer is **big-endian**. The file is the decoded content (aft
 | E pages | after the E index | `e_page_count × e_page_size` |
 | Trailing ESpec | after the E pages | the rest of the file: the ESpec of the encoding file itself |
 
+<!-- generated: struct:EncodingHeader -->
 ```c
 struct EncodingHeader {                 // 22 bytes (0x16)
-    /* +0x000 */ char             magic[2];
-    /* +0x002 */ uint8_t          version;
-    /* +0x003 */ uint8_t          ckey_size;
-    /* +0x004 */ uint8_t          ekey_size;
-    /* +0x005 */ uint8_t          ce_page_kb_be[2];
-    /* +0x007 */ uint8_t          e_page_kb_be[2];
-    /* +0x009 */ uint8_t          ce_page_count_be[4];
-    /* +0x00D */ uint8_t          e_page_count_be[4];
-    /* +0x011 */ uint8_t          reserved;
-    /* +0x012 */ uint8_t          espec_size_be[4];
-};
-
-struct EncodingPageIndexEntry {         // 32 bytes (0x20)
-    /* +0x000 */ uint8_t          first_key[16];
-    /* +0x010 */ uint8_t          page_md5[16];
-};
-
-struct EncodingCEKeyEntryHead {         // 6 bytes (0x6)
-    /* +0x000 */ uint8_t          ekey_count;
-    /* +0x001 */ uint8_t          content_size_be[5];
-};
-
-struct EncodingEKeySpecEntry {          // 25 bytes (0x19)
-    /* +0x000 */ uint8_t          ekey[16];
-    /* +0x010 */ uint8_t          espec_index_be[4];
-    /* +0x014 */ uint8_t          enc_size_be[5];
+    /* +0x00 */ char             magic[2];             // "EN"
+    /* +0x02 */ uint8_t          version;              // must be 1
+    /* +0x03 */ uint8_t          ckey_size;            // CKey length in bytes, 1..32
+    /* +0x04 */ uint8_t          ekey_size;            // EKey length in bytes, 1..32
+    /* +0x05 */ uint8_t          ce_page_kb_be[2];     // big-endian; CE page size in KiB, not 0
+    /* +0x07 */ uint8_t          e_page_kb_be[2];      // big-endian; E page size in KiB, not 0
+    /* +0x09 */ uint8_t          ce_page_count_be[4];  // big-endian; not 0
+    /* +0x0D */ uint8_t          e_page_count_be[4];   // big-endian; not 0
+    /* +0x11 */ uint8_t          reserved;             // must be 0
+    /* +0x12 */ uint8_t          espec_size_be[4];     // big-endian; size of the ESpec block in bytes, not 0
 };
 ```
+<!-- /generated: struct:EncodingHeader -->
+
+<!-- generated: bytes:EncodingHeader -->
+<img src="img/bytes/EncodingHeader.svg" alt="Byte map of EncodingHeader">
+
+<!-- /generated: bytes:EncodingHeader -->
+
+<!-- generated: struct:EncodingPageIndexEntry -->
+```c
+struct EncodingPageIndexEntry {         // 32 bytes (0x20)
+    /* +0x00 */ uint8_t          first_key[16];  // key of the page; must increase strictly from page to page
+    /* +0x10 */ uint8_t          page_md5[16];   // MD5 of the whole page
+};
+```
+<!-- /generated: struct:EncodingPageIndexEntry -->
+
+<!-- generated: bytes:EncodingPageIndexEntry -->
+<img src="img/bytes/EncodingPageIndexEntry.svg" alt="Byte map of EncodingPageIndexEntry">
+
+<!-- /generated: bytes:EncodingPageIndexEntry -->
+
+<!-- generated: struct:EncodingCEKeyEntryHead -->
+```c
+struct EncodingCEKeyEntryHead {         // 6 bytes (0x6)
+    /* +0x00 */ uint8_t          ekey_count;          // 0 ends the page
+    /* +0x01 */ uint8_t          content_size_be[5];  // big-endian; decoded size of the file
+};
+```
+<!-- /generated: struct:EncodingCEKeyEntryHead -->
+
+<!-- generated: bytes:EncodingCEKeyEntryHead -->
+<img src="img/bytes/EncodingCEKeyEntryHead.svg" alt="Byte map of EncodingCEKeyEntryHead">
+
+<!-- /generated: bytes:EncodingCEKeyEntryHead -->
+
+<!-- generated: struct:EncodingEKeySpecEntry -->
+```c
+struct EncodingEKeySpecEntry {          // 25 bytes (0x19)
+    /* +0x00 */ uint8_t          ekey[16];           // must be the next EKey of the CE table in sorted order
+    /* +0x10 */ uint8_t          espec_index_be[4];  // big-endian; index of a string in the ESpec block; 0xFFFFFFFF ends the page
+    /* +0x14 */ uint8_t          enc_size_be[5];     // big-endian; encoded (BLTE) size
+};
+```
+<!-- /generated: struct:EncodingEKeySpecEntry -->
+
+<!-- generated: bytes:EncodingEKeySpecEntry -->
+<img src="img/bytes/EncodingEKeySpecEntry.svg" alt="Byte map of EncodingEKeySpecEntry">
+
+<!-- /generated: bytes:EncodingEKeySpecEntry -->
 
 The header, the index entry's MD5 and the CE entry head are fixed. The keys take `ckey_size` / `ekey_size` bytes (16 in every
-SC2 build checked), so the structs above are the 16-byte form: the page index entry is 32 B, the CE entry is the 6-byte head,
-then `ckey[ckey_size]`, then `ekey[ekey_count][ekey_size]`, and the E entry is 25 B. Header fields: page size = `*_page_kb << 10`
+SC2 build checked), so the structs above are the 16-byte form: the page index entry is <!-- generated: size:EncodingPageIndexEntry -->32<!-- /generated: size:EncodingPageIndexEntry --> B, the CE entry is the <!-- generated: size:EncodingCEKeyEntryHead -->6<!-- /generated: size:EncodingCEKeyEntryHead -->-byte head,
+then `ckey[ckey_size]`, then `ekey[ekey_count][ekey_size]`, and the E entry is <!-- generated: size:EncodingEKeySpecEntry -->25<!-- /generated: size:EncodingEKeySpecEntry --> B. Header fields: page size = `*_page_kb << 10`
 (bytes); `ce_page_kb`, `e_page_kb`, both page counts and `espec_size` are non-zero; `version` is 1; `reserved` is 0; the key sizes
 are 1..32. A CE entry with `ekey_count` 0 ends its page and the rest of the page is padding. `espec_index` indexes the ESpec
 block's strings. The ESpec block is NUL-separated strings, indexed by position.
@@ -64,15 +98,17 @@ block's strings. The ESpec block is NUL-separated strings, indexed by position.
 
 A failure returns error 17 (format), unless noted.
 - **Header.** "EN", version 1, reserved 0; key sizes 1..32; every page size, page count and the ESpec size non-zero. The
-  computed end of the E pages must not pass the file size. A second header check then re-reads the header and compares the
-  size with the stored maximum.
+  computed end of the E pages must not pass the file size. When the caller supplies both table sizes, the total
+  must equal the file size, else error 16. If the table's EKey is known, a second step asks storage for the encoded size
+  when it is missing and reads the 22 header bytes again; it uses only the status of that read.
 - **ESpec block.** It must end in NUL and contain no empty string.
 - **Page indexes.** The first keys must be strictly increasing.
-- **Pages.** Each page's MD5 must equal its index entry. A mismatch returns 16, logs `failed to invalidate bad page`, and marks
-  the page non-resident.
+- **Pages.** Each page's MD5 must equal its index entry. A mismatch returns 16 and asks storage to
+  mark the page's span non-resident; `failed to invalidate bad page` is logged only when that request fails.
 - **CE entries.** An entry must fit in its page (`ckey + ekey × count + 6`); a count of 0 ends the page.
-- **E table.** The E pages must list exactly the EKeys of all CE entries, in sorted order. A missing, extra or out-of-order
-  key, or an ESpec index out of range, fails.
+- **E table.** The E pages must list the EKeys of all CE entries in sorted order. A key missing before a later one, an extra
+  or out-of-order key, or an ESpec index out of range, fails. The load is complete once all E pages are read;
+  an entry whose EKey comes after the last listed one keeps no ESpec and size 0.
 
 The CE pages are walked twice: once to count, once to build.
 
@@ -131,25 +167,35 @@ load, ESpec and E page load, trailing ESpec load.
 
 The whole table ends up in memory as sorted arrays. Lookups binary-search those arrays and never touch the page index again.
 
+<!-- generated: struct:Key24 -->
 ```c
 struct Key24 {                          // 24 bytes (0x18)
-    /* +0x000 */ uint8_t          len;
-    /* +0x001 */ uint8_t          data[23];
-};
-
-struct EncodingCEEntry {                // 48 bytes (0x30)
-    /* +0x000 */ Key24            ckey;
-    /* +0x018 */ uint64_t         content_size;
-    /* +0x020 */ uint64_t         ekey_count;
-    /* +0x028 */ Key24 *          ekeys;
-};
-
-struct EncodingEEntry {                 // 40 bytes (0x28)
-    /* +0x000 */ Key24            ekey;
-    /* +0x018 */ char *           espec;
-    /* +0x020 */ uint64_t         enc_size;
+    /* +0x00 */ uint8_t          len;
+    /* +0x01 */ uint8_t          data[23];
 };
 ```
+<!-- /generated: struct:Key24 -->
+
+<!-- generated: struct:EncodingCEEntry -->
+```c
+struct EncodingCEEntry {                // 48 bytes (0x30)
+    /* +0x00 */ Key24            ckey;
+    /* +0x18 */ uint64_t         content_size;
+    /* +0x20 */ uint64_t         ekey_count;
+    /* +0x28 */ Key24 *          ekeys;
+};
+```
+<!-- /generated: struct:EncodingCEEntry -->
+
+<!-- generated: struct:EncodingEEntry -->
+```c
+struct EncodingEEntry {                 // 40 bytes (0x28)
+    /* +0x00 */ Key24            ekey;
+    /* +0x18 */ char *           espec;
+    /* +0x20 */ uint64_t         enc_size;
+};
+```
+<!-- /generated: struct:EncodingEEntry -->
 
 The 528-byte table holds (offsets C):
 - the encoding file's own CKey / EKey (`+0x10` / `+0x28`);
@@ -167,7 +213,7 @@ The 528-byte table holds (offsets C):
 | Operation | Input → output | Codes |
 |---|---|---|
 | Get EKeys | CKey → content size, EKey count, up to `cap` EKeys | 5 not found, 2 bad arguments, key-size mismatch logged |
-| Get ESpec | EKey → ESpec string, encoded size | 5 not found, 6 no ESpec, 13 buffer too small |
+| Get ESpec | EKey → ESpec string, encoded size | 5 not found, 6 no ESpec, 13 buffer too small, 2 bad arguments or key-size mismatch (logged) |
 | Get CKeys | sorted EKeys → CKeys (reverse); the input must be sorted | logged on unsorted input |
 | Add override | adds or updates an override entry (at most 2) | 0 when full or on a key-size mismatch |
 
@@ -184,19 +230,17 @@ frees the table; the holder is freed by its owner. Handler, state and request ty
 The TACT container reaches this setup through its access-component factory; that call and the key service it passes down are
 in [blte.md](blte.md#key-service-link-c).
 
-## Key-width validation and output capacity (C)
+## Key widths and output capacity (C)
 
-The in-memory key (`Key24`, above) has a 1-byte length and a **23-byte** data member. The header check accepts `ckey_size` /
-`ekey_size` anywhere in **1..32**, while the key copy uses the supplied byte length without checking it against that
-member's capacity. The accepted header range is therefore wider than the representation can hold. Page and file integrity
-checks are separate from this structural validation.
+The in-memory key (`Key24`, above) has a 1-byte length and a **23-byte** data member. The header field allows `ckey_size` /
+`ekey_size` from **1 to 32**, but every SC2 build checked uses 16 for both, and a writer should too.
 
 The Get EKeys operation takes an **element-count** capacity, not a byte-length capacity. On the ordinary table path it
 reports the entry's full EKey count and copies the smaller of that count and the caller's capacity. A zero capacity allows a
 null output pointer and a count-only query, so a successful return can report more keys than were copied. The override path
 reports a single result and writes it only when the capacity is nonzero.
 
-Bounding the element count does not validate the byte width of each key. A safe reader rejects unsupported key widths
+The element count and the byte width of a key are separate limits. A safe reader of this format rejects unsupported key widths
 before decoding entries, checks every copy against the destination's capacity, and validates output allocation sizes on
 their own. A reader limited to the shipped 16-byte keys can require exactly that width. A reader accepting other widths needs
 a representation that holds them, since silent truncation changes a key's identity. Callers use only the number of elements
@@ -231,6 +275,10 @@ carries one (`EncodingHandlerImpl_AcquireReadStateForContext` / `_AcquireWriteSt
 pool functions return a strong reference in an out slot.
 
 **Notes on the types below.** Member comments in the type blocks carry the per-field remarks.
+- `TactRequestDesc.type` combines operation bits; 12 (4 + 8) is a read that also returns the object size. The meaning of
+  `async_token` is unknown (unverified); this layer only passes it on.
+- `EncodingFileReadState.size_checked` is not an independent "size known" flag: it is also set when storage could not report a size.
+- `TactQueryState` is the part that all states share, as far as it is known here; the complete base class may hold more.
 - In `EncodingHandlerImpl_QueryOwnerRead` a known size hint is left unchanged; an unknown size is filled in only on success,
   from the type-12 query.
 - `HandlerFactory_FetchConfigFile` retries up to 5 times after its validator rejects a file and then returns the last query
@@ -346,6 +394,7 @@ are listed because they are named members; their objects stay opaque.
 Offsets and sizes are from the client build above. Members named `_pad` are alignment padding; the object header of a
 class (its interface pointer) is shown as a placeholder row.
 
+<!-- generated: struct:EncodingTable -->
 ```c
 struct EncodingTable {                  // 528 bytes (0x210)
     /* +0x000 */ EncodingTableRef * ref;
@@ -388,108 +437,156 @@ struct EncodingTable {                  // 528 bytes (0x210)
     /* +0x178 */ EncodingOverride ovr[2];
     /* +0x208 */ uint64_t         ovr_count;
 };
+```
+<!-- /generated: struct:EncodingTable -->
 
+<!-- generated: struct:EncodingTableRef -->
+```c
 struct EncodingTableRef {               // 24 bytes (0x18)
-    /* +0x000 */ uint64_t         ckey_size_copy;  // copied from the table at creation; GetInfo reports it
-    /* +0x008 */ uint64_t         ekey_size_copy;  // same
-    /* +0x010 */ EncodingTable *  table;
+    /* +0x00 */ uint64_t         ckey_size_copy;  // taken from the table before its header is read, so always 0; EncodingHandler_GetInfo returns it
+    /* +0x08 */ uint64_t         ekey_size_copy;  // taken from the table before its header is read, so always 0; EncodingHandler_GetInfo returns it
+    /* +0x10 */ EncodingTable *  table;
 };
+```
+<!-- /generated: struct:EncodingTableRef -->
 
+<!-- generated: struct:EncodingReadSlot -->
+```c
 struct EncodingReadSlot {               // 16 bytes (0x10)
-    /* +0x000 */ tactRequestContext * ctx;
-    /* +0x008 */ SRWLOCK          lock;
+    /* +0x00 */ tactRequestContext * ctx;
+    /* +0x08 */ SRWLOCK          lock;
 };
+```
+<!-- /generated: struct:EncodingReadSlot -->
 
+<!-- generated: struct:EncodingOverride -->
+```c
 struct EncodingOverride {               // 72 bytes (0x48)
-    /* +0x000 */ Key24            ckey;
-    /* +0x018 */ Key24            ekey;
-    /* +0x030 */ char *           espec;
-    /* +0x038 */ uint64_t         content_size;
-    /* +0x040 */ uint64_t         enc_size;
+    /* +0x00 */ Key24            ckey;
+    /* +0x18 */ Key24            ekey;
+    /* +0x30 */ char *           espec;
+    /* +0x38 */ uint64_t         content_size;
+    /* +0x40 */ uint64_t         enc_size;
 };
+```
+<!-- /generated: struct:EncodingOverride -->
 
+<!-- generated: struct:TactRequestDesc -->
+```c
 struct TactRequestDesc {                // 88 bytes (0x58)
-    /* +0x000 */ uint32_t         type;  // bit mask: 4 read, 8 size query, 12 read with size out; bits 0-1 write-side operations
-    /* +0x004 */ Key24            key;
-    /* +0x01C */ uint32_t         _pad;
-    /* +0x020 */ uint64_t         offset;
-    /* +0x028 */ uint64_t         length;
-    /* +0x030 */ uint64_t         size_30;  // operation-dependent size: 0 on reads, the expected encoded size on the initial write request, the re-allocation size for type 1
-    /* +0x038 */ uint8_t *        data_buf;
-    /* +0x040 */ uint64_t         async_token;  // opaque pass-through; meaning not verified
-    /* +0x048 */ uint32_t         flags;
-    /* +0x04C */ uint32_t         _pad;
-    /* +0x050 */ tactRequestContext * ctx;  // opaque request context (general TACT registry)
+    /* +0x00 */ uint32_t         type;         // operation bits: 1 allocate, 2 write (without data: invalidate), 4 read, 8 size query
+    /* +0x04 */ Key24            key;
+    /* +0x1C */ uint32_t         _pad_1C;
+    /* +0x20 */ uint64_t         offset;
+    /* +0x28 */ uint64_t         length;
+    /* +0x30 */ uint64_t         alloc_size;   // object size for an allocate request, otherwise 0: decoded size from the caller, encoded size toward storage
+    /* +0x38 */ uint8_t *        data_buf;
+    /* +0x40 */ uint64_t         async_token;  // opaque to this layer; passed on unchanged to the storage query
+    /* +0x48 */ uint32_t         flags;
+    /* +0x4C */ uint32_t         _pad_4C;
+    /* +0x50 */ tactRequestContext * ctx;      // optional request context; its own read or write state is tried before the shared ones
 };
+```
+<!-- /generated: struct:TactRequestDesc -->
 
+<!-- generated: struct:TactQueryResult -->
+```c
 struct TactQueryResult {                // 32 bytes (0x20)
-    /* +0x000 */ int32_t          status;
-    /* +0x004 */ uint32_t         _pad;
-    /* +0x008 */ uint64_t         transferred;  // bytes read / decoded
-    /* +0x010 */ uint64_t         size;  // size from a size query (encoded size) or a sized read
-    /* +0x018 */ uint32_t         field_18;
-    /* +0x01C */ uint8_t          field_1C;
-    /* +0x01D */ uint8_t          _pad[3];
+    /* +0x00 */ int32_t          status;
+    /* +0x04 */ uint32_t         _pad_4;
+    /* +0x08 */ uint64_t         transferred;  // bytes read; decoded bytes when the encoding layer answers
+    /* +0x10 */ uint64_t         size;         // object size, given when the request type includes 8: decoded size from the encoding layer, encoded size from storage
+    /* +0x18 */ uint32_t         field_18;
+    /* +0x1C */ uint8_t          field_1C;
+    /* +0x1D */ uint8_t          _pad_1D[3];
 };
+```
+<!-- /generated: struct:TactQueryResult -->
 
+<!-- generated: struct:TactSpan -->
+```c
 struct TactSpan {                       // 16 bytes (0x10)
-    /* +0x000 */ uint64_t         offset;
-    /* +0x008 */ uint64_t         length;
+    /* +0x00 */ uint64_t         offset;
+    /* +0x08 */ uint64_t         length;
 };
+```
+<!-- /generated: struct:TactSpan -->
 
+<!-- generated: struct:TactSrwLockGuard -->
+```c
 struct TactSrwLockGuard {               // 16 bytes (0x10)
-    /* +0x000 */ PSRWLOCK         lock;
-    /* +0x008 */ bool             owned;
-    /* +0x009 */ uint8_t          _pad[7];
+    /* +0x00 */ PSRWLOCK         lock;
+    /* +0x08 */ bool             owned;
+    /* +0x09 */ uint8_t          _pad[7];
 };
+```
+<!-- /generated: struct:TactSrwLockGuard -->
 
+<!-- generated: struct:EncodingHandler -->
+```c
 struct EncodingHandler {                // 24 bytes (0x18)
-    /* +0x000 */ (object header, 8 bytes)
-    /* +0x008 */ uint64_t         refcount;  // 64-bit; AddRef returns the old count
-    /* +0x010 */ EncodingHandlerImpl * impl;
+    /* +0x00 */ (object header, 8 bytes)
+    /* +0x08 */ uint64_t         refcount;  // 64-bit; AddRef returns the count before the increment
+    /* +0x10 */ EncodingHandlerImpl * impl;
 };
+```
+<!-- /generated: struct:EncodingHandler -->
 
+<!-- generated: struct:EncodingHandlerVtbl -->
+```c
 struct EncodingHandlerVtbl {            // 72 bytes (0x48)
-    /* +0x000 */ tactEncodingHandler *(fastcall *)(struct tactEncodingHandler *self, unsigned int flags) deleting_dtor;
-    /* +0x008 */ unsigned int64 (fastcall *)(struct tactEncodingHandler *self) AddRef;
-    /* +0x010 */ void (fastcall *)(struct tactEncodingHandler *self) Release;
-    /* +0x018 */ tactQueryResult *(fastcall *)(struct tactEncodingHandler *self, tactQueryResult *result_out, const tactRequestDesc *request) Query;
-    /* +0x020 */ int (fastcall *)(const struct tactEncodingHandler *self, struct tactEncodingInfo *info_out) GetInfo;
-    /* +0x028 */ int (fastcall *)(struct tactEncodingHandler *self, const tactKey24 *ckey, unsigned int64 *content_size_out, tactKey24 *ekeys_out, size_t ekeys_cap, size_t *ekey_count_out) GetEKeys;
-    /* +0x030 */ int (fastcall *)(struct tactEncodingHandler *self, const tactKey24 *ekey, char *espec_out, size_t espec_cap, size_t *espec_len_out, unsigned int64 *encoded_size_out) GetESpec;
-    /* +0x038 */ int (fastcall *)(struct tactEncodingHandler *self, const tactKey24 *ekey, const tactSpan *in_span, tactSpan *out_span, unsigned int flags, tactRequestContext *ctx) GetESpan;
-    /* +0x040 */ int (fastcall *)(struct tactEncodingHandler *self, const tactKey24 *ekeys, tactKey24 *ckeys_out, size_t count) GetCKeys;
+    /* +0x00 */ EncodingHandler * (*deleting_dtor)(EncodingHandler * self, uint32_t flags);
+    /* +0x08 */ uint64_t (*AddRef)(EncodingHandler * self);
+    /* +0x10 */ void (*Release)(EncodingHandler * self);
+    /* +0x18 */ TactQueryResult * (*Query)(EncodingHandler * self, TactQueryResult * result_out, const TactRequestDesc * request);
+    /* +0x20 */ int32_t (*GetInfo)(const EncodingHandler * self, EncodingInfo * info_out);
+    /* +0x28 */ int32_t (*GetEKeys)(EncodingHandler * self, const Key24 * ckey, uint64_t * content_size_out, Key24 * ekeys_out, size_t ekeys_cap, size_t * ekey_count_out);
+    /* +0x30 */ int32_t (*GetESpec)(EncodingHandler * self, const Key24 * ekey, char * espec_out, size_t espec_cap, size_t * espec_len_out, uint64_t * encoded_size_out);
+    /* +0x38 */ int32_t (*GetESpan)(EncodingHandler * self, const Key24 * ekey, const TactSpan * in_span, TactSpan * out_span, uint32_t flags, tactRequestContext * ctx);
+    /* +0x40 */ int32_t (*GetCKeys)(EncodingHandler * self, const Key24 * ekeys, Key24 * ckeys_out, size_t count);
 };
+```
+<!-- /generated: struct:EncodingHandlerVtbl -->
 
+<!-- generated: struct:EncodingHandlerParams -->
+```c
 struct EncodingHandlerParams {          // 120 bytes (0x78)
-    /* +0x000 */ tactIQueryHandler * owner;
-    /* +0x008 */ Key24            ckey;
-    /* +0x020 */ Key24            ekey;
-    /* +0x038 */ uint8_t          use_read_pool;
-    /* +0x039 */ uint8_t          _pad[7];
-    /* +0x040 */ tactKeyService * key_service;
-    /* +0x048 */ tactIEKeyFilter * ekey_filter;
-    /* +0x050 */ uint32_t         decoder_param;
-    /* +0x054 */ uint32_t         _pad;
-    /* +0x058 */ uint64_t         table_total_size;
-    /* +0x060 */ uint64_t         table_encoded_size;
-    /* +0x068 */ uint64_t         block_cache_limit;
-    /* +0x070 */ uint8_t          decoder_flag;
-    /* +0x071 */ uint8_t          _pad[7];
+    /* +0x00 */ tactIQueryHandler * owner;
+    /* +0x08 */ Key24            ckey;
+    /* +0x20 */ Key24            ekey;
+    /* +0x38 */ uint8_t          use_read_pool;
+    /* +0x39 */ uint8_t          _pad_39[7];
+    /* +0x40 */ tactKeyService * key_service;
+    /* +0x48 */ tactIEKeyFilter * ekey_filter;
+    /* +0x50 */ uint32_t         decoder_param;
+    /* +0x54 */ uint32_t         _pad_54;
+    /* +0x58 */ uint64_t         table_total_size;
+    /* +0x60 */ uint64_t         table_encoded_size;
+    /* +0x68 */ uint64_t         block_cache_limit;
+    /* +0x70 */ uint8_t          decoder_flag;
+    /* +0x71 */ uint8_t          _pad_71[7];
 };
+```
+<!-- /generated: struct:EncodingHandlerParams -->
 
+<!-- generated: struct:EncodingInfo -->
+```c
 struct EncodingInfo {                   // 80 bytes (0x50)
-    /* +0x000 */ uint64_t         ckey_size;
-    /* +0x008 */ uint64_t         ekey_size;
-    /* +0x010 */ uint64_t         total_size;
-    /* +0x018 */ const char *     trailing_espec;
-    /* +0x020 */ Key24            ckey;
-    /* +0x038 */ Key24            ekey;
+    /* +0x00 */ uint64_t         ckey_size;
+    /* +0x08 */ uint64_t         ekey_size;
+    /* +0x10 */ uint64_t         total_size;
+    /* +0x18 */ const char *     trailing_espec;
+    /* +0x20 */ Key24            ckey;
+    /* +0x38 */ Key24            ekey;
 };
+```
+<!-- /generated: struct:EncodingInfo -->
 
+<!-- generated: struct:EncodingHandlerImpl -->
+```c
 struct EncodingHandlerImpl {            // 2088 bytes (0x828)
     /* +0x000 */ SRWLOCK          lock;
-    /* +0x008 */ tactIQueryHandler * owner;  // query handler that stores the encoded data
+    /* +0x008 */ tactIQueryHandler * owner;           // storage handler: encoded data is read from it and written to it
     /* +0x010 */ Key24            ckey;
     /* +0x028 */ Key24            ekey;
     /* +0x040 */ uint64_t         table_total_size;
@@ -498,81 +595,110 @@ struct EncodingHandlerImpl {            // 2088 bytes (0x828)
     /* +0x058 */ uint64_t         lru_tick;
     /* +0x060 */ uint8_t          use_read_pool;
     /* +0x061 */ uint8_t          decoder_flag;
-    /* +0x062 */ uint8_t          _pad[6];
+    /* +0x062 */ uint8_t          _pad_62[6];
     /* +0x068 */ EncodingFileReadState * read_pool;
     /* +0x070 */ EncodingFileWriteState write_states[8];
-    /* +0x5F0 */ tactKeyService * key_service;  // see blte.md, key-service link
-    /* +0x5F8 */ tactIEKeyFilter * ekey_filter;  // optional candidate filter; opaque
+    /* +0x5F0 */ tactKeyService * key_service;        // key source for encrypted chunks, passed to decoders and encoders; see blte.md
+    /* +0x5F8 */ tactIEKeyFilter * ekey_filter;       // optional; may remove EKeys from the candidate list before they are tried
     /* +0x600 */ uint64_t         owner_id;
     /* +0x608 */ EncodingCKeyHint hints[16];
     /* +0x808 */ uint64_t         hint_count;
     /* +0x810 */ SRWLOCK          hint_lock;
     /* +0x818 */ uint32_t         decoder_param;
-    /* +0x81C */ uint8_t          _pad[4];
-    /* +0x820 */ uint64_t         block_cache_limit;  // default 512 KiB; 0 disables the block-tail cache
-};
-
-struct EncodingCKeyHint {               // 32 bytes (0x20)
-    /* +0x000 */ Key24            ckey;
-    /* +0x018 */ uint64_t         ekey_index;
-};
-
-struct TactQueryState {                 // 8 bytes (0x8)
-    /* +0x000 */ (object header, 8 bytes)  // modeled shared prefix; no claim about the complete base class
-};
-
-struct TactQueryStateVtbl {             // 16 bytes (0x10)
-    /* +0x000 */ tactQueryState *(fastcall *)(struct tactQueryState *self, unsigned int flags) deleting_dtor;
-    /* +0x008 */ void (fastcall *)(struct tactQueryState *self) DeleteThis;
-};
-
-struct EncodingFileState {              // 120 bytes (0x78)
-    /* +0x000 */ TactQueryState   base;
-    /* +0x008 */ uint32_t         refcount;  // 32-bit intrusive count
-    /* +0x00C */ uint32_t         _pad;
-    /* +0x010 */ uint32_t         in_use;
-    /* +0x014 */ Key24            ckey;
-    /* +0x02C */ Key24            ekey;
-    /* +0x044 */ uint8_t          _pad[4];
-    /* +0x048 */ uint8_t *        buffer;
-    /* +0x050 */ uint64_t         capacity;
-    /* +0x058 */ uint64_t         filled;
-    /* +0x060 */ uint64_t         tick;
-    /* +0x068 */ uint8_t          busy;
-    /* +0x069 */ uint8_t          _pad[7];
-    /* +0x070 */ SRWLOCK          lock;
-};
-
-struct EncodingFileReadState {          // 184 bytes (0xB8)
-    /* +0x000 */ EncodingFileState base;
-    /* +0x078 */ uint64_t         encoded_size;
-    /* +0x080 */ uint8_t          flag_80;  // size-query fallback taken (status 3) or stored size compared; not an independent "size known" flag
-    /* +0x081 */ uint8_t          _pad[7];
-    /* +0x088 */ uint64_t         window_start;
-    /* +0x090 */ BlteDecoder *    decoder;
-    /* +0x098 */ uint8_t *        cache_buf;
-    /* +0x0A0 */ uint64_t         cache_start;
-    /* +0x0A8 */ uint64_t         cache_capacity;
-    /* +0x0B0 */ uint64_t         cache_len;
-};
-
-struct EncodingFileWriteState {         // 176 bytes (0xB0)
-    /* +0x000 */ EncodingFileState base;
-    /* +0x078 */ uint64_t         field_78;  // zeroed by Init; use not traced
-    /* +0x080 */ uint64_t         field_80;
-    /* +0x088 */ uint64_t         write_offset;
-    /* +0x090 */ uint64_t         field_90;
-    /* +0x098 */ uint64_t         field_98;
-    /* +0x0A0 */ BlteEncoder *    encoder;
-    /* +0x0A8 */ uint8_t          flag_A8;
-    /* +0x0A9 */ uint8_t          _pad[7];
-};
-
-struct TactNamedSlice {                 // 24 bytes (0x18)
-    /* +0x000 */ const char *     name;
-    /* +0x008 */ ByteSlice        value;
+    /* +0x81C */ uint8_t          _pad_81C[4];
+    /* +0x820 */ uint64_t         block_cache_limit;  // largest rest of a decoded block to keep, in bytes; default 512 KiB, 0 disables this cache
 };
 ```
+<!-- /generated: struct:EncodingHandlerImpl -->
+
+<!-- generated: struct:EncodingCKeyHint -->
+```c
+struct EncodingCKeyHint {               // 32 bytes (0x20)
+    /* +0x00 */ Key24            ckey;
+    /* +0x18 */ uint64_t         ekey_index;
+};
+```
+<!-- /generated: struct:EncodingCKeyHint -->
+
+<!-- generated: struct:TactQueryState -->
+```c
+struct TactQueryState {                 // 8 bytes (0x8)
+    /* +0x00 */ (object header, 8 bytes)
+};
+```
+<!-- /generated: struct:TactQueryState -->
+
+<!-- generated: struct:TactQueryStateVtbl -->
+```c
+struct TactQueryStateVtbl {             // 16 bytes (0x10)
+    /* +0x00 */ TactQueryState * (*deleting_dtor)(TactQueryState * self, uint32_t flags);
+    /* +0x08 */ void (*DeleteThis)(TactQueryState * self);
+};
+```
+<!-- /generated: struct:TactQueryStateVtbl -->
+
+<!-- generated: struct:EncodingFileState -->
+```c
+struct EncodingFileState {              // 120 bytes (0x78)
+    /* +0x00 */ TactQueryState   base;
+    /* +0x08 */ uint32_t         refcount;  // 32-bit; the state is deleted when it reaches 0
+    /* +0x0C */ uint32_t         _pad_C;
+    /* +0x10 */ uint32_t         in_use;
+    /* +0x14 */ Key24            ckey;
+    /* +0x2C */ Key24            ekey;
+    /* +0x44 */ uint8_t          _pad_44[4];
+    /* +0x48 */ uint8_t *        buffer;
+    /* +0x50 */ uint64_t         capacity;
+    /* +0x58 */ uint64_t         filled;
+    /* +0x60 */ uint64_t         tick;
+    /* +0x68 */ uint8_t          busy;
+    /* +0x69 */ uint8_t          _pad_69[7];
+    /* +0x70 */ SRWLOCK          lock;
+};
+```
+<!-- /generated: struct:EncodingFileState -->
+
+<!-- generated: struct:EncodingFileReadState -->
+```c
+struct EncodingFileReadState {          // 184 bytes (0xB8)
+    /* +0x00 */ EncodingFileState base;
+    /* +0x78 */ uint64_t         encoded_size;
+    /* +0x80 */ uint8_t          size_checked;  // 1 once encoded_size matched the stored size, or storage could not report a size (status 3)
+    /* +0x81 */ uint8_t          _pad[7];
+    /* +0x88 */ uint64_t         window_start;
+    /* +0x90 */ BlteDecoder *    decoder;
+    /* +0x98 */ uint8_t *        cache_buf;
+    /* +0xA0 */ uint64_t         cache_start;
+    /* +0xA8 */ uint64_t         cache_capacity;
+    /* +0xB0 */ uint64_t         cache_len;
+};
+```
+<!-- /generated: struct:EncodingFileReadState -->
+
+<!-- generated: struct:EncodingFileWriteState -->
+```c
+struct EncodingFileWriteState {         // 176 bytes (0xB0)
+    /* +0x00 */ EncodingFileState base;
+    /* +0x78 */ uint64_t         content_size;    // decoded size of the file being written
+    /* +0x80 */ uint64_t         encoded_size;    // expected encoded size from the table; writing more fails with status 16
+    /* +0x88 */ uint64_t         write_offset;    // decoded bytes consumed so far
+    /* +0x90 */ uint64_t         encoded_offset;  // storage offset of the next encoded write; starts after the header
+    /* +0x98 */ uint64_t         header_size;     // size of the encoder's header
+    /* +0xA0 */ BlteEncoder *    encoder;
+    /* +0xA8 */ uint8_t          allocated;       // set with the first storage write, the one that also allocates
+    /* +0xA9 */ uint8_t          _pad[7];
+};
+```
+<!-- /generated: struct:EncodingFileWriteState -->
+
+<!-- generated: struct:TactNamedSlice -->
+```c
+struct TactNamedSlice {                 // 24 bytes (0x18)
+    /* +0x00 */ const char *     name;
+    /* +0x08 */ ByteSlice        value;
+};
+```
+<!-- /generated: struct:TactNamedSlice -->
 
 ## Other readers
 

@@ -28,7 +28,7 @@ One shared lookup routine implements it.
   - A value is split on whitespace into tokens. Extra tokens are ignored; too few is an error.
   - **Hash token:** a non-empty, even run of hex digits (either case), at most 46 digits. It is stored as `{u8 len; u8 data[23]}`.
     Non-hex bytes after the digits are ignored.
-  - **Size token:** unsigned decimal digits with no overflow check. Bytes after the digits are ignored.
+  - **Size token:** unsigned decimal digits. Bytes after the digits are ignored.
 
 ## Build config keys (C)
 
@@ -96,7 +96,7 @@ clear-entry-list helper).
 | 5 | `name` (+0x50, heap copy) | - |
 | 6 + 4i ... 9 + 4i | `records[i]` (+0x58, count +0x60): `PatchConfigRecord` (64 B) `base_ekey`, `base_size`, `patch_ekey`, `patch_size` | `invalid base file E-key / base file size / patch key / patch size ... record %d` |
 
-The real files have 10-22 tokens per line (1-4 records); the code has no upper bound.
+The real files have 10-22 tokens per line (1-4 records).
 
 ## Functions (5.0.15.96921)
 
@@ -119,7 +119,7 @@ Prototypes of the config readers. Lookups return -1 (syntax error), 0 (absent) o
 | `CdnConfig_Parse` | `tact__CdnConfig__Parse` | `bool CdnConfig_Parse(CdnConfig * cfg, const char * buf, size_t size);` |
 | `CdnConfig_SetArchives` | `tact__CdnConfig__SetArchives` | `void CdnConfig_SetArchives(CdnConfig * cfg, const Key24 * hashes, const uint64_t * sizes, size_t count, bool patch);` |
 | `PatchConfig_Parse` | `tact__PatchConfig__Parse` | `bool PatchConfig_Parse(PatchConfig * out, const char * buf, size_t size, const Key24 * config_key);` |
-| `Key24_CopyFrom` | `tact__Key24__CopyFrom` | `Key24 * Key24_CopyFrom(Key24 * dst, const ByteSlice * src);` — length not checked against 23 |
+| `Key24_CopyFrom` | `tact__Key24__CopyFrom` | `Key24 * Key24_CopyFrom(Key24 * dst, const ByteSlice * src);` |
 | `Key24_FromSlice` | `tact__Key24__FromSlice` | `Key24 * Key24_FromSlice(Key24 * out, const ByteSlice * slice);` |
 | `PatchConfig_ClearEntryList` | `tact__PatchConfig__ClearEntryList` | `void PatchConfig_ClearEntryList(PatchConfigEntryList * list);` |
 | `PatchConfigEntry_Init` | `tact__PatchEntry__Ctor` | `void PatchConfigEntry_Init(PatchConfigEntry * entry);` |
@@ -143,6 +143,7 @@ and frees each one whose buffer it owns.
 Layouts as observed on 5.0.15.96921. `Key24` is the 24-byte key object (1-byte length, 23 data bytes) described in
 [encoding-table.md](encoding-table.md).
 
+<!-- generated: struct:BuildConfig -->
 ```c
 struct BuildConfig {                    // 488 bytes (0x1E8)
     /* +0x000 */ Key24            self_key;
@@ -164,106 +165,151 @@ struct BuildConfig {                    // 488 bytes (0x1E8)
     /* +0x1E0 */ uint8_t          plain_data_mode;
     /* +0x1E1 */ uint8_t          _pad[7];
 };
+```
+<!-- /generated: struct:BuildConfig -->
 
+<!-- generated: struct:CdnConfig -->
+```c
 struct CdnConfig {                      // 200 bytes (0xC8)
-    /* +0x000 */ Key24            self_key;
-    /* +0x018 */ Key24 *          archives;
-    /* +0x020 */ uint64_t *       archive_sizes;
-    /* +0x028 */ uint64_t         archive_count;
-    /* +0x030 */ Key24 *          patch_archives;
-    /* +0x038 */ uint64_t *       patch_archive_sizes;
-    /* +0x040 */ uint64_t         patch_archive_count;
-    /* +0x048 */ Key24            archive_group;
-    /* +0x060 */ Key24            patch_archive_group;
-    /* +0x078 */ uint64_t         archive_group_index_size;
-    /* +0x080 */ uint64_t         patch_archive_group_index_size;
-    /* +0x088 */ Key24            file_index;
-    /* +0x0A0 */ uint64_t         file_index_size;
-    /* +0x0A8 */ Key24            patch_file_index;
-    /* +0x0C0 */ uint64_t         patch_file_index_size;
+    /* +0x00 */ Key24            self_key;
+    /* +0x18 */ Key24 *          archives;
+    /* +0x20 */ uint64_t *       archive_sizes;
+    /* +0x28 */ uint64_t         archive_count;
+    /* +0x30 */ Key24 *          patch_archives;
+    /* +0x38 */ uint64_t *       patch_archive_sizes;
+    /* +0x40 */ uint64_t         patch_archive_count;
+    /* +0x48 */ Key24            archive_group;
+    /* +0x60 */ Key24            patch_archive_group;
+    /* +0x78 */ uint64_t         archive_group_index_size;
+    /* +0x80 */ uint64_t         patch_archive_group_index_size;
+    /* +0x88 */ Key24            file_index;
+    /* +0xA0 */ uint64_t         file_index_size;
+    /* +0xA8 */ Key24            patch_file_index;
+    /* +0xC0 */ uint64_t         patch_file_index_size;
 };
 ```
+<!-- /generated: struct:CdnConfig -->
 
+<!-- generated: struct:PatchConfig -->
 ```c
 struct PatchConfig {                    // 40 bytes (0x28)
-    /* +0x000 */ Key24            patch;
-    /* +0x018 */ PatchConfigEntry * entries;
-    /* +0x020 */ uint64_t         entry_count;
-};
-
-struct PatchConfigEntry {               // 104 bytes (0x68)
-    /* +0x000 */ char             type_name[16];
-    /* +0x010 */ Key24            target_ckey;
-    /* +0x028 */ uint64_t         target_csize;
-    /* +0x030 */ Key24            target_ekey;
-    /* +0x048 */ uint64_t         target_esize;
-    /* +0x050 */ char *           name;
-    /* +0x058 */ PatchConfigRecord * records;
-    /* +0x060 */ uint64_t         record_count;
-};
-
-struct PatchConfigRecord {              // 64 bytes (0x40)
-    /* +0x000 */ Key24            base_ekey;
-    /* +0x018 */ uint64_t         base_size;
-    /* +0x020 */ Key24            patch_ekey;
-    /* +0x038 */ uint64_t         patch_size;
-};
-
-struct PatchConfigEntryList {           // 24 bytes (0x18)
-    /* +0x000 */ PatchConfigEntryNode * first;
-    /* +0x008 */ PatchConfigEntryNode * last;
-    /* +0x010 */ uint64_t         count;
-};
-
-struct PatchConfigEntryNode {           // 120 bytes (0x78)
-    /* +0x000 */ PatchConfigEntryNode * next;
-    /* +0x008 */ PatchConfigEntryNode * prev;
-    /* +0x010 */ PatchConfigEntry entry;
+    /* +0x00 */ Key24            patch;
+    /* +0x18 */ PatchConfigEntry * entries;
+    /* +0x20 */ uint64_t         entry_count;
 };
 ```
+<!-- /generated: struct:PatchConfig -->
+
+<!-- generated: struct:PatchConfigEntry -->
+```c
+struct PatchConfigEntry {               // 104 bytes (0x68)
+    /* +0x00 */ char             type_name[16];
+    /* +0x10 */ Key24            target_ckey;
+    /* +0x28 */ uint64_t         target_csize;
+    /* +0x30 */ Key24            target_ekey;
+    /* +0x48 */ uint64_t         target_esize;
+    /* +0x50 */ char *           name;
+    /* +0x58 */ PatchConfigRecord * records;
+    /* +0x60 */ uint64_t         record_count;
+};
+```
+<!-- /generated: struct:PatchConfigEntry -->
+
+<!-- generated: struct:PatchConfigRecord -->
+```c
+struct PatchConfigRecord {              // 64 bytes (0x40)
+    /* +0x00 */ Key24            base_ekey;
+    /* +0x18 */ uint64_t         base_size;
+    /* +0x20 */ Key24            patch_ekey;
+    /* +0x38 */ uint64_t         patch_size;
+};
+```
+<!-- /generated: struct:PatchConfigRecord -->
+
+<!-- generated: struct:PatchConfigEntryList -->
+```c
+struct PatchConfigEntryList {           // 24 bytes (0x18)
+    /* +0x00 */ PatchConfigEntryNode * first;
+    /* +0x08 */ PatchConfigEntryNode * last;
+    /* +0x10 */ uint64_t         count;
+};
+```
+<!-- /generated: struct:PatchConfigEntryList -->
+
+<!-- generated: struct:PatchConfigEntryNode -->
+```c
+struct PatchConfigEntryNode {           // 120 bytes (0x78)
+    /* +0x00 */ PatchConfigEntryNode * next;
+    /* +0x08 */ PatchConfigEntryNode * prev;
+    /* +0x10 */ PatchConfigEntry entry;
+};
+```
+<!-- /generated: struct:PatchConfigEntryNode -->
 
 `entries` is a heap array with its 8-byte element-count cookie at -8. The list head is the circular sentinel: an empty list
 points both links at the head itself, and the head is only 24 bytes, so a link that equals the head must not be read as a
 node (there is no `entry` behind it). New nodes are pushed at the front; the parser copies entries out from `last` through
 `prev`, which is insertion order.
 
+<!-- generated: struct:Key24Vec -->
 ```c
 struct Key24Vec {                       // 24 bytes (0x18)
-    /* +0x000 */ Key24 *          data;
-    /* +0x008 */ uint64_t         count;
-    /* +0x010 */ uint64_t         cap_flags;
-};
-
-struct U64Vec {                         // 24 bytes (0x18)
-    /* +0x000 */ uint64_t *       data;
-    /* +0x008 */ uint64_t         count;
-    /* +0x010 */ uint64_t         cap_flags;
-};
-
-struct TactString {                     // 24 bytes (0x18)
-    /* +0x000 */ char *           data;
-    /* +0x008 */ uint64_t         len;
-    /* +0x010 */ uint64_t         cap_flags;
-};
-
-struct ByteSlice {                      // 16 bytes (0x10)
-    /* +0x000 */ const uint8_t *  data;
-    /* +0x008 */ size_t           size;
-};
-
-struct ArmadilloKey {                   // 36 bytes (0x24)
-    /* +0x000 */ uint8_t          key[32];
-    /* +0x020 */ uint32_t         len;
-};
-
-struct TactFormatContext {              // 40 bytes (0x28)
-    /* +0x000 */ TactFormatContext * parent;
-    /* +0x008 */ const char *     fmt;
-    /* +0x010 */ char *           buf;
-    /* +0x018 */ uint64_t         cap;
-    /* +0x020 */ uint64_t         len;
+    /* +0x00 */ Key24 *          data;
+    /* +0x08 */ uint64_t         count;
+    /* +0x10 */ uint64_t         cap_flags;
 };
 ```
+<!-- /generated: struct:Key24Vec -->
+
+<!-- generated: struct:U64Vec -->
+```c
+struct U64Vec {                         // 24 bytes (0x18)
+    /* +0x00 */ uint64_t *       data;
+    /* +0x08 */ uint64_t         count;
+    /* +0x10 */ uint64_t         cap_flags;
+};
+```
+<!-- /generated: struct:U64Vec -->
+
+<!-- generated: struct:TactString -->
+```c
+struct TactString {                     // 24 bytes (0x18)
+    /* +0x00 */ char *           data;
+    /* +0x08 */ uint64_t         len;
+    /* +0x10 */ uint64_t         cap_flags;
+};
+```
+<!-- /generated: struct:TactString -->
+
+<!-- generated: struct:ByteSlice -->
+```c
+struct ByteSlice {                      // 16 bytes (0x10)
+    /* +0x00 */ const uint8_t *  data;
+    /* +0x08 */ size_t           size;
+};
+```
+<!-- /generated: struct:ByteSlice -->
+
+<!-- generated: struct:ArmadilloKey -->
+```c
+struct ArmadilloKey {                   // 36 bytes (0x24)
+    /* +0x00 */ uint8_t          key[32];
+    /* +0x20 */ uint32_t         len;
+};
+```
+<!-- /generated: struct:ArmadilloKey -->
+
+<!-- generated: struct:TactFormatContext -->
+```c
+struct TactFormatContext {              // 40 bytes (0x28)
+    /* +0x00 */ TactFormatContext * parent;
+    /* +0x08 */ const char *     fmt;
+    /* +0x10 */ char *           buf;
+    /* +0x18 */ uint64_t         cap;
+    /* +0x20 */ uint64_t         len;
+};
+```
+<!-- /generated: struct:TactFormatContext -->
 
 - **`cap_flags`** (vectors and `TactString`): the low 63 bits are the capacity; bit 63 set means the buffer is not owned
   (inline or borrowed) and is never freed. Growing allocates `max(cap + cap/2, n)` and clears bit 63.

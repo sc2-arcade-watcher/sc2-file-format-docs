@@ -55,29 +55,34 @@ Consequences: the lookup, enumeration and reverse-lookup algorithms are marisa's
 | `tail_` (`buf_` + `end_flags_`) | `path_fragments` (fragment bytes + `path_marks`) | label strings of the last level |
 | `next_trie_` | child database | trie holding the (reversed) link strings of this level |
 | `cache_` (12-B `Cache` entries) | hash table (12-B entries, `hash_table_mask`) | direct-mapped edge cache |
-| `num_l1_nodes_` | `field_214` | child count of the root; stop rule of next-trie walks |
+| `num_l1_nodes_` | `field_214` | child count of the root; stop rule of every walk up to the root |
 | config flags (u32) | `Struct10` (`TStruct10`) | `num_tries`, cache size, tail mode, node order |
 | `RankIndex` (12 B) | base value | rank block: `abs_` + packed `rel_` |
 | `BitVector` | `TSparseArray` | bits plus rank/select index |
 
 ### In-memory view (C, offsets of the client's loaded database)
 
+<!-- generated: struct:MarDatabase -->
 ```c
 struct MarDatabase {                    // 1144 bytes (0x478)
-    /* +0x000 */ MarSparseArray   collision_table;  // marisa louds_; BitVector: +16 units, +56 size, +80 ranks, +128 select index
-    /* +0x0D0 */ MarSparseArray   file_name_indexes;  // marisa terminal_flags_; BitVector; +264 = item count (num_1s)
-    /* +0x1A0 */ MarSparseArray   collision_hibits_indexes;  // marisa link_flags_; BitVector
-    /* +0x270 */ MarByteArray     lobits_table;  // marisa bases_; byte array, data at +640, count at +648
-    /* +0x2A0 */ MarBitEntryArray hibits_table;  // marisa extras_; flat vector: +688 data, +720 bits per entry (<= 32), +728 mask, +736 count
-    /* +0x2E8 */ MarPathFragTable path_fragments;  // marisa tail_; NUL- or bit-terminated fragments (end flags at +0x348)
-    /* +0x3E8 */ MarDatabase *    child_db;  // marisa next_trie_; nested database for long fragments, loaded recursively
-    /* +0x3F0 */ MarHashArray     hash_table;  // marisa cache_; 12-B entries {parent, child, link}; data +1024, count +1032
-    /* +0x420 */ uint64_t         hash_table_mask;  // marisa cache_mask; count - 1
-    /* +0x428 */ uint64_t         num_l1_nodes;
-    /* +0x430 */ MarConfig        config;  // decoded config word: {u64 num_tries (default 3); u32 cache 512; u32 tail 4096; u32 order 0x20000}
-    /* +0x448 */ MarMapView       map_view;  // previously reader_state: client-internal byte-stream state
+    /* +0x000 */ MarSparseArray   collision_table;           // trie shape as LOUDS bits: a node's children are the run of ones after its zero bit (louds_ in marisa-trie)
+    /* +0x0D0 */ MarSparseArray   file_name_indexes;         // bit set = the node ends a name; ones before it = item id; valid_count = number of names (terminal_flags_ in marisa-trie)
+    /* +0x1A0 */ MarSparseArray   collision_hibits_indexes;  // bit set = the node's label is a link, not a single byte (link_flags_ in marisa-trie)
+    /* +0x270 */ MarByteArray     lobits_table;              // one byte per node: the label, or the low 8 bits of its link (bases_ in marisa-trie)
+    /* +0x2A0 */ MarBitEntryArray hibits_table;              // per link node: the link's bits above the low 8, packed in entries of at most 32 bits (extras_ in marisa-trie)
+    /* +0x2E8 */ MarPathFragTable path_fragments;            // label strings, each ended by a NUL or, when path_marks is not empty, by a set mark bit (tail_ in marisa-trie)
+    /* +0x3E8 */ MarDatabase *    child_db;                  // next trie, which holds the link strings; read only when there are links and no fragments (next_trie_ in marisa-trie)
+    /* +0x3F0 */ MarHashArray     hash_table;                // edge cache; slot = (node ^ node << 5 ^ char) & mask, in a next trie node & mask (cache_ in marisa-trie)
+    /* +0x420 */ uint64_t         hash_table_mask;           // hash_table entry count - 1
+    /* +0x428 */ uint64_t         num_l1_nodes;              // highest node id directly under the root; the walk from a node up to the root stops there
+    /* +0x430 */ MarConfig        config;                    // decoded config word; defaults: 3 tries, cache 512, tail 4096, order 0x20000
+    /* +0x448 */ MarMapView       map_view;                  // read position in the MAR image, taken over from the loader; filled only in the top-level database
 };
 ```
+<!-- /generated: struct:MarDatabase -->
+
+The three bit vectors are `MarSparseArray` objects; that type and the other array types are under
+[In-memory types](#in-memory-types-501596921).
 
 Load checks (C): the cache byte count is a multiple of 12, 8-byte alignment padding is consumed; the config word must have
 `mask & 0xFFF00000 == 0` and its fields in the allowed sets (`0xF80` ∈ {0, 128 … 2048}, `0xF000` ∈ {0, 4096, 8192},
@@ -141,52 +146,82 @@ bit_vector      := block<u32>     units                 (item bits)
                    block<u32>     select1s
 ```
 
+<!-- generated: struct:MarHashEntry -->
 ```c
 struct MarHashEntry {                   // 12 bytes (0xC)
-    /* +0x000 */ uint32_t         parent_node;
-    /* +0x004 */ uint32_t         child_node;
-    /* +0x008 */ uint32_t         link;  // 0xFFFFFFxx = single character xx; else a link (next-trie node id or tail offset) (C)
-};
-struct MarBaseValue {                   // 12 bytes (0xC)
-    /* +0x000 */ uint32_t         base;  // ones before this 512-bit block
-    /* +0x004 */ uint32_t         packed[2];  // ones before 64-bit sub-block k of the block, k = 1..7: rel1 = p0 & 0x7F, rel2 = p0 >> 7 & 0xFF, rel3 = p0 >> 15 & 0xFF, rel4 = p0 >> 23, rel5 = p1 & 0x1FF, rel6 = p1 >> 9 & 0x1FF, rel7 = p1 >> 18 & 0x1FF
+    /* +0x00 */ uint32_t         parent_node;
+    /* +0x04 */ uint32_t         child_node;
+    /* +0x08 */ uint32_t         link;  // 0xFFFFFFxx = the single character xx; otherwise a node id in the next trie, or an offset into the fragments when there is none
 };
 ```
+<!-- /generated: struct:MarHashEntry -->
+
+<!-- generated: bytes:MarHashEntry -->
+<img src="img/bytes/MarHashEntry.svg" alt="Byte map of MarHashEntry">
+
+<!-- /generated: bytes:MarHashEntry -->
+
+<!-- generated: struct:MarBaseValue -->
+```c
+struct MarBaseValue {                   // 12 bytes (0xC)
+    /* +0x00 */ uint32_t         base;       // number of ones before this 512-bit block
+    /* +0x04 */ uint32_t         packed[2];  // ones in the block before its 64-bit part k = 1..7: [0] bits 0-6, 7-14, 15-22, 23-31; [1] bits 0-8, 9-17, 18-26
+};
+```
+<!-- /generated: struct:MarBaseValue -->
+
+<!-- generated: bytes:MarBaseValue -->
+<img src="img/bytes/MarBaseValue.svg" alt="Byte map of MarBaseValue">
+
+<!-- /generated: bytes:MarBaseValue -->
+
+`packed` holds seven running counts. With `p0 = packed[0]` and `p1 = packed[1]`, the ones before 64-bit part k of the block are:
+
+| k | Count | k | Count |
+|---|---|---|---|
+| 1 | `p0 & 0x7F` | 5 | `p1 & 0x1FF` |
+| 2 | `p0 >> 7 & 0xFF` | 6 | `p1 >> 9 & 0x1FF` |
+| 3 | `p0 >> 15 & 0xFF` | 7 | `p1 >> 18 & 0x1FF` |
+| 4 | `p0 >> 23` | | |
 
 **Next tries.** When the label strings of a trie are themselves stored as a trie, its tail is empty and a
 complete nested `trie` follows the tail (recursive; C). In 98745 the full-name MAR (kind 2) has a next trie that has a
 next trie of its own (D).
 
-**Config word.** The loader rejects bits `0xFFF00000` and checks the fields `0x7F`, `0xF80` ∈ {0, 128 … 2048},
-`0xF000` ∈ {0, 4096, 8192}, `0xF0000` ∈ {0, 0x10000, 0x20000} (error 5), with defaults 3 / 512 / 4096 / 0x20000. 98745 uses
-`135169` (MAR0, MAR1), `135173` (MAR2) and `135172` (its first next trie) (D). The decoded form is marisa's `Config` (24 B, C):
+**Config word.** The loader rejects bits `0xFFF00000` and checks the fields `0xF80` ∈ {0, 128, 256, 512, 1024, 2048},
+`0xF000` ∈ {0, 4096, 8192} and `0xF0000` ∈ {0, 0x10000, 0x20000} (error 5); `0x7F` takes any value. A field of 0 means its default: 3 / 512 / 4096 / 0x20000. 98745 uses
+`135169` (MAR0, MAR1), `135173` (MAR2) and `135172` (its first next trie) (D). The decoded form is marisa's `Config` (<!-- generated: size:MarConfig -->24<!-- /generated: size:MarConfig --> B, C):
 
+<!-- generated: struct:MarConfig -->
 ```c
 struct MarConfig {                      // 24 bytes (0x18)
-    /* +0x000 */ uint64_t         num_tries;
-    /* +0x008 */ uint32_t         cache_level;
-    /* +0x00C */ uint32_t         tail_mode;
-    /* +0x010 */ uint32_t         node_order;
-    /* +0x014 */ uint32_t         _pad;
+    /* +0x00 */ uint64_t         num_tries;    // config word & 0x7F; 0 means 3
+    /* +0x08 */ uint32_t         cache_level;  // config word & 0xF80: 128, 256, 512, 1024 or 2048; 0 means 512
+    /* +0x0C */ uint32_t         tail_mode;    // config word & 0xF000: 0x1000 or 0x2000; 0 means 0x1000
+    /* +0x10 */ uint32_t         node_order;   // config word & 0xF0000: 0x10000 or 0x20000; 0 means 0x20000
+    /* +0x14 */ uint32_t         _pad;
 };
 ```
+<!-- /generated: struct:MarConfig -->
 
 **Search state (C).** Enumeration is marisa's predictive search:
-- The searcher (48 B) is the `Agent`. It holds the result key and id.
-- The search state (112 B) is the `State`: `path` (key buffer, +0x00), `stops` (history, +0x30), `node_index` (+0x60),
+- The searcher (`MarSearcher`, <!-- generated: size:MarSearcher -->48<!-- /generated: size:MarSearcher --> B) is the `Agent`. It holds the result key and id.
+- The search state (`MarSearchState`, <!-- generated: size:MarSearchState -->112<!-- /generated: size:MarSearchState --> B) is the `State`: `path` (key buffer, +0x00), `stops` (history, +0x30), `node_index` (+0x60),
   `path_length` (query position, +0x64), `stop_index` (history position, +0x68) and `phase` (+0x6C).
-- `phase`: 0 init (reset when a mask or index is set on the searcher), 2 running (resume the walk), 4 done (returns at once).
+- `phase` (`MarSearchPhase`): 0 init (reset when a mask or index is set on the searcher), 2 running (resume the walk), 4 done (returns at once).
   Values 1 and 3 are not used.
 
+<!-- generated: struct:MarSearchHistory -->
 ```c
 struct MarSearchHistory {               // 20 bytes (0x14)
-    /* +0x000 */ uint32_t         node_id;
-    /* +0x004 */ uint32_t         louds_pos;
-    /* +0x008 */ uint32_t         key_pos;
-    /* +0x00C */ uint32_t         link_id;
-    /* +0x010 */ uint32_t         key_id;
+    /* +0x00 */ uint32_t         node_id;
+    /* +0x04 */ uint32_t         louds_pos;
+    /* +0x08 */ uint32_t         key_pos;
+    /* +0x0C */ uint32_t         link_id;
+    /* +0x10 */ uint32_t         key_id;
 };
 ```
+<!-- /generated: struct:MarSearchHistory -->
 
 **Errors** (returned by the MAR loader, C): 1 no buffer, 2 null buffer with a non-zero size, 9 read past the end, 5 bad config word, 6 new next trie equals the old one, 7 table too large, 8 next-trie allocation
 failed, 10 malformed (size not a multiple, count out of range, bad `MAR\0` signature).
@@ -311,14 +346,16 @@ root, I = marisa's builder, not read from the client.
   sub-block of the block, sub-blocks past the end carry the running count. `select1s` / `select0s`: the bit index of ones /
   zeros number 0, 512, 1024 …, then the bit count. Which select arrays are present: top-level `louds_` both, next-trie `louds_`
   `select1s` only, `terminal_flags_` `select1s` only, `link_flags_` and the tail end flags none. The client reads `select0` of the
-  top-level `louds_` (`find_child`) and `select1` of `louds_` (parent step, `match_`) (C).
+  top-level `louds_` (`find_child`, enumeration), `select1` of `louds_` at every level (parent step, `match_` and reverse lookup) and
+  `select1` of the top-level `terminal_flags_` (reverse lookup: item id to node) (C).
 - **Config word** = `0x21000 | num_tries` at every level in 98745 (normal cache, text tail, weight order; D). The loader also
   accepts label order `0x10000` and binary tail `0x2000` (C); the lookup functions above never read the order field (C).
 - **`num_tries`** = levels from this one down (5 … 1 in MAR2). A level has a next trie iff `link_flags_` has ones and the tail is
   empty (C, the stream rule); the deepest level keeps its fragments in the tail. marisa sends the link strings of a level to the
   next trie reversed when `num_tries > 1`, else to the tail (I).
-- **`num_l1_nodes_`**: the root's child count (I; 98745: 3, 19, 3 at top level, 65–72 in MAR2's next tries, D). Only
-  next tries use it, as the `match_` stop rule (C); a wrong value there breaks every lookup through that level.
+- **`num_l1_nodes_`**: the root's child count (I; 98745: 3, 19, 3 at top level, 65–72 in MAR2's next tries, D). It is
+  the stop rule of every walk up to the root (C): `match_` in next tries, and reverse lookup (item id to name) in the top-level
+  database. A wrong value breaks those lookups.
 - **Cache**: a power of two (`mask = n - 1`, C), at least 256 entries at top level (rule above). Every slot must hold a real edge
   `{parent, child, link}` with `link` = the child's full link or `0xFFFFFF00 | label`, or an entry that cannot match. An all-zero
   slot is a real hazard: `find_child` at the root (node 0) would take it. In 98745 every slot holds a distinct real edge (0
@@ -405,133 +442,195 @@ The 44 other functions in the same code range are library code (expat, MSVC STL 
 
 The loaded arrays (`MarByteArray`, `MarDwordArray`, `MarHashArray`, `MarBaseValueArray`) are borrowed views into the MAR image (`borrowed` = 1; `owned_buf` / `owned_aux` stay 0 on every observed load path, hence `void *`). `Sha256Ctx` is the context of the SHA-256 helpers (`SHA256_Init`, `SHA256_UpdateCStr`, `SHA256_Update`) that sit with the MAR code.
 
+- `MarCharVec.data_dup` and `MarPathStopVec.data_dup` are copies of `data`; no code that reads them was found.
+- `MarMapView` can describe a mapped file, but the only code that creates one sets it on memory, so `mapped_view` and the two handles
+  stay null.
+
+<!-- generated: struct:MarDbPtr -->
 ```c
 struct MarDbPtr {                       // 8 bytes (0x8)
-    /* +0x000 */ MarDatabase *    db;
+    /* +0x00 */ MarDatabase *    db;
 };
+```
+<!-- /generated: struct:MarDbPtr -->
 
+<!-- generated: struct:MarSearcher -->
+```c
 struct MarSearcher {                    // 48 bytes (0x30)
-    /* +0x000 */ const char *     mask;
-    /* +0x008 */ uint64_t         mask_len;
-    /* +0x010 */ uint64_t         start_index;
-    /* +0x018 */ const char *     found_path;
-    /* +0x020 */ uint32_t         found_len;
-    /* +0x024 */ uint32_t         found_index;
-    /* +0x028 */ MarSearchState * state;
+    /* +0x00 */ const char *     mask;
+    /* +0x08 */ uint64_t         mask_len;
+    /* +0x10 */ uint64_t         start_index;
+    /* +0x18 */ const char *     found_path;
+    /* +0x20 */ uint32_t         found_len;
+    /* +0x24 */ uint32_t         found_index;
+    /* +0x28 */ MarSearchState * state;
 };
+```
+<!-- /generated: struct:MarSearcher -->
 
+<!-- generated: struct:MarSearchState -->
+```c
 struct MarSearchState {                 // 112 bytes (0x70)
-    /* +0x000 */ MarCharVec       path;
-    /* +0x030 */ MarPathStopVec   stops;
-    /* +0x060 */ uint32_t         node_index;
-    /* +0x064 */ uint32_t         path_length;
-    /* +0x068 */ uint32_t         stop_index;
-    /* +0x06C */ MarSearchPhase   phase;
+    /* +0x00 */ MarCharVec       path;
+    /* +0x30 */ MarPathStopVec   stops;
+    /* +0x60 */ uint32_t         node_index;
+    /* +0x64 */ uint32_t         path_length;
+    /* +0x68 */ uint32_t         stop_index;
+    /* +0x6C */ MarSearchPhase   phase;
 };
+```
+<!-- /generated: struct:MarSearchState -->
 
+<!-- generated: enum:MarSearchPhase -->
+```c
 enum MarSearchPhase : uint32_t {
     MAR_SEARCH_INIT = 0,
     MAR_SEARCH_RUNNING = 2,
     MAR_SEARCH_DONE = 4,
 };
+```
+<!-- /generated: enum:MarSearchPhase -->
 
+<!-- generated: struct:MarCharVec -->
+```c
 struct MarCharVec {                     // 48 bytes (0x30)
-    /* +0x000 */ char *           owned_buf;
-    /* +0x008 */ char *           data;
-    /* +0x010 */ char *           data_dup;  // write-only copy of data (set by Reserve / PushBack); never read
-    /* +0x018 */ uint64_t         size;
-    /* +0x020 */ uint64_t         capacity;
-    /* +0x028 */ uint8_t          borrowed;
-    /* +0x029 */ uint8_t          _pad[7];
+    /* +0x00 */ char *           owned_buf;
+    /* +0x08 */ char *           data;
+    /* +0x10 */ char *           data_dup;  // set to the same pointer as data on every reallocation
+    /* +0x18 */ uint64_t         size;
+    /* +0x20 */ uint64_t         capacity;
+    /* +0x28 */ uint8_t          borrowed;
+    /* +0x29 */ uint8_t          _pad[7];
 };
+```
+<!-- /generated: struct:MarCharVec -->
 
+<!-- generated: struct:MarPathStopVec -->
+```c
 struct MarPathStopVec {                 // 48 bytes (0x30)
-    /* +0x000 */ MarSearchHistory * owned_buf;
-    /* +0x008 */ MarSearchHistory * data;
-    /* +0x010 */ MarSearchHistory * data_dup;  // write-only copy of data
-    /* +0x018 */ uint64_t         size;
-    /* +0x020 */ uint64_t         capacity;
-    /* +0x028 */ uint8_t          borrowed;
-    /* +0x029 */ uint8_t          _pad[7];
+    /* +0x00 */ MarSearchHistory * owned_buf;
+    /* +0x08 */ MarSearchHistory * data;
+    /* +0x10 */ MarSearchHistory * data_dup;  // set to the same pointer as data on every reallocation
+    /* +0x18 */ uint64_t         size;
+    /* +0x20 */ uint64_t         capacity;
+    /* +0x28 */ uint8_t          borrowed;
+    /* +0x29 */ uint8_t          _pad[7];
 };
+```
+<!-- /generated: struct:MarPathStopVec -->
 
+<!-- generated: struct:MarMapView -->
+```c
 struct MarMapView {                     // 48 bytes (0x30)
-    /* +0x000 */ const uint8_t *  cursor;
-    /* +0x008 */ void *           mapped_view;  // handle-style field, stays null: the only creator uses SetBuffer on memory
-    /* +0x010 */ uint64_t         remaining;
-    /* +0x018 */ uint64_t         unused_18;  // zeroed by the constructor and SetBuffer, only exchanged by Swap
-    /* +0x020 */ void *           mapping_handle;
-    /* +0x028 */ void *           file_handle;
+    /* +0x00 */ const uint8_t *  cursor;
+    /* +0x08 */ void *           mapped_view;  // base of a mapped file, unmapped by the destructor; null when the view is set on memory
+    /* +0x10 */ uint64_t         remaining;
+    /* +0x18 */ uint64_t         unused_18;    // zeroed by the constructor and SetBuffer; otherwise only swapped
+    /* +0x20 */ void *           mapping_handle;
+    /* +0x28 */ void *           file_handle;
 };
+```
+<!-- /generated: struct:MarMapView -->
 
+<!-- generated: struct:MarSparseArray -->
+```c
 struct MarSparseArray {                 // 208 bytes (0xD0)
-    /* +0x000 */ MarDwordArray    item_bits;
-    /* +0x030 */ uint64_t         total_count;
-    /* +0x038 */ uint64_t         valid_count;
-    /* +0x040 */ MarBaseValueArray base_values;
-    /* +0x070 */ MarDwordArray    select_index0;
-    /* +0x0A0 */ MarDwordArray    select_index1;
+    /* +0x00 */ MarDwordArray    item_bits;
+    /* +0x30 */ uint64_t         total_count;
+    /* +0x38 */ uint64_t         valid_count;
+    /* +0x40 */ MarBaseValueArray base_values;
+    /* +0x70 */ MarDwordArray    select_index0;
+    /* +0xA0 */ MarDwordArray    select_index1;
 };
+```
+<!-- /generated: struct:MarSparseArray -->
 
+<!-- generated: struct:MarPathFragTable -->
+```c
 struct MarPathFragTable {               // 256 bytes (0x100)
     /* +0x000 */ MarByteArray     fragments;
     /* +0x030 */ MarSparseArray   path_marks;
 };
+```
+<!-- /generated: struct:MarPathFragTable -->
 
+<!-- generated: struct:MarByteArray -->
+```c
 struct MarByteArray {                   // 48 bytes (0x30)
-    /* +0x000 */ void *           owned_buf;
-    /* +0x008 */ void *           owned_aux;
-    /* +0x010 */ uint8_t *        data;
-    /* +0x018 */ uint64_t         count;
-    /* +0x020 */ uint64_t         capacity;
-    /* +0x028 */ uint8_t          borrowed;
-    /* +0x029 */ uint8_t          _pad[7];
-};
-
-struct MarDwordArray {                  // 48 bytes (0x30)
-    /* +0x000 */ void *           owned_buf;
-    /* +0x008 */ void *           owned_aux;
-    /* +0x010 */ uint32_t *       data;
-    /* +0x018 */ uint64_t         count;
-    /* +0x020 */ uint64_t         capacity;
-    /* +0x028 */ uint8_t          borrowed;
-    /* +0x029 */ uint8_t          _pad[7];
-};
-
-struct MarHashArray {                   // 48 bytes (0x30)
-    /* +0x000 */ void *           owned_buf;
-    /* +0x008 */ void *           owned_aux;
-    /* +0x010 */ MarHashEntry *   data;
-    /* +0x018 */ uint64_t         count;
-    /* +0x020 */ uint64_t         capacity;
-    /* +0x028 */ uint8_t          borrowed;
-    /* +0x029 */ uint8_t          _pad[7];
-};
-
-struct MarBaseValueArray {              // 48 bytes (0x30)
-    /* +0x000 */ void *           owned_buf;
-    /* +0x008 */ void *           owned_aux;
-    /* +0x010 */ MarBaseValue *   data;
-    /* +0x018 */ uint64_t         count;
-    /* +0x020 */ uint64_t         capacity;
-    /* +0x028 */ uint8_t          borrowed;
-    /* +0x029 */ uint8_t          _pad[7];
-};
-
-struct MarBitEntryArray {               // 72 bytes (0x48)
-    /* +0x000 */ MarDwordArray    data;
-    /* +0x030 */ uint64_t         bits_per_entry;
-    /* +0x038 */ uint32_t         mask;
-    /* +0x03C */ uint32_t         _pad;
-    /* +0x040 */ uint64_t         entry_count;
-};
-
-struct Sha256Ctx {                      // 104 bytes (0x68)
-    /* +0x000 */ uint64_t         bit_count;
-    /* +0x008 */ uint32_t         state[8];
-    /* +0x028 */ uint8_t          buffer[64];
+    /* +0x00 */ void *           owned_buf;
+    /* +0x08 */ void *           owned_aux;
+    /* +0x10 */ uint8_t *        data;
+    /* +0x18 */ uint64_t         count;
+    /* +0x20 */ uint64_t         capacity;
+    /* +0x28 */ uint8_t          borrowed;
+    /* +0x29 */ uint8_t          _pad[7];
 };
 ```
+<!-- /generated: struct:MarByteArray -->
+
+<!-- generated: struct:MarDwordArray -->
+```c
+struct MarDwordArray {                  // 48 bytes (0x30)
+    /* +0x00 */ void *           owned_buf;
+    /* +0x08 */ void *           owned_aux;
+    /* +0x10 */ uint32_t *       data;
+    /* +0x18 */ uint64_t         count;
+    /* +0x20 */ uint64_t         capacity;
+    /* +0x28 */ uint8_t          borrowed;
+    /* +0x29 */ uint8_t          _pad[7];
+};
+```
+<!-- /generated: struct:MarDwordArray -->
+
+<!-- generated: struct:MarHashArray -->
+```c
+struct MarHashArray {                   // 48 bytes (0x30)
+    /* +0x00 */ void *           owned_buf;
+    /* +0x08 */ void *           owned_aux;
+    /* +0x10 */ MarHashEntry *   data;
+    /* +0x18 */ uint64_t         count;
+    /* +0x20 */ uint64_t         capacity;
+    /* +0x28 */ uint8_t          borrowed;
+    /* +0x29 */ uint8_t          _pad[7];
+};
+```
+<!-- /generated: struct:MarHashArray -->
+
+<!-- generated: struct:MarBaseValueArray -->
+```c
+struct MarBaseValueArray {              // 48 bytes (0x30)
+    /* +0x00 */ void *           owned_buf;
+    /* +0x08 */ void *           owned_aux;
+    /* +0x10 */ MarBaseValue *   data;
+    /* +0x18 */ uint64_t         count;
+    /* +0x20 */ uint64_t         capacity;
+    /* +0x28 */ uint8_t          borrowed;
+    /* +0x29 */ uint8_t          _pad[7];
+};
+```
+<!-- /generated: struct:MarBaseValueArray -->
+
+<!-- generated: struct:MarBitEntryArray -->
+```c
+struct MarBitEntryArray {               // 72 bytes (0x48)
+    /* +0x00 */ MarDwordArray    data;
+    /* +0x30 */ uint64_t         bits_per_entry;
+    /* +0x38 */ uint32_t         mask;
+    /* +0x3C */ uint32_t         _pad;
+    /* +0x40 */ uint64_t         entry_count;
+};
+```
+<!-- /generated: struct:MarBitEntryArray -->
+
+<!-- generated: struct:Sha256Ctx -->
+```c
+struct Sha256Ctx {                      // 104 bytes (0x68)
+    /* +0x00 */ uint64_t         bit_count;
+    /* +0x08 */ uint32_t         state[8];
+    /* +0x28 */ uint8_t          buffer[64];
+};
+```
+<!-- /generated: struct:Sha256Ctx -->
 
 ## Measured (98745, D)
 

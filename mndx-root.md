@@ -10,37 +10,93 @@ C = seen in the client's code, I = inferred, D = seen in data.
 
 Little-endian.
 
+<!-- generated: struct:MndxHeader -->
 ```c
 struct MndxHeader {                     // 48 bytes (0x30)
-    /* +0x000 */ char             magic[4];  // "MNDX"; else error 0x2001002C (C)
-    /* +0x004 */ uint32_t         header_version;  // the client accepts <= 2, including 0 (C); CascLib does not check it
-    /* +0x008 */ uint32_t         format_version;  // the client requires != 0, no upper bound, no other use (C); CascLib requires 1..2; 2 in 98745 (D)
-    /* +0x00C */ uint32_t         build_id;  // version 2 only; the client zeroes both for version < 2 (C)
-    /* +0x010 */ uint32_t         build_id2;  // stored, not compared (C); both = data build, 98745 (D)
-    /* +0x014 */ uint32_t         mar_table_offset;
-    /* +0x018 */ uint32_t         mar_count;  // <= 3 (C)
-    /* +0x01C */ uint32_t         mar_entry_size;  // == 20 (C)
-    /* +0x020 */ uint32_t         record_table_offset;
-    /* +0x024 */ uint32_t         record_count;
-    /* +0x028 */ uint32_t         group_count;  // == MAR1 item count (C)
-    /* +0x02C */ uint32_t         record_size;  // == 24 (C)
-};
-
-struct MndxMarEntry {                   // 20 bytes (0x14)
-    /* +0x000 */ uint32_t         kind;  // slot: 0 packages, 1 file paths, 2 full names; other values fail (C)
-    /* +0x004 */ uint64_t         size;  // used as a 64-bit read length and allocation size (C)
-    /* +0x00C */ uint64_t         offset;
-};
-
-struct MndxRecord {                     // 24 bytes (0x18)
-    /* +0x000 */ unsigned int32 : 24 package_index;  // package index (MAR0 item)
-    /* +0x003 */ unsigned int32 : 6 tier;  // tier, 0..63
-    /* +0x003 */ unsigned int32 : 1 unused;  // never set in real data (D)
-    /* +0x003 */ unsigned int32 : 1 last_in_group;  // last record of its group
-    /* +0x004 */ uint8_t          ckey[16];
-    /* +0x014 */ uint32_t         content_size;  // decoded size; never 0 (D)
+    /* +0x00 */ char             magic[4];             // "MNDX"; anything else fails with 0x2001002C
+    /* +0x04 */ uint32_t         header_version;       // 0..2; 0 and 1 mean a 40-byte header without the two build ids
+    /* +0x08 */ uint32_t         format_version;       // must not be 0; no upper limit
+    /* +0x0C */ uint32_t         build_id;             // present only when header_version is 2, otherwise taken as 0
+    /* +0x10 */ uint32_t         build_id2;            // data build number the client reports; present only when header_version is 2, otherwise 0
+    /* +0x14 */ uint32_t         mar_table_offset;     // absolute offset of the MAR table in the root blob
+    /* +0x18 */ uint32_t         mar_count;            // at most 3; all three kinds must be present, so 3 in a valid file
+    /* +0x1C */ uint32_t         mar_entry_size;       // must be 20
+    /* +0x20 */ uint32_t         record_table_offset;  // absolute offset of the records in the root blob
+    /* +0x24 */ uint32_t         record_count;
+    /* +0x28 */ uint32_t         group_count;          // must equal the item count of the file-path MAR (kind 1)
+    /* +0x2C */ uint32_t         record_size;          // must be 24
 };
 ```
+<!-- /generated: struct:MndxHeader -->
+
+<!-- generated: bytes:MndxHeader -->
+<img src="img/bytes/MndxHeader.svg" alt="Byte map of MndxHeader">
+
+<!-- /generated: bytes:MndxHeader -->
+
+The parser stores both build ids without comparing them (C). In 98745 both are the data build number and `format_version` is 2 (D).
+
+A header with `header_version` 0 or 1 has no build ids and is <!-- generated: size:MndxHeaderV1 -->40<!-- /generated: size:MndxHeaderV1 --> bytes long:
+
+<!-- generated: struct:MndxHeaderV1 -->
+```c
+struct MndxHeaderV1 {                   // 40 bytes (0x28)
+    /* +0x00 */ char             magic[4];
+    /* +0x04 */ uint32_t         header_version;
+    /* +0x08 */ uint32_t         format_version;
+    /* +0x0C */ uint32_t         mar_table_offset;
+    /* +0x10 */ uint32_t         mar_count;
+    /* +0x14 */ uint32_t         mar_entry_size;
+    /* +0x18 */ uint32_t         record_table_offset;
+    /* +0x1C */ uint32_t         record_count;
+    /* +0x20 */ uint32_t         group_count;
+    /* +0x24 */ uint32_t         record_size;
+};
+```
+<!-- /generated: struct:MndxHeaderV1 -->
+
+<!-- generated: bytes:MndxHeaderV1 -->
+<img src="img/bytes/MndxHeaderV1.svg" alt="Byte map of MndxHeaderV1">
+
+<!-- /generated: bytes:MndxHeaderV1 -->
+
+<!-- generated: struct:MndxMarEntry -->
+```c
+struct MndxMarEntry {                   // 20 bytes (0x14)
+    /* +0x00 */ uint32_t         kind;    // 0 packages, 1 file paths, 2 full names; any other value fails
+    /* +0x04 */ uint64_t         size;    // bytes of the MAR, which is read whole
+    /* +0x0C */ uint64_t         offset;  // absolute offset of the MAR in the root blob
+};
+```
+<!-- /generated: struct:MndxMarEntry -->
+
+<!-- generated: bytes:MndxMarEntry -->
+<img src="img/bytes/MndxMarEntry.svg" alt="Byte map of MndxMarEntry">
+
+<!-- /generated: bytes:MndxMarEntry -->
+
+The client uses `size` as a 64-bit read length and allocation size (C).
+
+<!-- generated: struct:MndxRecord -->
+```c
+struct MndxRecord {                     // 24 bytes (0x18)
+    /* +0x00 */ uint32_t         package_index : 24;  // item id of the package in the packages MAR (kind 0)
+    /* +0x03 */ uint32_t         tier : 6;            // one value, 0..63; the download pass queues files whose tier is below its threshold
+    /* +0x03 */ uint32_t         unused : 1;          // not part of the tier (mask 0x3F) or of the group-end test (sign bit)
+    /* +0x03 */ uint32_t         last_in_group : 1;   // set on the last record of a group
+    /* +0x04 */ uint8_t          ckey[16];
+    /* +0x14 */ uint32_t         content_size;        // decoded file size in bytes; reads of the opened file end there
+};
+```
+<!-- /generated: struct:MndxRecord -->
+
+<!-- generated: bytes:MndxRecord -->
+<img src="img/bytes/MndxRecord.svg" alt="Byte map of MndxRecord">
+
+<!-- /generated: bytes:MndxRecord -->
+
+The first dword holds four bit fields, counted from the lowest bit: `package_index` in bits 0–23, `tier` in bits 24–29, `unused` in
+bit 30 and `last_in_group` in bit 31. In real data bit 30 is never set and `content_size` is never 0 (D).
 
 **Header versions (C).** The client reads the header in three pieces: 12 bytes (magic, `header_version`, `format_version`),
 then 8 bytes of build ids **only when `header_version` >= 2**, then 28 bytes (the seven dwords from `mar_table_offset` to
@@ -71,7 +127,7 @@ entry's position (C). A repeated `kind` overwrites the earlier slot (C), but wit
 in kind order 0, 1, 2 and the high dwords are zero (D).
 
 **Groups.** MAR1 item *i* owns group *i*: a run of consecutive records ending at the first one with bit 31 set. `groups[0]` is the
-first record; the group count must equal `group_count` (C). One record per package the file exists in.
+first record; the records must close at least `group_count` groups, and the client ignores any records after that (C). One record per package the file exists in.
 
 ## MAR (trie database)
 
@@ -125,8 +181,9 @@ the reading archive's package index supplies CKey, size and tier; **locale is th
   client's parental-controls "Teen" setting (off by default, except for the Korean region when unset), and a Team package was opened but not
   enabled in either session observed, so when Team is used is not known. Check: from the root's MAR0, the mod order and the locale, this rule
   reproduces a live 18-entry list exactly (package indexes and order); a second live session with Teen off listed only base and locale packages.
-- **Tier (C).** Bits 24–29 are one tier value (0..63), not independent flags. The one consumer compares it with a threshold: below the threshold
-  the file is queued for download, at or above it the remote-file path runs. The pass that lists `Versions.WinArchive` uses a threshold of −1 (every tier
+- **Tier (C).** Bits 24–29 are one tier value (0..63), not independent flags. The one consumer compares it with a threshold, in
+  one of two passes: the download pass queues a file whose tier is below the threshold and skips the others; the other pass only handles
+  files at or above the threshold (remote-file path). The pass that lists `Versions.WinArchive` uses a threshold of −1 (every tier
   qualifies). The value is copied into the open file handle, but no reader of it was found (I). In
   98745 tiers 0–32 occur, 32 only on `Versions/` and macOS-only files (D), consistent with a download tier / priority (I).
 
@@ -177,68 +234,75 @@ The version table keeps up to three parsed roots. `NGDPVersionHandle` is the ref
 
 ## In-memory types (5.0.15.96921)
 
-- `MndxFolderIterator` enumerates the names under a prefix (`full_path` selects whether `MndxFolderIterator_GetName` returns the full path or the part after the prefix; every caller passes 0, so the meaning is inferred).
+- `MndxFolderIterator` enumerates the names under a prefix (`full_path` selects whether `MndxFolderIterator_GetName` returns the full path or the part after the prefix; every caller passes 0).
 - `MndxSearcherLease` is the 16-byte `{root, searcher}` pair that `MndxRoot_LookupPath` and `VfsNGDP_FindFile` build on their stack and hand to `MndxRoot_ReleaseSearcher`.
+- `MndxFolderIterator.prefix` is a path string plus 16 bytes of path metadata, which lie at `+0x120`..`+0x12F` of the iterator.
+- `MndxPackageIterator`: 568 bytes is a reconstructed bound, not the original size. `name` and `lookahead` use 260 bytes each (at
+  most 259 characters and a NUL); their last 4 bytes are padding.
 
+<!-- generated: struct:MndxRoot -->
 ```c
-struct MndxHeaderV1 {                   // 40 bytes (0x28)
-    /* +0x000 */ char             magic[4];
-    /* +0x004 */ uint32_t         header_version;
-    /* +0x008 */ uint32_t         format_version;
-    /* +0x00C */ uint32_t         mar_table_offset;
-    /* +0x010 */ uint32_t         mar_count;
-    /* +0x014 */ uint32_t         mar_entry_size;
-    /* +0x018 */ uint32_t         record_table_offset;
-    /* +0x01C */ uint32_t         record_count;
-    /* +0x020 */ uint32_t         group_count;
-    /* +0x024 */ uint32_t         record_size;
-};
-
 struct MndxRoot {                       // 136 bytes (0x88)
-    /* +0x000 */ uint8_t          loaded;
-    /* +0x001 */ uint8_t          root_key[16];
-    /* +0x011 */ uint8_t          _pad[3];
-    /* +0x014 */ uint32_t         header_version;
-    /* +0x018 */ uint32_t         format_version;
-    /* +0x01C */ uint32_t         build_id;
-    /* +0x020 */ uint32_t         build_id2;
-    /* +0x024 */ uint32_t         mar_table_offset;
-    /* +0x028 */ uint32_t         mar_count;
-    /* +0x02C */ uint32_t         mar_entry_size;
-    /* +0x030 */ uint32_t         record_table_offset;
-    /* +0x034 */ uint32_t         record_count;
-    /* +0x038 */ uint32_t         group_count;
-    /* +0x03C */ uint32_t         record_size;
-    /* +0x040 */ MndxMar *        mar_packages;
-    /* +0x048 */ MndxMar *        mar_files;
-    /* +0x050 */ MndxMar *        mar_full_names;
-    /* +0x058 */ MndxRecord *     records;
-    /* +0x060 */ MndxRecord **    groups;
-    /* +0x068 */ MarSearcher *    searcher_pool[4];
+    /* +0x00 */ uint8_t          loaded;
+    /* +0x01 */ uint8_t          root_key[16];
+    /* +0x11 */ uint8_t          _pad[3];
+    /* +0x14 */ uint32_t         header_version;
+    /* +0x18 */ uint32_t         format_version;
+    /* +0x1C */ uint32_t         build_id;
+    /* +0x20 */ uint32_t         build_id2;
+    /* +0x24 */ uint32_t         mar_table_offset;
+    /* +0x28 */ uint32_t         mar_count;
+    /* +0x2C */ uint32_t         mar_entry_size;
+    /* +0x30 */ uint32_t         record_table_offset;
+    /* +0x34 */ uint32_t         record_count;
+    /* +0x38 */ uint32_t         group_count;
+    /* +0x3C */ uint32_t         record_size;
+    /* +0x40 */ MndxMar *        mar_packages;
+    /* +0x48 */ MndxMar *        mar_files;
+    /* +0x50 */ MndxMar *        mar_full_names;
+    /* +0x58 */ MndxRecord *     records;
+    /* +0x60 */ MndxRecord **    groups;
+    /* +0x68 */ MarSearcher *    searcher_pool[4];
 };
+```
+<!-- /generated: struct:MndxRoot -->
 
+<!-- generated: struct:MndxMar -->
+```c
 struct MndxMar {                        // 24 bytes (0x18)
-    /* +0x000 */ MarDbPtr *       dbp;
-    /* +0x008 */ uint8_t *        buffer;  // 16-aligned raw MAR image; the database borrows it, so it must outlive the database
-    /* +0x010 */ uint64_t         size;
+    /* +0x00 */ MarDbPtr *       dbp;
+    /* +0x08 */ uint8_t *        buffer;  // MAR image, 16-byte aligned; the database points into it, so it must outlive the database
+    /* +0x10 */ uint64_t         size;
 };
+```
+<!-- /generated: struct:MndxMar -->
 
+<!-- generated: struct:MndxPathRange -->
+```c
 struct MndxPathRange {                  // 16 bytes (0x10)
-    /* +0x000 */ const char *     data;
-    /* +0x008 */ uint32_t         length;
-    /* +0x00C */ uint32_t         _pad;
+    /* +0x00 */ const char *     data;
+    /* +0x08 */ uint32_t         length;
+    /* +0x0C */ uint32_t         _pad;
 };
+```
+<!-- /generated: struct:MndxPathRange -->
 
+<!-- generated: struct:MndxFolderIterator -->
+```c
 struct MndxFolderIterator {             // 576 bytes (0x240)
     /* +0x000 */ MarSearcher *    searcher;
     /* +0x008 */ NGDPVersionHandle * session;
-    /* +0x010 */ PathStr288       prefix;  // string + 16 bytes of path metadata (+0x120..+0x12F), not unused fields
+    /* +0x010 */ PathStr288       prefix;  // path of the package being listed; the string is followed by 16 bytes of path metadata
     /* +0x130 */ uint8_t          done;
     /* +0x131 */ uint8_t          _pad[3];
     /* +0x134 */ uint32_t         prefix_len;
     /* +0x138 */ char             name_buf[264];
 };
+```
+<!-- /generated: struct:MndxFolderIterator -->
 
+<!-- generated: struct:MndxPackageIterator -->
+```c
 struct MndxPackageIterator {            // 568 bytes (0x238)
     /* +0x000 */ MarSearcher *    searcher;
     /* +0x008 */ NGDPVersionHandle * session;
@@ -246,16 +310,21 @@ struct MndxPackageIterator {            // 568 bytes (0x238)
     /* +0x011 */ bool             exhausted;
     /* +0x012 */ uint8_t          _pad[6];
     /* +0x018 */ uint64_t         prev_len;
-    /* +0x020 */ char             name[264];  // 260 bytes used (max 259 + NUL) + 4 pad; 568 is a reconstructed bound, not the original sizeof
+    /* +0x020 */ char             name[264];       // current package path; longer names are cut to 259 bytes plus NUL
     /* +0x128 */ uint64_t         lookahead_len;
-    /* +0x130 */ char             lookahead[264];
-};
-
-struct MndxSearcherLease {              // 16 bytes (0x10)
-    /* +0x000 */ MndxRoot *       root;
-    /* +0x008 */ MarSearcher *    searcher;
+    /* +0x130 */ char             lookahead[264];  // next package path, copied to name on the next step; cut to 259 bytes plus NUL
 };
 ```
+<!-- /generated: struct:MndxPackageIterator -->
+
+<!-- generated: struct:MndxSearcherLease -->
+```c
+struct MndxSearcherLease {              // 16 bytes (0x10)
+    /* +0x00 */ MndxRoot *       root;
+    /* +0x08 */ MarSearcher *    searcher;
+};
+```
+<!-- /generated: struct:MndxSearcherLease -->
 
 ## Measured (98745, D)
 
