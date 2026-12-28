@@ -2,7 +2,7 @@
 // Reference type declarations for StarCraft II build 96921 (generated; do not edit).
 // Layouts are exact: packed, gaps spelled out, every size and member offset checked by static_assert.
 // Pointers and handles are 64-bit; this header describes the x86-64 client.
-// Domain: content (614 definitions).
+// Domain: content (621 definitions).
 #pragma once
 #include "base.h"
 
@@ -146,27 +146,6 @@ static_assert(sizeof(CampaignMapEntry) == 24, "CampaignMapEntry");
 static_assert(offsetof(CampaignMapEntry, maps_path) == 0x0, "CampaignMapEntry.maps_path");
 static_assert(offsetof(CampaignMapEntry, era_name) == 0x8, "CampaignMapEntry.era_name");
 static_assert(offsetof(CampaignMapEntry, era_id) == 0x10, "CampaignMapEntry.era_id");
-
-// domain: content
-enum class ComponentType : uint32_t {
-    COMP_INFO = 0x0,
-    COMP_TEXT = 0x1,
-    COMP_GADA = 0x2,
-    COMP_ATTR = 0x3,
-    COMP_AIAI = 0x4,
-    COMP_UIUI = 0x5,
-    COMP_CUTS = 0x6,
-    COMP_FONT = 0x7,
-    COMP_MAPI = 0x8,
-    COMP_TERR = 0x9,
-    COMP_PLOB = 0xA,
-    COMP_REGI = 0xB,
-    COMP_TRIG = 0xC,
-    COMP_CINE = 0xD,
-    COMP_STDI = 0xE,
-    COMP_COUNT = 0xF,
-};
-static_assert(sizeof(ComponentType) == 4, "ComponentType");
 
 // domain: content
 struct SSOPath288 {  // 288 bytes (0x120)
@@ -3754,6 +3733,24 @@ void DocumentBuildIdV1_Read(StreamContext ** stream, DocumentBuildIdV1 * build_i
 /** Reads the 12-byte build ID of header versions 5 to 8. */
 void DocumentBuildId_Read(StreamContext ** stream, DocumentBuildId * build_id);
 
+/** Editor: Renames the entry with this type and locale, or adds one. */
+void ComponentList_AddOrUpdate(void * document, ComponentType type, const int32_t * locale, const PathView * name);
+
+/** Editor: True if the list has an entry with this type and locale. */
+bool ComponentList_Contains(const void * document, ComponentType type, const int32_t * locale);
+
+/** Editor: Opens the archive, reads its component list into the document and keeps the Optimized flag; true on success. */
+bool ComponentList_Load(void * document, const PathView * archive_path);
+
+/** Editor: XML callback: event 0 = start of an element, 1 = end, 2 = text; `data` holds the attributes at `+0x08` and the text view at `+0x10`. */
+void ComponentListXmlHandler_OnEvent(ComponentListXmlHandler * self, int32_t event, const void * data);
+
+/** Editor: Writes the component list of the document; returns 0 or an error code. The meaning of the second parameter is unknown. */
+uint32_t ComponentListXmlHandler_WriteDocument(ComponentListXmlHandler * self, void * unknown_target);
+
+/** Editor: Copies the default file name of a component type; leaves `out` unchanged for other values. */
+void ComponentType_GetDefaultName(ComponentType type, SSOStringHeader * out);
+
 /** Parses one dependency string: at most two parts separated by a comma; false if a part is not valid. */
 bool DocHeaderDep_Parse(DocHeaderDep * out, const StrView * text);
 
@@ -3774,6 +3771,9 @@ uint32_t DocumentHeader_ReadFromPath(const PathView * path, DocumentHeader * hdr
 
 /** Parses the DocumentInfo file into the structure; returns 0 or the error of the XML loader. It also fills lists that lie directly behind the 1640 bytes of DocumentInfo, so `info` must be the part inside a MapDocument. */
 uint32_t DocumentInfo_ParseXml(DocumentInfo * info, const PathView * path, MapDocument * doc);
+
+/** Editor: Returns 1 if a melee check fails. `reasons` may be null, else it receives one string ID per failed check. `component` is the Editor's MapInfo component, which holds a MapInfoObject at `+0xA8`. */
+uint32_t MapInfo_IsNonMelee(void * component, void * reasons);
 
 /** Computes the integrity value (32-bit arithmetic, stored as 8 bytes). */
 uint64_t MapInfo_ComputeIntegrity(const MapInfoCoreFields * core);
@@ -3807,6 +3807,9 @@ bool MapInfo_SerializeVariantBlock(MapInfoObject * info, StreamContext * stream,
 
 /** Fills player and team names from the map's localized strings. */
 void MapInfo_SyncNames(MapInfoObject * info);
+
+/** Editor: Writes a MapInfo file, always as version 39 (it also sets the version in `info`); returns 0 or an error code. */
+uint32_t MapInfo_Write(MapInfoObject * info, const PathView * path);
 
 int32_t NGDPBuildConfig_Compare(const uint8_t * cur_key, const uint8_t * new_key, const uint8_t * ref_key, SSOString8 * err_str, bool * out_is_newer, uint8_t * out_root_hash);
 

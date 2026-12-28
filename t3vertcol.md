@@ -180,12 +180,13 @@ The version gate is `version >= 0x68` (104 decimal), enabling the two extra fiel
 
 ## Functions
 
-Client functions, build 5.0.15.96921. The entries land in the descriptor that `t3Terrain.xml` fills.
+Client functions, build 5.0.15.96921; writers exist only in the Editor and are marked. The entries land in the descriptor that `t3Terrain.xml` fills.
 
 <!-- generated: functions:t3vertcol -->
 | Prototype | Purpose |
 |---|---|
 | `bool t3VertCol_Read(t3HeightMapDesc * desc, const PathView * base_path)` | Reads the entries of version 103 and 104 into the descriptor's array; always returns true. |
+| `bool t3VertCol_Write(const t3HeightMapDesc * desc, const PathView * base_path)` | Editor: Writes version 104 entries. |
 <!-- /generated: functions:t3vertcol -->
 
 ## Terrain Loading Context

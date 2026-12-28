@@ -150,6 +150,23 @@ The record has <!-- generated: size:VersionFileData -->32<!-- /generated: size:V
 
 - **Maximum timestamp**: iterates a 3-entry table of component type indices `{10 (Objects, `plob`), 11 (Regions, `regi`), 12 (Triggers)}`, builds `<name>.version` for each, reads it, and accumulates the maximum timestamp.
 - **Three-way consolidation**: reads three version files, checks that all have matching type tags, and writes a combined record: the maximum of entry count, terminal value and timestamp, each on its own, and the version tuple of the file with the highest build numbers.
+- **Totals**: reads the files of all 15 component types, skips missing ones, and combines them: the sum of the entry counts, the version tuple of the file with the highest build numbers, and the highest timestamp.
+
+## Functions
+
+Editor functions, build 5.0.15.96921. No reader of these files was found in the game client. The stream type is described in [archive-system.md](archive-system.md#stream-functions).
+
+<!-- generated: functions:version-file -->
+| Prototype | Purpose |
+|---|---|
+| `bool VersionFile_Serialize(StreamContext * stream, int32_t type_tag, VersionFileData * data, uint32_t terminal_max, uint32_t terminal_min, uint32_t * out_tag)` | Editor: Reads or writes a whole .version file. A `type_tag` of -1 accepts every tag; `out_tag` may be null; a writer stores `terminal_max` as the terminal. |
+| `void VersionFile_SerializeVersion(StreamContext * stream, uint32_t * build_number)` | Editor: Reads or writes the format version and the version numbers; writes format 2. `build_number` points at that member of VersionFileData, and the function uses the five members from there on. |
+| `bool VersionFile_SerializeTerminal(StreamContext * stream, uint32_t max, uint32_t min)` | Editor: Reads or writes the last value; true if it lies between `min` and `max`, both included. The value is kept in the stream object of .version files. |
+| `bool VersionFile_SerializeForType(StreamContext * stream, ComponentType type, const VersionFileData * data)` | Editor: Writes a .version file for a component type from a copy of `data`, with 0 as the terminal. |
+| `uint32_t VersionFile_Read(const PathView * path, VersionFileData * data, ReaderSlot * archive, int32_t * out_type)` | Editor: Reads a .version file with any type tag; the terminal must be 0 to 1000000. `out_type` may be null and receives the ComponentType or -1. |
+| `uint32_t VersionFile_ReadTotals(ReaderSlot * archive, uint32_t * totals)` | Editor: Reads the .version files of all 15 component types and skips missing ones. `totals` receives 7 values: the sum of the entry counts, the version numbers of the file with the highest build pair, and the highest timestamp. |
+| `uint32_t ComponentType_ToFourCC(ComponentType type)` | Editor: Maps a component type to its FourCC; 0 for other values. |
+<!-- /generated: functions:version-file -->
 
 ## Relationship to ComponentList
 

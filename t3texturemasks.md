@@ -211,7 +211,7 @@ Then 2 textures × 4 layers × tiles of 2048 bytes each.
 
 ## Functions
 
-Client functions, build 5.0.15.96921. The GPU reader always opens the name `t3TextureMasks`, the CPU reader the name in the descriptor.
+Client functions, build 5.0.15.96921; writers exist only in the Editor and are marked. The GPU reader always opens the name `t3TextureMasks`, the CPU reader the name in the descriptor.
 
 <!-- generated: functions:t3texturemasks -->
 | Prototype | Purpose |
@@ -220,6 +220,7 @@ Client functions, build 5.0.15.96921. The GPU reader always opens the name `t3Te
 | `bool t3TextureMasks_ReadCPU(t3TextureMasksDescriptor * self, const PathView * base_path, uint32_t target_width, uint32_t target_height)` | Decodes the masks into the 16-bit pixel buffer and resamples it to the target size; a target of 0 keeps the file size. |
 | `bool t3TextureMasks_ReadGPU(t3TextureMasksDescriptor * self, const PathView * base_path, bool half_res)` | Decodes the masks straight into two GPU textures, optionally at half size. |
 | `void t3TextureMasks_Resample(t3TextureMasksDescriptor * self, uint32_t width, uint32_t height)` | Nearest-neighbour resampling of both 16-bit planes to a new size. |
+| `bool t3TextureMasks_Write(const t3TextureMasksDescriptor * self, const PathView * base_path)` | Editor: Writes version 102 tiles from the 16-bit pixel buffer. |
 <!-- /generated: functions:t3texturemasks -->
 
 ## Community Implementation Cross-Reference

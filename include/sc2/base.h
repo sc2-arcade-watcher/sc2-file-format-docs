@@ -401,6 +401,27 @@ static_assert(offsetof(SSOString16, size_x4) == 0x0, "SSOString16.size_x4");
 static_assert(offsetof(SSOString16, cap_flags) == 0x4, "SSOString16.cap_flags");
 static_assert(offsetof(SSOString16, inline_or_heap) == 0x8, "SSOString16.inline_or_heap");
 
+// domain: content
+enum class ComponentType : uint32_t {
+    COMP_INFO = 0x0,
+    COMP_TEXT = 0x1,
+    COMP_GADA = 0x2,
+    COMP_ATTR = 0x3,
+    COMP_AIAI = 0x4,
+    COMP_UIUI = 0x5,
+    COMP_CUTS = 0x6,
+    COMP_FONT = 0x7,
+    COMP_MAPI = 0x8,
+    COMP_TERR = 0x9,
+    COMP_PLOB = 0xA,
+    COMP_REGI = 0xB,
+    COMP_TRIG = 0xC,
+    COMP_CINE = 0xD,
+    COMP_STDI = 0xE,
+    COMP_COUNT = 0xF,
+};
+static_assert(sizeof(ComponentType) == 4, "ComponentType");
+
 // domain: engine
 struct SSOString256 {  // 264 bytes (0x108)
     uint32_t size_x4;
@@ -659,6 +680,9 @@ static_assert(offsetof(t3TerrainTileSet, h) == 0x1C, "t3TerrainTileSet.h");
 
 #pragma pack(pop)
 
+/** Editor: Maps a component type to its FourCC; 0 for other values. */
+uint32_t ComponentType_ToFourCC(ComponentType type);
+
 /** SHA-256 Init - Sets initial hash values H0..H7 per FIPS 180-4. H0=0x6A09E667, H1=0xBB67AE85, H2=0x3C6EF372, H3=0xA54FF53A, H4=0x510E527F, H5=0x9B05688C, H6=0x1F83D9AB, H7=0x5BE0CD19. State layout: [0] = bit count (u64), [8..39] = H0..H7, [40..103] = block buffer. */
 void SHA256_Init(Sha256Ctx * ctx);
 
@@ -667,5 +691,23 @@ void SHA256_Update(Sha256Ctx * ctx, const uint8_t * data, size_t len);
 void SHA256_UpdateCStr(Sha256Ctx * ctx, const char * s);
 
 void TaggedList_Clear(TaggedListHead * head);
+
+/** Editor: Reads a .version file with any type tag; the terminal must be 0 to 1000000. `out_type` may be null and receives the ComponentType or -1. */
+uint32_t VersionFile_Read(const PathView * path, VersionFileData * data, ReaderSlot * archive, int32_t * out_type);
+
+/** Editor: Reads the .version files of all 15 component types and skips missing ones. `totals` receives 7 values: the sum of the entry counts, the version numbers of the file with the highest build pair, and the highest timestamp. */
+uint32_t VersionFile_ReadTotals(ReaderSlot * archive, uint32_t * totals);
+
+/** Editor: Reads or writes a whole .version file. A `type_tag` of -1 accepts every tag; `out_tag` may be null; a writer stores `terminal_max` as the terminal. */
+bool VersionFile_Serialize(StreamContext * stream, int32_t type_tag, VersionFileData * data, uint32_t terminal_max, uint32_t terminal_min, uint32_t * out_tag);
+
+/** Editor: Reads or writes the last value; true if it lies between `min` and `max`, both included. The value is kept in the stream object of .version files. */
+bool VersionFile_SerializeTerminal(StreamContext * stream, uint32_t max, uint32_t min);
+
+/** Editor: Reads or writes the format version and the version numbers; writes format 2. `build_number` points at that member of VersionFileData, and the function uses the five members from there on. */
+void VersionFile_SerializeVersion(StreamContext * stream, uint32_t * build_number);
+
+/** Editor: Writes a .version file for a component type from a copy of `data`, with 0 as the terminal. */
+bool VersionFile_SerializeForType(StreamContext * stream, ComponentType type, const VersionFileData * data);
 
 }  // namespace sc2

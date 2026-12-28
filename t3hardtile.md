@@ -212,13 +212,14 @@ Sequence:
 
 ## Functions
 
-Client functions, build 5.0.15.96921. The array elements are `t3HardTileGroup`. The second parameter of the checksum function is an optional object with a lookup by name; what it stands for is unknown.
+Client functions, build 5.0.15.96921; writers exist only in the Editor and are marked. The array elements are `t3HardTileGroup`. The second parameter of the checksum function is an optional object with a lookup by name; what it stands for is unknown.
 
 <!-- generated: functions:t3hardtile -->
 | Prototype | Purpose |
 |---|---|
 | `bool t3HardTile_Read(DynArray * groups, const PathView * base_path)` | Reads the groups and tiles; a bad normal, a negative scale or a short file clears all groups and the file name; always returns true. |
 | `uint32_t t3HardTile_ComputeChecksum(const t3HardTileGroup * group, void * unknown_2)` | XOR checksum of one group: float products and integer fields of each tile, the three flags, a hash of the group name. |
+| `bool t3HardTile_Write(const DynArray * groups, const PathView * base_path)` | Editor: Writes version 102 groups and tiles. |
 <!-- /generated: functions:t3hardtile -->
 
 ## Terrain Loading Context

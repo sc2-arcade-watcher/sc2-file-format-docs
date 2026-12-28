@@ -598,7 +598,7 @@ Cells where `f == 0 && cid == 0` are skipped (no `<cc>` element written).
 
 ## Functions
 
-Client functions, build 5.0.15.96921. `attributes` and `reader` of `t3Terrain_XmlRead` are objects of the XML parser; the third parameter of `t3CliffDoodad_SetPosition` is unknown, and the XML reader passes 0.
+Client functions, build 5.0.15.96921; writers exist only in the Editor and are marked. `attributes` and `reader` of `t3Terrain_XmlRead` are objects of the XML parser; the third parameter of `t3CliffDoodad_SetPosition` is unknown, and the XML reader passes 0.
 
 <!-- generated: functions:t3terrain-xml -->
 | Prototype | Purpose |
@@ -613,6 +613,7 @@ Client functions, build 5.0.15.96921. `attributes` and `reader` of `t3Terrain_Xm
 | `bool t3Ramp_IsValid(const t3Ramp * self)` | A ramp is stored only if its flag is set, dir < 8, hi < 16 and lo < 16 (signed compares). |
 | `void t3CliffDoodad_SetPosition(t3CliffDoodad * self, const float * pos, void * unknown_3)` | Stores the `pos` attribute in both position members. |
 | `void t3CliffDoodad_SetRotation(t3CliffDoodad * self, int32_t rot)` | Reduces `rot` to 0..3 (negative values wrap) and turns the cell flag grid by the difference to the old rotation. |
+| `bool t3Terrain_SaveToArchive(CTerrain3 * terrain, PathView * base_path)` | Editor: Writes t3Terrain.xml and, between its elements, the binary files; no water file is written. |
 <!-- /generated: functions:t3terrain-xml -->
 
 <!-- generated: struct:t3TerrainXmlHandler -->

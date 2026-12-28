@@ -137,12 +137,13 @@ Version 102 dropped the 4 strings and the 5 unused integers of version 101; vers
 
 ## Functions
 
-Client functions, build 5.0.15.96921. The array elements are `t3FluffDoodadEntry`; the file name is the string that follows the array in the container.
+Client functions, build 5.0.15.96921; writers exist only in the Editor and are marked. The array elements are `t3FluffDoodadEntry`; the file name is the string that follows the array in the container.
 
 <!-- generated: functions:t3fluffdoodad -->
 | Prototype | Purpose |
 |---|---|
 | `bool t3FluffDoodad_Read(DynArray * entries, const PathView * base_path)` | Reads versions 101, 102 and 103 into 12-byte entries; always returns true. |
+| `bool t3FluffDoodad_Write(const DynArray * entries, const PathView * base_path)` | Editor: Writes version 103: count, then x, y and one flag byte per entry. |
 <!-- /generated: functions:t3fluffdoodad -->
 
 ## Terrain Loading Context

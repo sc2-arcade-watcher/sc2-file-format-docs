@@ -2,7 +2,7 @@
 // Reference type declarations for StarCraft II build 96921 (generated; do not edit).
 // Layouts are exact: packed, gaps spelled out, every size and member offset checked by static_assert.
 // Pointers and handles are 64-bit; this header describes the x86-64 client.
-// Domain: terrain (73 definitions).
+// Domain: terrain (80 definitions).
 #pragma once
 #include "base.h"
 
@@ -851,6 +851,9 @@ bool TerrainLayers_SetBit(TerrainLayers * layers, uint32_t mask_layer, int32_t b
 /** Reads the flag grid; the size parameters are used only for versions up to 100, later files carry their own size; always returns true. */
 bool t3CellFlags_Read(Grid2D * grid, const PathView * base_path, uint32_t grid_width, uint32_t grid_height);
 
+/** Editor: Writes version 102: header, width, height, one byte per cell. */
+bool t3CellFlags_Write(const Grid2D * grid, const PathView * base_path);
+
 /** Stores the `pos` attribute in both position members. */
 void t3CliffDoodad_SetPosition(t3CliffDoodad * self, const float * pos, void * unknown_3);
 
@@ -860,11 +863,17 @@ void t3CliffDoodad_SetRotation(t3CliffDoodad * self, int32_t rot);
 /** Reads versions 101, 102 and 103 into 12-byte entries; always returns true. */
 bool t3FluffDoodad_Read(DynArray * entries, const PathView * base_path);
 
+/** Editor: Writes version 103: count, then x, y and one flag byte per entry. */
+bool t3FluffDoodad_Write(const DynArray * entries, const PathView * base_path);
+
 /** XOR checksum of one group: float products and integer fields of each tile, the three flags, a hash of the group name. */
 uint32_t t3HardTile_ComputeChecksum(const t3HardTileGroup * group, void * unknown_2);
 
 /** Reads the groups and tiles; a bad normal, a negative scale or a short file clears all groups and the file name; always returns true. */
 bool t3HardTile_Read(DynArray * groups, const PathView * base_path);
+
+/** Editor: Writes version 102 groups and tiles. */
+bool t3HardTile_Write(const DynArray * groups, const PathView * base_path);
 
 /** Allocates one uint32 per 8 x 8 block; only the first width * height bytes are zeroed. */
 void t3HeightMapDesc_AllocBlockTextureSets(t3HeightMapDesc * self);
@@ -883,6 +892,9 @@ void t3HeightMapDesc_Reset(t3HeightMapDesc * self);
 
 /** Allocates default cells, then fills them from the file if the header matches; always returns true. */
 bool t3HeightMap_Read(t3HeightMap * self, const PathView * base_path);
+
+/** Editor: Writes the version 101 header and the 6-byte cells. */
+bool t3HeightMap_Write(const t3HeightMapDesc * desc, const PathView * base_path);
 
 /** A ramp is stored only if its flag is set, dir < 8, hi < 16 and lo < 16 (signed compares). */
 bool t3Ramp_IsValid(const t3Ramp * self);
@@ -911,6 +923,9 @@ void t3SyncTextureInfo_LookupTextureAtPos(const t3SyncTextureInfoState * state, 
 /** Loads the texture names and the cell grid; leaves the state untouched if the file is missing or the magic differs. */
 void t3SyncTextureInfo_Read(t3SyncTextureInfoState * state);
 
+/** Editor: Writes t3Terrain.xml and, between its elements, the binary files; no water file is written. */
+bool t3Terrain_SaveToArchive(CTerrain3 * terrain, PathView * base_path);
+
 /** Start-element handler of t3Terrain.xml: compares the element name and stores its attributes in the terrain container. */
 void t3Terrain_XmlRead(t3TerrainXmlHandler * self, const char * element, void * attributes, void * reader);
 
@@ -926,8 +941,14 @@ bool t3TextureMasks_ReadGPU(t3TextureMasksDescriptor * self, const PathView * ba
 /** Nearest-neighbour resampling of both 16-bit planes to a new size. */
 void t3TextureMasks_Resample(t3TextureMasksDescriptor * self, uint32_t width, uint32_t height);
 
+/** Editor: Writes version 102 tiles from the 16-bit pixel buffer. */
+bool t3TextureMasks_Write(const t3TextureMasksDescriptor * self, const PathView * base_path);
+
 /** Reads the entries of version 103 and 104 into the descriptor's array; always returns true. */
 bool t3VertCol_Read(t3HeightMapDesc * desc, const PathView * base_path);
+
+/** Editor: Writes version 104 entries. */
+bool t3VertCol_Write(const t3HeightMapDesc * desc, const PathView * base_path);
 
 /** Reads the water bodies, their wave records and the wave entries; false for a missing file, a bad header or more than 1000 wave records in a body. */
 bool t3Water_Read(CTerrain3 * terrain, const PathView * base_path);

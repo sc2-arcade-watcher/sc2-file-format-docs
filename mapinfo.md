@@ -778,7 +778,7 @@ Editor tools also read MapInfo to validate an archive, to extract the width/heig
 
 ## Functions
 
-Client functions, build 5.0.15.96921. The `Serialize` functions read or write, depending on the stream. The stream type and the general read functions are described in [archive-system.md](archive-system.md#stream-functions).
+Client functions, build 5.0.15.96921; writers exist only in the Editor and are marked. The `Serialize` functions read or write, depending on the stream. The stream type and the general read functions are described in [archive-system.md](archive-system.md#stream-functions).
 
 <!-- generated: functions:mapinfo -->
 | Prototype | Purpose |
@@ -797,6 +797,8 @@ Client functions, build 5.0.15.96921. The `Serialize` functions read or write, d
 | `void StreamReader_SerializeBounded(StreamContext * stream, int32_t * value, int32_t lower, int32_t upper)` | Reads or writes one 32-bit value; when reading, a value outside `lower < value < upper` makes the stream fail. Both limits are exclusive. |
 | `void StreamReader_SerializeDwordArray(StreamContext * stream, VarArray32 * array, uint32_t max_count)` | Reads or writes a count and that many 32-bit values; a count above max_count makes the stream fail. |
 | `void StreamReader_SerializeBitSet(StreamContext * stream, VarBitSet * set, uint32_t max_size)` | Reads or writes the element count, the bit count and the bytes; fails above max_size elements or max_size squared bits. |
+| `uint32_t MapInfo_Write(MapInfoObject * info, const PathView * path)` | Editor: Writes a MapInfo file, always as version 39 (it also sets the version in `info`); returns 0 or an error code. |
+| `uint32_t MapInfo_IsNonMelee(void * component, void * reasons)` | Editor: Returns 1 if a melee check fails. `reasons` may be null, else it receives one string ID per failed check. `component` is the Editor's MapInfo component, which holds a MapInfoObject at `+0xA8`. |
 <!-- /generated: functions:mapinfo -->
 
 ## Melee Qualification Check

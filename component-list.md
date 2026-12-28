@@ -200,3 +200,18 @@ Writes an empty `<Optimized>` element if the flag is set, then iterates the comp
 ### File Load
 
 Loading builds the path from the file name `ComponentList`, opens it from the archive, parses the XML and records the `Optimized` flag.
+
+## Functions
+
+Editor functions, build 5.0.15.96921. `document` is the Editor's component list document, whose class layout is not published.
+
+<!-- generated: functions:component-list -->
+| Prototype | Purpose |
+|---|---|
+| `void ComponentType_GetDefaultName(ComponentType type, SSOStringHeader * out)` | Editor: Copies the default file name of a component type; leaves `out` unchanged for other values. |
+| `bool ComponentList_Load(void * document, const PathView * archive_path)` | Editor: Opens the archive, reads its component list into the document and keeps the Optimized flag; true on success. |
+| `void ComponentListXmlHandler_OnEvent(ComponentListXmlHandler * self, int32_t event, const void * data)` | Editor: XML callback: event 0 = start of an element, 1 = end, 2 = text; `data` holds the attributes at `+0x08` and the text view at `+0x10`. |
+| `void ComponentList_AddOrUpdate(void * document, ComponentType type, const int32_t * locale, const PathView * name)` | Editor: Renames the entry with this type and locale, or adds one. |
+| `bool ComponentList_Contains(const void * document, ComponentType type, const int32_t * locale)` | Editor: True if the list has an entry with this type and locale. |
+| `uint32_t ComponentListXmlHandler_WriteDocument(ComponentListXmlHandler * self, void * unknown_target)` | Editor: Writes the component list of the document; returns 0 or an error code. The meaning of the second parameter is unknown. |
+<!-- /generated: functions:component-list -->

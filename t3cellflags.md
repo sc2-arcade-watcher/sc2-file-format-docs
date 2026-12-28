@@ -122,12 +122,13 @@ The cell flag grid is one cell smaller than the heightmap in each dimension — 
 
 ## Functions
 
-Client functions, build 5.0.15.96921.
+Client functions, build 5.0.15.96921; writers exist only in the Editor and are marked.
 
 <!-- generated: functions:t3cellflags -->
 | Prototype | Purpose |
 |---|---|
 | `bool t3CellFlags_Read(Grid2D * grid, const PathView * base_path, uint32_t grid_width, uint32_t grid_height)` | Reads the flag grid; the size parameters are used only for versions up to 100, later files carry their own size; always returns true. |
+| `bool t3CellFlags_Write(const Grid2D * grid, const PathView * base_path)` | Editor: Writes version 102: header, width, height, one byte per cell. |
 <!-- /generated: functions:t3cellflags -->
 
 ## Terrain Loading Context
