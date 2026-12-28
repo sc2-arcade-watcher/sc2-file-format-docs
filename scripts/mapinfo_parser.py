@@ -3,12 +3,14 @@
 
 Parses raw MapInfo files extracted from SC2Map archives and verifies:
 - Magic (0x4D617049 "MapI"), version (0–39), field ordering
-- Integrity hash formula: desc_len + 7*h + 2*(dx²+dy²) + 3*w - popcount(flags) - 17
-- Player entries (432B stride), variant block (DwordArray/BitSet), lighting/camera
-- Version-gated field presence across 17 format versions (v23–v39 tested)
+- Integrity hash formula: tile_set_len + 7*h + 2*(dx²+dy²) + 3*w - popcount(flags) - 17
+- Player entries, team block (start locations, teams, alliances), lighting/camera
+- Version-gated field presence (the client rejects versions 1 to 3: they store no map size)
 - String serialization mode dispatch (null-terminated vs length-prefixed)
 
-Validated against 188 real MapInfo binaries: 188/188 parsed, 187/187 hashes match.
+Field names follow the read order in the specification.
+An earlier revision parsed 188 real files (v23-v39), 187/187 hashes matching. This revision was
+checked against the C++ reader on synthetic files of versions 4 to 39 and on 17 real files (v39).
 
 Usage: python mapinfo_parser.py FILE_OR_DIR
   FILE_OR_DIR: a raw MapInfo file, or a directory of them (one level).
@@ -58,14 +60,21 @@ class StreamReader:
         length = struct.unpack_from('<H', self.read(2))[0]
         if length == 0:
             return ''
-        flag = self.data[self.pos]
-        if flag == 0:
+        flag = self.data[self.pos:self.pos + 1]
+        if flag == b'\x00':
             self.pos += 1
             lo = struct.unpack_from('<H', self.read(2))[0]
             length = (length << 16) + lo
-        s = self.data[self.pos:self.pos + length].decode('ascii', errors='replace')
-        self.pos += length
-        return s
+        return self.read(length).decode('ascii', errors='replace')
+
+    def pair_bits(self):
+        """Bit set with one bit per unordered pair of `size` elements, an element paired
+        with itself included. A bit count of 0 does not mean that no bytes follow: the
+        length then comes from `size`."""
+        size = self.u32()
+        bit_count = self.u32()
+        length = (bit_count + 7) // 8 if bit_count else (size * (size + 1) + 15) // 16
+        return {'size': size, 'bit_count': bit_count, 'bits': self.read(length)}
 
     def remaining(self):
         return len(self.data) - self.pos
@@ -106,15 +115,15 @@ def parse_mapinfo(data):
         integrity_hash = None
         if version >= 0x18:
             integrity_hash = r.u64()
-            result['integrity_hash'] = integrity_hash
+            result['integrity'] = integrity_hash
 
         if version >= 4:
             result['map_width'] = r.u32()
             result['map_height'] = r.u32()
 
-        result['locale_mode'] = r.u32()
-        if result['locale_mode'] == 2:
-            result['locale_text'] = r.cstring()
+        result['small_preview_type'] = r.u32()
+        if result['small_preview_type'] == 2:
+            result['small_preview_path'] = r.cstring()
 
         if version >= 0x16:
             result['preview_image_type'] = r.u32()
@@ -131,28 +140,27 @@ def parse_mapinfo(data):
             result['minimap_res'] = r.u32()
 
         if version >= 0x0B:
-            result['difficulty_level'] = r.u32()
+            result['user_difficulty'] = r.u32()
 
         if version >= 3:
             result['fog_mask_style'] = r.cstring()
-        elif version < 3:
+        else:
             r.u32()
 
-        result['map_description'] = r.cstring()
+        if version >= 2:
+            result['tile_set'] = r.cstring()
+        else:
+            result['tile_set'] = r.read(4).decode('ascii', errors='replace')  # one FourCC
 
-        if version < 5 and version >= 2:
-            r.cstring()
+        if 2 <= version < 5:
+            r.cstring()  # read and ignored by the client
 
-        if version >= 0x0C:
-            result['playable_left'] = r.i32()
-            result['playable_bottom'] = r.i32()
-            result['playable_right'] = r.i32()
-            result['playable_top'] = r.i32()
-        elif version >= 8:
-            result['playable_left'] = r.i32()
-            result['playable_bottom'] = r.i32()
-            result['playable_right'] = r.i32()
-            result['playable_top'] = r.i32()
+        if version >= 8:
+            # Versions 8 to 11: the client then adds the margins of the default tile set.
+            result['bounds_left'] = r.i32()
+            result['bounds_bottom'] = r.i32()
+            result['bounds_right'] = r.i32()
+            result['bounds_top'] = r.i32()
 
         if version >= 0x13:
             result['base_height'] = r.i32()
@@ -172,9 +180,9 @@ def parse_mapinfo(data):
             result['loading_text_size_x'] = r.i32()
             result['loading_text_size_y'] = r.i32()
 
-        if version < 0x11:
+        if 0x0E <= version < 0x11:
             for _ in range(3):
-                r.cstring()
+                r.cstring()  # read and ignored by the client
 
         if version >= 0x23:
             result['custom_layout_path'] = r.cstring()
@@ -187,52 +195,55 @@ def parse_mapinfo(data):
             result['game_options_flags'] = r.u32()
 
         if version >= 0x15:
-            result['speed_mode'] = r.i32()
+            result['field_80c'] = r.i32()
 
         if version >= 0x1E:
-            result['sim_frame_mode'] = r.u32()
+            result['publish_mode'] = r.u32()
 
         if version >= 0x20:
-            result['sim_max_steps'] = r.u32()
+            result['light_scale'] = r.i32()
 
         if version >= 0x19:
-            result['sim_step_size'] = r.u32()
-            result['sim_param_519'] = r.u32()
+            result['field_818'] = r.u32()
+            result['field_81c'] = r.u32()
 
         if version >= 0x1F:
-            result['speed_below_mode'] = r.u8()
+            result['default_observed_player'] = r.u8()
 
         if version >= 0x1A:
-            author_count = r.u32()
-            result['author_count'] = author_count
-            authors = []
-            for _ in range(author_count):
-                author = {'name': r.cstring(), 'role': r.u32()}
+            tag_count = r.u32()
+            result['tag_count'] = tag_count
+            tags = []
+            for _ in range(tag_count):
+                tag = {'name': r.cstring(), 'field_58': r.u32()}
                 if version >= 0x1B:
-                    author['extra1'] = r.u32()
+                    tag['flags'] = r.u32()
                 if version >= 0x24:
-                    author['extra2'] = r.u32()
-                authors.append(author)
-            result['authors'] = authors
+                    tag['field_60'] = r.u32()
+                tags.append(tag)
+            result['tags'] = tags
 
         if version >= 0x26:
             result['loading_music_path'] = r.lpstring()  # cap=8 → LP mode
 
+        w = result.get('map_width', 0)
+        h = result.get('map_height', 0)
+        if not (1 <= w <= 256 and 1 <= h <= 256):
+            errors.append(f"map size {w} x {h} outside 1..256: the client rejects the file")
+
         # Integrity hash validation
         if version >= 0x18 and integrity_hash is not None:
-            w = result.get('map_width', 0)
-            h = result.get('map_height', 0)
-            dx = result.get('playable_right', 0) - result.get('playable_left', 0)
-            dy = result.get('playable_top', 0) - result.get('playable_bottom', 0)
-            desc_len = len(result.get('map_description', ''))
+            dx = result['bounds_right'] - result['bounds_left']
+            dy = result['bounds_top'] - result['bounds_bottom']
+            tile_set_len = len(result['tile_set'])
             flags = result.get('game_options_flags', 0)
-            computed = desc_len + 7 * h + 2 * (dx * dx + dy * dy) + 3 * w - popcount32(flags) - 17
+            computed = tile_set_len + 7 * h + 2 * (dx * dx + dy * dy) + 3 * w - popcount32(flags) - 17
             computed = computed & 0xFFFFFFFFFFFFFFFF
             if computed != integrity_hash:
                 errors.append(
                     f"INTEGRITY HASH MISMATCH: stored=0x{integrity_hash:016X} "
                     f"computed=0x{computed:016X} "
-                    f"(w={w} h={h} dx={dx} dy={dy} desc_len={desc_len} flags=0x{flags:X})"
+                    f"(w={w} h={h} dx={dx} dy={dy} tile_set_len={tile_set_len} flags=0x{flags:X})"
                 )
             result['hash_valid'] = (computed == integrity_hash)
 
@@ -246,49 +257,46 @@ def parse_mapinfo(data):
     players = []
     for _ in range(player_count):
         p = {}
-        p['controller'] = r.u8()
+        p['player_id'] = r.u8()
         p['control_type'] = r.i32()
         if version < 0x11:
             p['name'] = r.cstring()
         if version >= 0x0D:
-            p['team'] = r.i32()
-        elif version >= 0x0A:
-            mask = r.u32()
-            p['team_mask'] = mask
-        elif version >= 9:
-            r.u32()
-            p['team'] = -1 if (p['control_type'] - 3) > 1 else 0
+            p['color_index'] = r.i32()
         else:
-            r.read(4)
-            p['team'] = -1 if (p['control_type'] - 3) > 1 else 0
+            # A slot without a stored color gets 0 for neutral and hostile, else -1 (any).
+            p['color_index'] = 0 if p['control_type'] in (3, 4) else -1
+            mask = r.u32()
+            if version >= 0x0A:
+                p['color_mask'] = mask  # one bit, whose number is the color index
+                if popcount32(mask) == 1:
+                    p['color_index'] = popcount32(mask - 1)
 
         if version >= 2:
-            p['ai_name'] = r.cstring()
+            p['races'] = r.cstring()
         else:
-            r.read(4)
+            p['races'] = r.read(4).decode('ascii', errors='replace')  # one FourCC
 
-        p['color_index'] = r.i32()
+        p['field_170'] = r.i32()
         if version >= 6:
             p['start_loc'] = r.i32()
         if version >= 0x0F:
-            p['resource_flags'] = r.u32()
+            p['ai_difficulty'] = r.u32()
         if version >= 0x10:
-            p['ai_personality'] = r.cstring()
+            p['decal'] = r.cstring()
         players.append(p)
     result['players'] = players
 
-    # --- Variant Block (v>=7) ---
+    # --- Teams (v>=7) ---
     if version >= 7:
         sloc_count = r.u32()
         result['start_loc_count'] = sloc_count
         result['start_loc_ids'] = [r.u32() for _ in range(sloc_count)]
 
-        alliance_bits = r.u32()
-        alliance_inner = r.u32()
-        r.read((alliance_inner + 7) // 8)
-        result['alliance_bit_count'] = alliance_bits
+        result['alliance_flags'] = r.pair_bits()
 
         tslot_count = r.u32()
+        result['team_slot_count'] = tslot_count
         result['team_slot_ids'] = [r.u32() for _ in range(tslot_count)]
 
         team_count = r.u32()
@@ -298,14 +306,11 @@ def parse_mapinfo(data):
             t = {}
             if version < 0x11:
                 t['name'] = r.cstring()
-            t['type'] = r.i32()
+            t['member_mask'] = r.u32()
             teams.append(t)
         result['teams'] = teams
 
-        enemy_bits = r.u32()
-        enemy_inner = r.u32()
-        r.read((enemy_inner + 7) // 8)
-        result['enemy_bit_count'] = enemy_bits
+        result['enemy_flags'] = r.pair_bits()
 
     # --- Lighting/Camera (v>=33) ---
     if version >= 0x21:
