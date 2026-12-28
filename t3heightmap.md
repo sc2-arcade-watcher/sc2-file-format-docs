@@ -11,8 +11,8 @@ Binary terrain heightmap file stored inside SC2Map/SC2Mod archives. Contains per
 struct t3HeightMapHeader {              // 32 bytes (0x20)
     /* +0x00 */ uint32_t         magic;        // 'HMAP' (0x50414D48)
     /* +0x04 */ uint32_t         version;      // must be 101
-    /* +0x08 */ uint32_t         sizeX;        // grid width in cells; must equal the terrain width
-    /* +0x0C */ uint32_t         sizeY;        // grid height in cells; must equal the terrain height
+    /* +0x08 */ uint32_t         sizeX;        // grid points in X: map width in cells + 1; must equal the first value of <heightMap dim>
+    /* +0x0C */ uint32_t         sizeY;        // grid points in Y: map height in cells + 1; must equal the second value of <heightMap dim>
     /* +0x10 */ uint8_t          padding[16];  // read with the header, not used
 };
 ```
@@ -63,7 +63,7 @@ The `t3HeightMap` reader enforces:
 
 1. `magic == 0x50414D48` ("HMAP" in ASCII, little-endian)
 2. `version == 101` (no range — exactly 101, both `<= 0x65` and `>= 0x65`)
-3. `sizeX` and `sizeY` must match the pre-configured terrain dimensions from the map metadata
+3. `sizeX` and `sizeY` must equal the two values of `<heightMap dim>` in `t3Terrain.xml`. They count grid points, so each is one more than the map size in cells that `MapInfo` stores: a 256 × 256 map has a 257 × 257 height map
 
 ### Default Cell Values
 
@@ -79,8 +79,8 @@ Three float parameters from `t3Terrain.xml` control height dequantization:
 | Parameter | t3HeightMap Offset | Default | Description |
 |-----------|-------------------|---------|-------------|
 | `quantizeBias` | +0x10 | 0.0 | Zero-point offset subtracted after scaling |
-| `quantizeScale` | +0x14 | 0.1 | Multiplier converting uint16 raw values to float |
-| `standardHeight` | +0x18 | 8.0 | Reference "flat" height for terrain level calculations |
+| `quantizeScale` | +0x14 | 0.0 if absent, 0.1 if unreadable | Multiplier converting uint16 raw values to float |
+| `standardHeight` | +0x18 | 0.0 if absent, 8.0 if unreadable | Reference "flat" height for terrain level calculations |
 
 ### Formula
 
@@ -115,12 +115,12 @@ The community-documented format contains two errors verified against the binary:
 <!-- generated: struct:t3HeightMap -->
 ```c
 struct t3HeightMap {                    // 28 bytes (0x1C)
-    /* +0x00 */ uint32_t         sizeX;           // grid width in cells
-    /* +0x04 */ uint32_t         sizeY;           // grid height in cells
+    /* +0x00 */ uint32_t         sizeX;           // grid points in X: map width in cells + 1
+    /* +0x04 */ uint32_t         sizeY;           // grid points in Y: map height in cells + 1
     /* +0x08 */ t3HeightMapCell * cells;          // row-major; (sizeX * sizeY + 16) & ~15 entries allocated
-    /* +0x10 */ float            quantizeBias;    // from t3Terrain.xml; 0.0 if the value does not parse
-    /* +0x14 */ float            quantizeScale;   // from t3Terrain.xml; 0.1 if the value does not parse
-    /* +0x18 */ float            standardHeight;  // from t3Terrain.xml; 8.0 if the value does not parse
+    /* +0x10 */ float            quantizeBias;    // from t3Terrain.xml; 0.0 if the attribute is absent or does not parse
+    /* +0x14 */ float            quantizeScale;   // from t3Terrain.xml; 0.0 if the attribute is absent, 0.1 if it does not parse
+    /* +0x18 */ float            standardHeight;  // from t3Terrain.xml; 0.0 if the attribute is absent, 8.0 if it does not parse
 };
 ```
 <!-- /generated: struct:t3HeightMap -->

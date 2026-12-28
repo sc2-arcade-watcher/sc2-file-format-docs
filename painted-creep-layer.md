@@ -75,6 +75,6 @@ Paint value 1 sets mask layer 7 (file suffix Cpl) and value 2 sets mask layer 8 
 
 ## Terrain Cell Layer Context
 
-Loaded as painted layer index 1 by the terrain layers reader, which reads 16 bitfield layers + 2 painted layers from the archive. The painted-layer reader is shared with PaintedPathingLayer — see [painted-pathing-layer.md](painted-pathing-layer.md) for the full algorithm documentation.
+Loaded as painted layer index 1 (the client's path table holds `PaintedPathingLayer` at 0 and `PaintedCreepLayer` at 1) by the terrain layers reader, which reads 16 bitfield layers + 2 painted layers from the archive. The painted-layer reader is shared with PaintedPathingLayer — see [painted-pathing-layer.md](painted-pathing-layer.md) for the full algorithm documentation.
 
 See also: [painted-pathing-layer.md](painted-pathing-layer.md), [terrain-loading-pipeline.md](terrain-loading-pipeline.md).

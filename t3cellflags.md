@@ -21,7 +21,7 @@ struct t3CellFlagsHeader {              // 24 bytes (0x18)
 
 <!-- /generated: bytes:t3CellFlagsHeader -->
 
-Shorter than the 32-byte headers of t3HeightMap and t3SyncCliffLevel. No grid dimensions in the header — dimensions come from the orchestrator function parameters (derived from the heightmap grid).
+Shorter than the 32-byte headers of t3HeightMap and t3SyncCliffLevel. No grid dimensions in the header. Up to version 100 the grid takes its size from the caller (one less than the height map in each direction); versions 101 and 102 store width and height behind the header, and the client uses these without comparing them with the map.
 
 ### Validation Rules
 
@@ -107,7 +107,7 @@ Each cell is a single byte. Flag bits are combined with `|=` during loading and 
 
 ## Grid Dimensions
 
-The orchestrator passes `(gridWidth - 1, gridHeight - 1)` as the grid dimensions:
+The orchestrator passes `(gridWidth - 1, gridHeight - 1)` as the grid dimensions. The reader uses them up to version 100; from version 101 on the size stored in the file replaces them:
 
 ```c
 t3CellFlags_read(                      // descriptive name

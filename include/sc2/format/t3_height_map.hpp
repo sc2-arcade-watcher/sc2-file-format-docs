@@ -12,8 +12,8 @@ namespace sc2::format {
 struct T3HeightMapHeader {  // 32 bytes in the file
     le<std::uint32_t> magic;  // 'HMAP' (0x50414D48)
     le<std::uint32_t> version;  // must be 101
-    le<std::uint32_t> size_x;  // grid width in cells; must equal the terrain width
-    le<std::uint32_t> size_y;  // grid height in cells; must equal the terrain height
+    le<std::uint32_t> size_x;  // grid points in X: map width in cells + 1; must equal the first value of <heightMap dim>
+    le<std::uint32_t> size_y;  // grid points in Y: map height in cells + 1; must equal the second value of <heightMap dim>
     std::array<std::uint8_t, 16> padding;  // read with the header, not used
 };
 static_assert(sizeof(T3HeightMapHeader) == 32 && alignof(T3HeightMapHeader) == 1);
@@ -25,8 +25,8 @@ static_assert(offsetof(T3HeightMapHeader, padding) == 16);
 template <> inline constexpr std::array<field_info, 5> fields<T3HeightMapHeader>{{
     {"magic", 0, 4, "u32", 0, last_version, "'HMAP' (0x50414D48)"},
     {"version", 4, 4, "u32", 0, last_version, "must be 101"},
-    {"size_x", 8, 4, "u32", 0, last_version, "grid width in cells; must equal the terrain width"},
-    {"size_y", 12, 4, "u32", 0, last_version, "grid height in cells; must equal the terrain height"},
+    {"size_x", 8, 4, "u32", 0, last_version, "grid points in X: map width in cells + 1; must equal the first value of <heightMap dim>"},
+    {"size_y", 12, 4, "u32", 0, last_version, "grid points in Y: map height in cells + 1; must equal the second value of <heightMap dim>"},
     {"padding", 16, 16, "u8[16]", 0, last_version, "read with the header, not used"},
 }};
 #endif

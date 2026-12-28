@@ -344,12 +344,12 @@ static_assert(offsetof(t3HardTileTileEntry, _pad_3A) == 0x3A, "t3HardTileTileEnt
 
 // domain: terrain
 struct t3HeightMap {  // 28 bytes (0x1C)
-    uint32_t sizeX;  // grid width in cells
-    uint32_t sizeY;  // grid height in cells
+    uint32_t sizeX;  // grid points in X: map width in cells + 1
+    uint32_t sizeY;  // grid points in Y: map height in cells + 1
     t3HeightMapCell * cells;  // row-major; (sizeX * sizeY + 16) & ~15 entries allocated
-    float quantizeBias;  // from t3Terrain.xml; 0.0 if the value does not parse
-    float quantizeScale;  // from t3Terrain.xml; 0.1 if the value does not parse
-    float standardHeight;  // from t3Terrain.xml; 8.0 if the value does not parse
+    float quantizeBias;  // from t3Terrain.xml; 0.0 if the attribute is absent or does not parse
+    float quantizeScale;  // from t3Terrain.xml; 0.0 if the attribute is absent, 0.1 if it does not parse
+    float standardHeight;  // from t3Terrain.xml; 0.0 if the attribute is absent, 8.0 if it does not parse
 };
 static_assert(sizeof(t3HeightMap) == 28, "t3HeightMap");
 static_assert(offsetof(t3HeightMap, sizeX) == 0x0, "t3HeightMap.sizeX");
@@ -374,8 +374,8 @@ static_assert(offsetof(t3HeightMapCell, mask) == 0x4, "t3HeightMapCell.mask");
 struct t3HeightMapHeader {  // 32 bytes (0x20)
     uint32_t magic;  // 'HMAP' (0x50414D48)
     uint32_t version;  // must be 101
-    uint32_t sizeX;  // grid width in cells; must equal the terrain width
-    uint32_t sizeY;  // grid height in cells; must equal the terrain height
+    uint32_t sizeX;  // grid points in X: map width in cells + 1; must equal the first value of <heightMap dim>
+    uint32_t sizeY;  // grid points in Y: map height in cells + 1; must equal the second value of <heightMap dim>
     uint8_t padding[16];  // read with the header, not used
 };
 static_assert(sizeof(t3HeightMapHeader) == 32, "t3HeightMapHeader");
@@ -667,11 +667,11 @@ static_assert(offsetof(t3VertColArray, entries) == 0x10, "t3VertColArray.entries
 struct t3VertColEntry {  // 56 bytes (0x38)
     uint8_t enabled;  // true when the 7th stored value is not zero (version 104); false in version 103
     char _pad_1[3];
-    int32_t texture_index;  // 1st stored value of the entry
-    int32_t layer_index;  // 2nd stored value of the entry
-    int32_t color_data[4];  // 4 × int32 color/weight components (unverified)
+    int32_t texture_index;  // 1st stored value: must equal a number that the terrain patch reports; 0 for patches of the height grid
+    int32_t layer_index;  // 2nd stored value: one bit for the kind of terrain patch; 1 = patch of the height grid, 2, 4 and 8 also occur
+    int32_t color_data[4];  // 4 floats, kept here as raw 32-bit values: left, bottom, right, top of the patch in world units
     int32_t blend_mode;  // 8th stored value in version 104; 0 in version 103
-    DynBuffer sub_data;  // variable byte block: 4-byte size, then that many bytes
+    DynBuffer sub_data;  // one byte per vertex of the patch; in the file a 4-byte size, then that many bytes
 };
 static_assert(sizeof(t3VertColEntry) == 56, "t3VertColEntry");
 static_assert(offsetof(t3VertColEntry, enabled) == 0x0, "t3VertColEntry.enabled");

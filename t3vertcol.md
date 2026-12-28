@@ -39,9 +39,9 @@ Immediately follows the header. `entry_count` entries read sequentially from the
 
 | Order | Type | Field | Notes |
 |-------|------|-------|-------|
-| 1 | int32 | texture_index | Index into texture set |
-| 2 | int32 | layer_index | Terrain blend layer |
-| 3–6 | int32[4] | color_data | 4-component color/weight (16 bytes) |
+| 1 | int32 | texture_index | Number that the terrain patch reports itself; 0 for patches of the height grid |
+| 2 | int32 | layer_index | Kind of the patch, one bit: 1 = patch of the height grid |
+| 3–6 | float[4] | color_data | Rectangle of the patch in world units: left, bottom, right, top (16 bytes) |
 
 **Version 104** — adds 2 fields before sub-data:
 
@@ -49,7 +49,7 @@ Immediately follows the header. `entry_count` entries read sequentially from the
 |-------|------|-------|-------|
 | 1 | int32 | texture_index | |
 | 2 | int32 | layer_index | |
-| 3–6 | int32[4] | color_data | |
+| 3–6 | float[4] | color_data | |
 | 7 | int32 | enabled_raw | Stored as `(value != 0)` → boolean byte |
 | 8 | int32 | blend_mode | |
 
@@ -60,6 +60,26 @@ After the fixed fields, each entry reads:
 2. If `sub_data_size > 0`: bulk read of `sub_data_size` bytes into a heap buffer
 
 The sub-data buffer is resized to the new size; memory is reallocated only when the new size exceeds the capacity.
+
+### What an entry means
+
+The names of the fields are older than their meaning. An entry stores one byte per vertex for one terrain patch:
+
+- **Finding the patch.** For an entry whose 7th value is 0, the client looks for patches inside the rectangle, with a margin of 0.01. A patch
+  belongs to the entry when it fills the same rectangle and `layer_index` has the bit of its kind.
+- **Taking the values.** Its number must equal `texture_index` and its vertex count must equal `sub_data_size`. Then each byte is copied
+  to its vertex, in order. If one patch does not match, the client drops the stored values and computes the terrain's vertex data again.
+- **7th value not 0:** the entry is not matched with a patch; its bytes, `blend_mode` and `texture_index` go into a separate list. No
+  local file has such an entry.
+
+Seen in 12 real maps (version 104, 49 529 entries):
+
+| `layer_index` | Entries | Rectangle | Bytes | `texture_index` |
+|---|---|---|---|---|
+| 1 | 31 044 | always 4 × 4 | always 25, so 5 × 5 vertices | always 0 |
+| 2 | 18 383 | mostly 2 × 2 | varies | never 0 |
+| 4 | 99 | 6 × 6 to 10 × 10 for most | varies | never 0 |
+| 8 | 3 | 6 × 6 to 23.5 × 23.5 | varies | never 0 |
 
 ### On-Disk Entry Size
 
@@ -84,13 +104,13 @@ Every read in file order, as the header `include/sc2/format/t3_vert_col.hpp` doe
 
 | Field | Type | Count | Versions | Notes |
 |---|---|---|---|---|
-| `texture_index` | `i32` |  | all |  |
-| `layer_index` | `i32` |  | all |  |
-| `color_data` | `i32` | 4 | all |  |
+| `texture_index` | `i32` |  | all | number that the terrain patch reports; 0 for patches of the height grid |
+| `layer_index` | `i32` |  | all | kind of the patch, one bit; 1 = patch of the height grid |
+| `color_data` | `f32` | 4 | all | left, bottom, right, top of the patch in world units |
 | `enabled_raw` | `i32` |  | 104+ | otherwise `0` |
 | `blend_mode` | `i32` |  | 104+ | otherwise `0` |
 | `sub_data_size` | `u32` |  | all |  |
-| `sub_data` | `raw` | sub_data_size | all |  |
+| `sub_data` | `raw` | sub_data_size | all | one byte per vertex of the patch |
 <!-- /generated: stream:t3_vert_col -->
 
 ## In-Memory Structs
@@ -102,11 +122,11 @@ Every read in file order, as the header `include/sc2/format/t3_vert_col.hpp` doe
 struct t3VertColEntry {                 // 56 bytes (0x38)
     /* +0x00 */ uint8_t          enabled;        // true when the 7th stored value is not zero (version 104); false in version 103
     /* +0x01 */ char             _pad[3];
-    /* +0x04 */ int32_t          texture_index;  // 1st stored value of the entry
-    /* +0x08 */ int32_t          layer_index;    // 2nd stored value of the entry
-    /* +0x0C */ int32_t          color_data[4];  // 4 × int32 color/weight components (unverified)
+    /* +0x04 */ int32_t          texture_index;  // 1st stored value: must equal a number that the terrain patch reports; 0 for patches of the height grid
+    /* +0x08 */ int32_t          layer_index;    // 2nd stored value: one bit for the kind of terrain patch; 1 = patch of the height grid, 2, 4 and 8 also occur
+    /* +0x0C */ int32_t          color_data[4];  // 4 floats, kept here as raw 32-bit values: left, bottom, right, top of the patch in world units
     /* +0x1C */ int32_t          blend_mode;     // 8th stored value in version 104; 0 in version 103
-    /* +0x20 */ DynBuffer        sub_data;       // variable byte block: 4-byte size, then that many bytes
+    /* +0x20 */ DynBuffer        sub_data;       // one byte per vertex of the patch; in the file a 4-byte size, then that many bytes
 };
 ```
 <!-- /generated: struct:t3VertColEntry -->

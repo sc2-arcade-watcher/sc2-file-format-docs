@@ -8,7 +8,7 @@ The terrain struct lives at offset `+296` (0x128) within the `t3Terrain` pointer
 
 ## Parsing Notes
 
-- Element names are matched case-insensitively. Numeric attributes are parsed with `sscanf`-style float / uint32 conversion; `rot` uses an alternate uint32 parser.
+- Element names are matched exactly, upper and lower case included. Numeric attributes are parsed with `sscanf`-style float / uint32 conversion; `rot` is a signed decimal integer (white space around it is allowed) and becomes 0 when it cannot be read.
 - Tile sets are serialized as `u(%e,%e) r(%e,%e) c=(%e,%e) w=%e h=%e` (a 32-byte tile-set struct).
 - The cliff cell array is allocated as `width=(dim_x-1)/2`, `height=(dim_y-1)/2`, 12 B/cell.
 - The blockTextureSet array is allocated as `width=(dim_x-1)/8`, `height=(dim_y-1)/8`, 4 B/entry.
@@ -114,7 +114,7 @@ struct t3HeightMapDesc {                // 4208 bytes (0x1070)
 | `uvtiling` | `desc+0x34`, `desc+0x38`, `desc+0x3C`, `desc+0x40` (+0x34..+0x40) | 4× float | Default: 1.0, 1.0, 0.0, 0.0 |
 | `offset` | `desc+0x1C`, `desc+0x20`, `desc+0x24` (+0x1C..+0x24) | 3× float | Default: 0.0, 0.0, 0.0 |
 | `scale` | `desc+0x28`, `desc+0x2C`, `desc+0x30` (+0x28..+0x30) | 3× float | Default: 1.0, 1.0, 1.0 |
-| `dim` | `desc+0x0`, `desc+0x4` (+0x00..+0x04) | 2× int32 | Map tile dimensions |
+| `dim` | `desc+0x0`, `desc+0x4` (+0x00..+0x04) | 2× int32 | Grid points per direction: map size in cells + 1 |
 
 Note: `uvtiling`, `offset`, `scale`, and `dim` all use a `sscanf`-style parser. For `uvtiling` the code explicitly pre-sets `desc+0x34=1.0f`, `desc+0x38=1.0f`, and `desc+0x3C=0`, `desc+0x40=0`.
 
@@ -291,7 +291,7 @@ struct t3CliffDoodad {                  // 416 bytes (0x1A0)
 |---------------|------|
 | `name` | Doodad asset name |
 | `pos` | 3D position (`sscanf("%f %f %f")`) |
-| `rot` | Rotation index (uint32) |
+| `rot` | Rotation index (int32) |
 
 ---
 
@@ -426,7 +426,7 @@ Derived from `*(terrain_ctx+8) + 296` (offset 0x128 into `t3Terrain`). See the `
 
 ## XML Parse Dispatch Pattern
 
-The function uses a flat if-else chain of case-insensitive tag comparisons:
+The function uses a flat if-else chain of case-sensitive tag comparisons:
 
 ```c
 // Dispatch order:
@@ -519,7 +519,7 @@ Written when cliff-doodad count is non-zero. Entry stride: 416 bytes.
 | `num` | count field | `uint32_t` | unsigned decimal |
 | `name` | SSO @ `+0x20` | SSO string | verbatim |
 | `pos` | floats @ `+0x08`, `+0x0C`, `+0x10` | `float[3]` | 3x `"%f"` space-joined |
-| `rot` | `+0x50` | `uint32_t` | signed decimal |
+| `rot` | `+0x50` | `int32_t` | signed decimal |
 
 #### `<vertData quantizeBias="..." quantizeScale="..." standardHeight="..." name="..."/>`
 

@@ -30,20 +30,20 @@ template <> inline constexpr std::array<field_info, 4> fields<T3VertColHeader>{{
 struct T3VertColFileEntry {
     std::int32_t texture_index{};
     std::int32_t layer_index{};
-    std::vector<std::int32_t> color_data;
+    std::vector<float> color_data;
     std::int32_t enabled_raw{0};
     std::int32_t blend_mode{0};
     std::uint32_t sub_data_size{};
     std::vector<std::byte> sub_data;
 };
 template <> inline constexpr std::array<field_info, 7> fields<T3VertColFileEntry>{{
-    {"texture_index", 0, 4, "i32", 0, last_version, ""},
-    {"layer_index", 4, 4, "i32", 0, last_version, ""},
-    {"color_data", 8, 16, "i32[4]", 0, last_version, ""},
+    {"texture_index", 0, 4, "i32", 0, last_version, "number that the terrain patch reports; 0 for patches of the height grid"},
+    {"layer_index", 4, 4, "i32", 0, last_version, "kind of the patch, one bit; 1 = patch of the height grid"},
+    {"color_data", 8, 16, "f32[4]", 0, last_version, "left, bottom, right, top of the patch in world units"},
     {"enabled_raw", 24, 4, "i32", 104, last_version, ""},
     {"blend_mode", no_offset, 4, "i32", 104, last_version, ""},
     {"sub_data_size", no_offset, 4, "u32", 0, last_version, ""},
-    {"sub_data", no_offset, 0, "bytes[]", 0, last_version, ""},
+    {"sub_data", no_offset, 0, "bytes[]", 0, last_version, "one byte per vertex of the patch"},
 }};
 
 struct T3VertCol {
