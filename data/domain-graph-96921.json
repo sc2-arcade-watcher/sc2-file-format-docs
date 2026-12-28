@@ -21,42 +21,42 @@
   [
    "battlenet",
    "engine",
-   10712
+   10870
   ],
   [
    "ui",
    "engine",
-   10098
+   10548
   ],
   [
    "galaxy",
    "engine",
-   7286
+   7312
   ],
   [
    "content",
    "engine",
-   2021
-  ],
-  [
-   "galaxy",
-   "simulation",
-   1650
+   2037
   ],
   [
    "ui",
    "battlenet",
-   1602
+   1858
+  ],
+  [
+   "galaxy",
+   "simulation",
+   1677
   ],
   [
    "simulation",
    "engine",
-   1494
+   1537
   ],
   [
    "battlenet",
    "content",
-   1279
+   1291
   ],
   [
    "thirdparty",
@@ -76,52 +76,57 @@
   [
    "simulation",
    "battlenet",
-   865
+   877
+  ],
+  [
+   "ui",
+   "simulation",
+   788
   ],
   [
    "graphics",
    "engine",
-   761
-  ],
-  [
-   "ui",
-   "simulation",
-   746
+   771
   ],
   [
    "galaxy",
    "ui",
-   655
+   659
   ],
   [
    "engine",
    "battlenet",
-   616
+   612
+  ],
+  [
+   "simulation",
+   "galaxy",
+   561
   ],
   [
    "galaxy",
    "data",
-   548
-  ],
-  [
-   "simulation",
-   "galaxy",
-   545
+   552
   ],
   [
    "content",
    "battlenet",
-   510
+   517
   ],
   [
    "terrain",
    "engine",
-   508
+   509
   ],
   [
    "battlenet",
    "ui",
-   461
+   477
+  ],
+  [
+   "ui",
+   "galaxy",
+   465
   ],
   [
    "thirdparty",
@@ -129,39 +134,34 @@
    456
   ],
   [
-   "ui",
-   "galaxy",
-   444
-  ],
-  [
    "input",
    "engine",
    341
   ],
   [
-   "ui",
-   "content",
-   336
-  ],
-  [
    "editor_ipc",
    "engine",
-   329
+   330
   ],
   [
    "ui",
-   "data",
-   310
+   "content",
+   327
   ],
   [
    "simulation",
    "ui",
-   309
+   318
+  ],
+  [
+   "ui",
+   "data",
+   313
   ],
   [
    "simulation",
    "data",
-   272
+   284
   ],
   [
    "data",
@@ -171,36 +171,36 @@
   [
    "battlenet",
    "simulation",
-   239
+   256
   ],
   [
    "galaxy",
    "battlenet",
-   237
-  ],
-  [
-   "simulation",
-   "content",
-   204
+   238
   ],
   [
    "ui",
    "graphics",
-   199
+   224
+  ],
+  [
+   "simulation",
+   "content",
+   207
   ],
   [
    "engine",
    "simulation",
-   168
-  ],
-  [
-   "editor_ipc",
-   "content",
-   158
+   181
   ],
   [
    "editor_ipc",
    "battlenet",
+   160
+  ],
+  [
+   "editor_ipc",
+   "content",
    158
   ],
   [
@@ -211,7 +211,7 @@
   [
    "engine",
    "ui",
-   148
+   152
   ],
   [
    "graphics",
@@ -221,7 +221,7 @@
   [
    "battlenet",
    "data",
-   123
+   124
   ],
   [
    "data",
@@ -231,17 +231,17 @@
   [
    "ui",
    "input",
-   120
+   117
   ],
   [
    "galaxy",
    "terrain",
-   114
+   116
   ],
   [
    "simulation",
    "graphics",
-   104
+   106
   ],
   [
    "simulation",
@@ -259,6 +259,16 @@
    84
   ],
   [
+   "engine",
+   "content",
+   78
+  ],
+  [
+   "simulation",
+   "editor_ipc",
+   78
+  ],
+  [
    "graphics",
    "data",
    75
@@ -266,22 +276,12 @@
   [
    "editor_ipc",
    "ui",
-   73
-  ],
-  [
-   "simulation",
-   "editor_ipc",
-   73
+   75
   ],
   [
    "engine",
    "data",
    69
-  ],
-  [
-   "engine",
-   "content",
-   68
   ],
   [
    "input",
@@ -291,7 +291,7 @@
   [
    "graphics",
    "battlenet",
-   61
+   62
   ],
   [
    "audio",
@@ -299,24 +299,24 @@
    54
   ],
   [
+   "data",
+   "ui",
+   52
+  ],
+  [
    "content",
    "data",
+   51
+  ],
+  [
+   "content",
+   "ui",
    51
   ],
   [
    "engine",
    "galaxy",
    51
-  ],
-  [
-   "data",
-   "ui",
-   51
-  ],
-  [
-   "content",
-   "ui",
-   49
   ],
   [
    "data",
@@ -366,21 +366,31 @@
   [
    "terrain",
    "ui",
-   33
+   37
   ],
   [
    "terrain",
    "battlenet",
+   34
+  ],
+  [
+   "graphics",
+   "ui",
    33
   ],
   [
-   "input",
+   "ui",
+   "editor_ipc",
+   32
+  ],
+  [
+   "editor_ipc",
    "simulation",
    32
   ],
   [
-   "graphics",
-   "ui",
+   "input",
+   "simulation",
    32
   ],
   [
@@ -389,19 +399,9 @@
    32
   ],
   [
-   "ui",
-   "editor_ipc",
-   31
-  ],
-  [
    "battlenet",
    "graphics",
    31
-  ],
-  [
-   "editor_ipc",
-   "simulation",
-   30
   ],
   [
    "galaxy",
@@ -436,7 +436,12 @@
   [
    "battlenet",
    "galaxy",
-   20
+   23
+  ],
+  [
+   "content",
+   "simulation",
+   22
   ],
   [
    "content",
@@ -444,14 +449,19 @@
    19
   ],
   [
-   "content",
-   "simulation",
-   18
-  ],
-  [
    "graphics",
    "input",
    18
+  ],
+  [
+   "ui",
+   "terrain",
+   17
+  ],
+  [
+   "graphics",
+   "simulation",
+   16
   ],
   [
    "data",
@@ -464,13 +474,8 @@
    16
   ],
   [
-   "engine",
    "graphics",
-   15
-  ],
-  [
-   "graphics",
-   "simulation",
+   "terrain",
    15
   ],
   [
@@ -489,9 +494,9 @@
    14
   ],
   [
+   "engine",
    "graphics",
-   "terrain",
-   13
+   12
   ],
   [
    "audio",
@@ -504,6 +509,11 @@
    12
   ],
   [
+   "thirdparty",
+   "content",
+   11
+  ],
+  [
    "content",
    "thirdparty",
    11
@@ -514,18 +524,8 @@
    11
   ],
   [
-   "ui",
-   "terrain",
-   10
-  ],
-  [
    "editor_ipc",
    "data",
-   9
-  ],
-  [
-   "thirdparty",
-   "content",
    9
   ],
   [
@@ -589,6 +589,11 @@
    4
   ],
   [
+   "audio",
+   "simulation",
+   4
+  ],
+  [
    "editor_ipc",
    "input",
    4
@@ -601,11 +606,6 @@
   [
    "audio",
    "galaxy",
-   3
-  ],
-  [
-   "audio",
-   "simulation",
    3
   ],
   [
@@ -660,19 +660,19 @@
   ]
  ],
  "label_precision": {
-  "coverage_percent": 38.4,
-  "high_confidence_coverage_percent": 36.0,
+  "coverage_percent": 35.0,
+  "high_confidence_coverage_percent": 32.6,
   "functions": 229476,
   "single_function_holdout_percent": {
-   "address_locality": 98.9,
+   "address_locality": 99.0,
    "data_reference": 96.7,
    "class_table": 95.7,
    "callers": 87.8
   },
   "block_holdout_percent": {
-   "locality_dataref_class_table": 95.0,
-   "with_callers": 91.2
+   "locality_dataref_class_table": 94.8,
+   "with_callers": 92.1
   },
-  "block_holdout_method": "120 runs of 200 consecutive known functions hidden, full multi-pass fill"
+  "block_holdout_method": "120 runs of 200 consecutive functions hidden, full multi-pass fill, ten samples pooled"
  }
 }

@@ -44,9 +44,9 @@ inherits their domain), and its callers. Functions without reliable evidence sta
 | Measure | Result |
 |---|---|
 | Functions | 229,476 |
-| Assigned | 38.4 % (36.0 % from the strongest signals alone) |
-| Single-function holdout (hide one known label, predict it) | neighbours 98.9 %, referring table 96.7 %, class table 95.7 %, callers 87.8 % |
-| Block holdout (120 runs of 200 consecutive known functions hidden, full multi-pass fill) | without callers 95.0 %, with callers 91.2 % |
+| Assigned | 35.0 % (32.6 % from the strongest signals alone) |
+| Single-function holdout (hide one known label, predict it) | neighbours 99.0 %, referring table 96.7 %, class table 95.7 %, callers 87.8 % |
+| Block holdout (120 runs of 200 consecutive functions hidden, full multi-pass fill, ten samples pooled) | without callers 94.8 %, with callers 92.1 % |
 
 The block holdout is the realistic test for unnamed regions of the binary. A wider neighbour window looked good one
 function at a time but fell to about 72 % on blocks, so it is not used.
@@ -57,22 +57,22 @@ Direct calls from one domain into another (caller → callee), counted over assi
 
 ```mermaid
 flowchart LR
-  battlenet -->|10712| engine
-  ui -->|10098| engine
-  galaxy -->|7286| engine
-  content -->|2021| engine
-  galaxy -->|1650| simulation
-  ui -->|1602| battlenet
-  simulation -->|1494| engine
-  battlenet -->|1279| content
+  battlenet -->|10870| engine
+  ui -->|10548| engine
+  galaxy -->|7312| engine
+  content -->|2037| engine
+  ui -->|1858| battlenet
+  galaxy -->|1677| simulation
+  simulation -->|1537| engine
+  battlenet -->|1291| content
   thirdparty -->|1202| battlenet
   battlenet -->|1177| thirdparty
   data -->|883| engine
-  simulation -->|865| battlenet
-  graphics -->|761| engine
-  ui -->|746| simulation
-  galaxy -->|655| ui
-  engine -->|616| battlenet
+  simulation -->|877| battlenet
+  ui -->|788| simulation
+  graphics -->|771| engine
+  galaxy -->|659| ui
+  engine -->|612| battlenet
 ```
 
 `engine` is the sink of every subsystem. `battlenet ↔ thirdparty` is the bundled Battle.net SDK. The full matrix is in
