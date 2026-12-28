@@ -4,7 +4,7 @@ File format specifications for files stored inside StarCraft II archives (SC2Map
 
 A partial research publication: findings from reverse engineering of the SC2 client, edited for portability (tooling-specific details such as addresses and internal symbol names are removed). Coverage is selective and grows with interest and available time; no support or release schedule is implied.
 
-> Source: sc2-ida-mcp-setup @ `6720e006d1b6cbb33b78b2590ada071d6cb75bc4` (private), commit 2470 of 2026-12-28
+> Source: sc2-ida-mcp-setup @ `1704ea3dbc53eac04d856609fd0d1c9c55d870c5` (private), commit 2478 of 2026-12-28
 
 ---
 
@@ -185,7 +185,7 @@ if (!map) report(map.err().code, map.err().offset, map.err().field);
 | [t3_water.hpp](include/sc2/format/t3_water.hpp) | [t3Water](t3water.md) v104–v110 | v110 |
 | [painted_layer.hpp](include/sc2/format/painted_layer.hpp) | [PaintedPathingLayer](painted-pathing-layer.md), [PaintedCreepLayer](painted-creep-layer.md) | pathing only |
 | [t3_sync_height_map.hpp](include/sc2/format/t3_sync_height_map.hpp), [t3_sync_cliff_level.hpp](include/sc2/format/t3_sync_cliff_level.hpp), [t3_sync_texture_info.hpp](include/sc2/format/t3_sync_texture_info.hpp) | [t3SyncHeightMap](t3syncheightmap.md), [t3SyncCliffLevel](t3synccliff.md), [t3SyncTextureInfo](t3synctextureinfo.md) | none available |
-| [shader_cache.hpp](include/sc2/format/shader_cache.hpp) | [shader caches](shader-cache-bin.md) format 8 | none available |
+| [shader_cache.hpp](include/sc2/format/shader_cache.hpp) | [shader caches](shader-cache-bin.md) format 8 | one `userCache.bin` |
 | [helpers.hpp](include/sc2/format/helpers.hpp) | MapInfo integrity value, DocumentHeader dependency texts | 40 maps, 67 texts |
 | [source.hpp](include/sc2/source.hpp) | finds a component file by path (upper and lower case alike) in a map saved as a folder, or in any other source with the same two functions | 2 maps |
 

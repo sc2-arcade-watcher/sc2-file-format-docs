@@ -46,7 +46,7 @@ inline constexpr Phase kStaticInit[] = {
     {Stage::static_init, Domain::data, "configuration variables (about 450) and engine variable items (166) registered", ""},
     {Stage::static_init, Domain::content, "dependency manager constructed", ""},
     {Stage::static_init, Domain::editor_ipc, "editor shared memory and the ClientAPI address variable", ""},
-    {Stage::static_init, Domain::galaxy, "Galaxy native function table (2,857 natives)", ""},
+    {Stage::static_init, Domain::galaxy, "Galaxy native function table (2,874 natives)", ""},
     {Stage::static_init, Domain::battlenet, "Battle.net protocol descriptors", ""},
     {Stage::static_init, Domain::terrain, "terrain sync file names", ""},
 };

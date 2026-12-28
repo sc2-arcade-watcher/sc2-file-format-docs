@@ -196,17 +196,66 @@ The accumulator is pre-set to `-1` and the stored value is compared against `~cr
 **standard (zlib) CRC-32**, confirmed by reproducing all 2,253 tail CRCs and all 2,253 blob CRCs with
 Python's `zlib.crc32`.
 
-### 2.7 Write order
+### 2.7 Section 1: code tables
+
+Section 1 holds the Huffman tables for the blobs of the same file. It must be used up to its last byte, otherwise the file is refused:
+
+```
+6 x table with 16-bit symbols     pair count, entry count, entry words 0, 1, 2, entry word 3 with both arrays
+u8 codec                          0 = none, 1 = Direct3D 9 bytecode, 2 = DXBC
+codec data                        tables of the codec, only for 1 and 2; not described here
+1 x table with 8-bit symbols      the bytes of a blob when codec is 0
+```
+
+A table is a `u16` count and then:
+
+- count 0: nothing;
+- count 1: the symbol alone (`u16` or `u8`), which stands for every value and takes no bits;
+- otherwise count rows `{u8 length, symbol}`, strictly ascending by length, then symbol.
+
+The codes are canonical: the first row has the code of all zeros; each next code is the previous one plus 1, filled up with zeros to its own
+length. The bits of a stream are read from the lowest bit of each byte upwards, and the first bit read is the highest bit of the code.
+
+If the delta or the user cache cannot be opened, its 8-bit table is copied from the baseline cache. In the sample all six 16-bit tables are empty, the codec is 0 and the last
+table has 256 symbols.
+
+### 2.8 Keys
+
+From the third byte on, zero runs of a key are shortened: `FF n` stands for `n` zero bytes and `FF FF` for one byte `FF`. Byte 6 of the expanded
+key is the profile index of section 2.3.
+
+### 2.9 Blobs
+
+The first byte of a blob gives its kind.
+
+**Not 0: reference.** `u32` length, then the key of another entry in the same list. After the three files are loaded, the entry takes the shader of that key; if no such
+entry exists it is dropped. In the sample 742 of 1,717 blobs are references, and 730 of their keys are in the same file.
+
+**0: shader code**, in one of three forms:
+
+- **Bytes** (tables in use, codec 0). One bit stream through the 8-bit table: 12 header bytes, padding to the next byte, then the data.
+  Header: `u32` (meaning not known), `u32` code size, `u16` entry count, `u16` pair count.
+- **Codec** (tables in use, codec 1 or 2). `u32` (the same unknown value), `u16` code size / 4, `u16` byte size of the arrays, the code as the codec wrote it, then a bit
+  stream: entry count, pair count, four words per entry, and per pair one value of each array. From client code only, not checked on a file.
+- **Raw** (no tables). `u32` code profile, `u16` entry count, `u16` pair count, `u32`, `u32` code size, `u32`, `u32`, `u32` n, 8 + n bytes to skip, then the
+  data. From client code only, not checked on a file.
+
+The data is the code, then the entries (four `u16` each; the second and third are an offset and a size), then two arrays of `u16` with one value per pair.
+Code that starts with `DXBC` is a DXBC container, anything else is Direct3D 9 bytecode.
+
+Checked with a separate reader written from this text on a 761,432-byte `userCache.bin` (1,717 entries): section 1 is used to the last byte, and all 975 code blobs decode to
+exactly their size, start with a `vs_3_0` or `ps_3_0` version token and end with the end token `0x0000FFFF`.
+
+### 2.10 Write order
 
 The client's writer emits a header placeholder, the 25 profile signatures, the optional section 1, the blobs of
 locally compiled (user cache) entries, the index, and finally the 60-byte header at offset 0.
 
-### 2.8 C++ reader
+### 2.11 C++ reader
 
 [`include/sc2/format/shader_cache.hpp`](include/sc2/format/shader_cache.hpp) reads the header, section 1 (as raw bytes),
-every index record and its blob, and checks both CRCs. It does not apply the stage-mask or profile filters. It has been
-tested on synthetic data only; no shader cache file was available for it. The checks on a real file quoted in this
-page were made with the Python script.
+every index record and its blob, and checks both CRCs. It returns blobs undecoded and does not apply the
+stage-mask or profile filters. Besides synthetic data it was tested on one real `userCache.bin` (1,717 entries).
 
 ## 3. Per-object load and error reporting
 
@@ -224,7 +273,8 @@ under the category `Shader`:
 `"corrupt cache"` is **not** a fourth message; it is the shared tag passed alongside each of the three.
 
 Accepted profile-code ranges depend on the shader stage argument: stage 0 accepts `[1..5]`; stage 1
-accepts `[6..13]`; stage 2 or higher accepts anything.
+accepts `[6..13]`; stage 2 or higher accepts anything. The code comes from the bytecode: 2 to 5 = vertex shader model 2 to 5, and 8, 11, 12, 13 = pixel
+shader model 2 to 5. It is not the profile index of section 2.3.
 
 Cache errors are **one-shot latched**: once any cache error has been logged, no further cache error is
 logged for the life of the process. A log containing a single `missing shader object` line may be
@@ -239,13 +289,105 @@ hiding thousands.
   array, plus a CRC on every record tail and every blob.
 - The `stamp` at `+0x38` (`0x548836CB` in the sample) is not validated by the loader.
 
-## 5. Open questions
+## 5. Functions
 
-- **Section 1** (at `sec1_offset`, 527 bytes in the sample) is consumed into the cache object; its
-  contents are unidentified.
-- **The blob payload format.** Blobs are decompressed on load; the compression algorithm and the
-  compiled-shader container inside were not analysed. The first blob byte selects the kind: non-zero = a reference (`u32` length at +1, then that many bytes, copied into an arena);
-  zero = compiled-shader data (heap-copied).
+Client functions, build 5.0.15.96921.
+
+<!-- generated: functions:shader-cache-bin -->
+| Prototype | Purpose |
+|---|---|
+| `bool ShaderCache_BuildPaths(GFX_ShaderCache * self, const SSOString260 * shipped_dir, const SSOString260 * user_dir, bool versioned)` | Composes the paths of the three files: baseline and delta below the shipped folder, the user cache below the user folder. |
+| `uint32_t ShaderCache_GetVersion()` | Returns the shader-format version, 41359. |
+| `void ShaderCache_LoadAll(GFX_ShaderCache * self, uint32_t stage_filter)` | Loads the baseline, the delta and, if the graphics device allows it, the user cache, then resolves the references between entries. |
+| `bool ShaderCache_Load(GFX_ShaderCache * self, const char * path, int32_t tier, uint32_t stage_filter, ShaderArenaBlock ** arena)` | Loads one file; tier 0 = baseline, 4 = delta, 8 = user. False if the file is missing or refused. |
+| `bool ShaderCache_WriteUser(GFX_ShaderCache * self, const char * path)` | Writes the locally compiled entries to a file; a null path means the user cache. |
+| `uint64_t ShaderCodeTables_Read(ShaderCodeTables * self, const uint8_t * data, uint64_t size)` | Reads section 1; returns the bytes used, 0 on an error. |
+| `uint64_t ShaderCodeTables_Write(const ShaderCodeTables * self, uint8_t * out)` | Writes section 1; returns its size. |
+| `uint64_t ShaderCodeTables_GetSize(const ShaderCodeTables * self)` | Returns the size that section 1 will have. |
+| `uint64_t HuffmanTable16_Read(HuffmanTable * self, const uint8_t * data, uint64_t size, bool build_codes, bool build_tree)` | Reads a code table with 16-bit symbols; returns the bytes used, 0 on an error. |
+| `uint64_t HuffmanTable8_Read(HuffmanTable * self, const uint8_t * data, uint64_t size, bool build_codes, bool build_tree)` | The same with 8-bit symbols. |
+| `uint64_t HuffmanTable16_Write(const HuffmanTable * self, uint8_t * out)` | Writes a code table with 16-bit symbols, sorted by code length, then symbol. |
+| `uint64_t HuffmanTable8_Write(const HuffmanTable * self, uint8_t * out)` | The same with 8-bit symbols. |
+| `uint8_t ShaderCacheKey_GetProfile(const ShaderCacheKey * key)` | Expands the zero runs of a key and returns its byte 6, the index of the shader profile. |
+| `bool ShaderBlob_IsReference(const uint8_t * blob)` | True if the blob holds the key of another entry. |
+| `uint64_t ShaderBlob_Decode(const ShaderCodeTables * tables, const uint8_t * blob, ShaderCode * out, ShaderCacheKey * reference, bool * is_reference, uint64_t blob_size)` | Decodes a blob, or copies the key of a reference; 0 on an error. |
+| `uint64_t ShaderBlob_Encode(const ShaderCodeTables * tables, const ShaderCode * code, uint8_t * out, const ShaderCacheKey * reference)` | Encodes shader code, or a reference if one is given; returns the blob size. |
+| `void ShaderBlob_ReadRaw(ShaderCode * out, const uint8_t ** cursor)` | Reads the uncompressed form, used without valid code tables. |
+| `void ShaderBlob_WriteRaw(const ShaderCode * code, uint8_t ** cursor)` | Writes the uncompressed form. |
+| `uint64_t ShaderBlob_DecodeBytes(const ShaderCodeTables * tables, const uint8_t * data, ShaderCode * out)` | Decodes the form that passes every byte through the table with 8-bit symbols. |
+| `uint64_t ShaderBlob_EncodeBytes(const ShaderCodeTables * tables, const ShaderCode * code, uint8_t * out)` | Writes that form; returns its size. |
+<!-- /generated: functions:shader-cache-bin -->
+
+### Structures in memory
+
+<!-- generated: struct:ShaderCodeTables -->
+```c
+struct ShaderCodeTables {               // 432 bytes (0x1B0)
+    /* +0x000 */ HuffmanTable     pair_count;      // 16-bit symbols
+    /* +0x038 */ HuffmanTable     entry_count;     // 16-bit symbols
+    /* +0x070 */ HuffmanTable     entry_word0;     // first u16 of an entry
+    /* +0x0A8 */ HuffmanTable     entry_word1;     // second u16 of an entry
+    /* +0x0E0 */ HuffmanTable     entry_word2;     // third u16 of an entry
+    /* +0x118 */ HuffmanTable     entry_word3;     // fourth u16 of an entry and both arrays of pairs
+    /* +0x150 */ HuffmanTable     bytes;           // 8-bit symbols; the only table in use when there is no bytecode codec
+    /* +0x188 */ uint8_t          _pad_188[24];
+    /* +0x1A0 */ void *           bytecode_codec;  // object for Direct3D 9 (id 1) or DXBC (id 2) code; null = none
+    /* +0x1A8 */ uint8_t          valid;           // 1 if section 1 was used to the last byte and the byte table has a tree
+    /* +0x1A9 */ uint8_t          _pad_1A9[7];
+};
+```
+<!-- /generated: struct:ShaderCodeTables -->
+
+<!-- generated: struct:HuffmanTable -->
+```c
+struct HuffmanTable {                   // 56 bytes (0x38)
+    /* +0x00 */ DynArray         codes;  // 8-byte rows {u16 symbol, u8 length, u32 code}, used for writing
+    /* +0x18 */ DynArray         tree;   // 4-byte nodes {u16 child for bit 0, u16 child for bit 1}; the root is the last node; a leaf has 0 first and the symbol second
+    /* +0x30 */ int64_t          _pad;
+};
+```
+<!-- /generated: struct:HuffmanTable -->
+
+<!-- generated: struct:ShaderCode -->
+```c
+struct ShaderCode {                     // 56 bytes (0x38)
+    /* +0x00 */ uint16_t         entry_count;   // number of 8-byte entries
+    /* +0x02 */ uint16_t         pair_count;    // number of elements of both u16 arrays
+    /* +0x04 */ uint32_t         _pad_4;
+    /* +0x08 */ void *           entries;       // entries of four u16; the second and third are an offset and a size
+    /* +0x10 */ uint16_t *       pairs_a;
+    /* +0x18 */ uint16_t *       pairs_b;
+    /* +0x20 */ uint32_t         code_profile;  // 1 to 5 vertex shader, 6 to 13 pixel shader; 3 = vs_3_0, 11 = ps_3_0
+    /* +0x24 */ uint32_t         code_size;     // byte size of the bytecode
+    /* +0x28 */ uint8_t *        code;          // bytecode; the arrays follow it in the same allocation
+    /* +0x30 */ uint32_t         _pad_30;       // first value of an encoded blob; meaning not known
+    /* +0x34 */ uint32_t         _pad_34;
+};
+```
+<!-- /generated: struct:ShaderCode -->
+
+<!-- generated: struct:ShaderCacheKey -->
+```c
+struct ShaderCacheKey {                 // 16 bytes (0x10)
+    /* +0x00 */ uint8_t *        data;            // key with its zero runs shortened
+    /* +0x08 */ uint32_t         size_and_owned;  // low 31 bits: byte length; bit 31: the buffer is freed with the key
+    /* +0x0C */ uint32_t         _pad;
+};
+```
+<!-- /generated: struct:ShaderCacheKey -->
+
+<!-- generated: struct:ShaderArenaBlock -->
+```c
+struct ShaderArenaBlock {               // 16 bytes (0x10)
+    /* +0x00 */ ShaderArenaBlock * next;  // next block, null at the end
+    /* +0x08 */ uint8_t *        cursor;  // first free byte of this block
+};
+```
+<!-- /generated: struct:ShaderArenaBlock -->
+
+## 6. Open questions
+
+- **The codec data** of section 1 and the code streams of codecs 1 and 2, and the first `u32` of a blob header.
 - **The profile table** layout (where the signatures originate) was not decoded.
 - **`.fxe`** is asset-type code 5, the shipped compiled-effect file extension (see
   [dds-lvl0-mips.md](dds-lvl0-mips.md) for the classifier). Its relationship to these caches is untraced.

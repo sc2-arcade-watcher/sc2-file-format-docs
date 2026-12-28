@@ -2,28 +2,13 @@
 // Reference type declarations for StarCraft II build 96921 (generated; do not edit).
 // Layouts are exact: packed, gaps spelled out, every size and member offset checked by static_assert.
 // Pointers and handles are 64-bit; this header describes the x86-64 client.
-// Domain: terrain (80 definitions).
+// Domain: terrain (79 definitions).
 #pragma once
 #include "base.h"
 
 namespace sc2 {
 
 #pragma pack(push, 1)
-
-// domain: terrain
-struct DynArray {  // 24 bytes (0x18)
-    uint32_t count;  // number of elements
-    uint32_t _pad_4;
-    uint32_t capacity;  // allocated element capacity
-    uint32_t grow_factor;  // minimum growth step when the array is enlarged
-    void * data;  // element buffer
-};
-static_assert(sizeof(DynArray) == 24, "DynArray");
-static_assert(offsetof(DynArray, count) == 0x0, "DynArray.count");
-static_assert(offsetof(DynArray, _pad_4) == 0x4, "DynArray._pad_4");
-static_assert(offsetof(DynArray, capacity) == 0x8, "DynArray.capacity");
-static_assert(offsetof(DynArray, grow_factor) == 0xC, "DynArray.grow_factor");
-static_assert(offsetof(DynArray, data) == 0x10, "DynArray.data");
 
 // domain: terrain
 struct Grid2D {  // 40 bytes (0x28)

@@ -288,6 +288,19 @@ is **no re-indexing**, so the client cannot resolve the melee title ref (slot 7,
 must take Blizzard map titles from elsewhere, most likely from its own map catalog or map info (hypothesis, consistent
 with this).
 
+Functions of the decoder, build 5.0.15.96921:
+
+<!-- generated: functions:s2gs -->
+| Prototype | Purpose |
+|---|---|
+| `int64_t GameSummary_Decode(GameSummaryContext * self, int32_t request_id, const BSNResultMapVector * data)` | Decodes the roots of a summary into a result map and passes a copy to the game side. |
+| `void ResultMap_AppendDefinitions(ResultMap * self, const BSNResultMapVector * definitions)` | Appends the 240-byte definitions of one root. |
+| `void ResultMap_AppendPlayers(ResultMap * self, const BSNResultMapVector * players)` | Appends the 56-byte players of one root. |
+| `void ResultMap_InsertInstances(ResultMap * self, const BSNResultMapVector * instances)` | Inserts every instance of one root. |
+| `void ResultMap_InsertInstance(ResultMap * self, const ResultInstance * instance)` | Inserts one instance by its handle; an instance with the same handle is replaced, not merged. |
+| `void ResultMap_Flatten(ResultMap * self)` | Copies the instances from the hash table into the list, in table order. |
+<!-- /generated: functions:s2gs -->
+
 The decoded roots are held in one result map:
 
 <!-- generated: struct:ResultMap -->
@@ -302,6 +315,16 @@ struct ResultMap {                      // 96 bytes (0x60)
 <!-- /generated: struct:ResultMap -->
 
 Each of the four members is a 24-byte vector `{data, count, capacity}`; `byKey` is the hash table's bucket array.
+
+<!-- generated: struct:ResultInstance -->
+```c
+struct ResultInstance {                 // 32 bytes (0x20)
+    /* +0x00 */ uint32_t         key_a;   // name space of the handle
+    /* +0x04 */ uint32_t         key_b;   // id of the handle
+    /* +0x08 */ BSNResultMapVector rows;  // one 24-byte vector of 16-byte samples per row
+};
+```
+<!-- /generated: struct:ResultInstance -->
 
 **Score-screen readers.** The score screen holds the players, instances and definitions as three vectors. Instances
 are 32-byte elements matched on their second key (the catalog record key). Rows are indexed per player. Each row is a

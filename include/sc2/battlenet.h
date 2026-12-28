@@ -2,7 +2,7 @@
 // Reference type declarations for StarCraft II build 96921 (generated; do not edit).
 // Layouts are exact: packed, gaps spelled out, every size and member offset checked by static_assert.
 // Pointers and handles are 64-bit; this header describes the x86-64 client.
-// Domain: battlenet (2 definitions).
+// Domain: battlenet (9 definitions).
 #pragma once
 #include "base.h"
 
@@ -22,6 +22,17 @@ static_assert(offsetof(ResultMap, players) == 0x0, "ResultMap.players");
 static_assert(offsetof(ResultMap, instances) == 0x18, "ResultMap.instances");
 static_assert(offsetof(ResultMap, definitions) == 0x30, "ResultMap.definitions");
 static_assert(offsetof(ResultMap, byKey) == 0x48, "ResultMap.byKey");
+
+// domain: battlenet
+struct ResultInstance {  // 32 bytes (0x20)
+    uint32_t key_a;  // name space of the handle
+    uint32_t key_b;  // id of the handle
+    BSNResultMapVector rows;  // one 24-byte vector of 16-byte samples per row
+};
+static_assert(sizeof(ResultInstance) == 32, "ResultInstance");
+static_assert(offsetof(ResultInstance, key_a) == 0x0, "ResultInstance.key_a");
+static_assert(offsetof(ResultInstance, key_b) == 0x4, "ResultInstance.key_b");
+static_assert(offsetof(ResultInstance, rows) == 0x8, "ResultInstance.rows");
 
 // domain: battlenet
 struct GameResultHolder {  // 12216 bytes (0x2FB8)
@@ -45,5 +56,23 @@ static_assert(offsetof(GameResultHolder, instances) == 0x2F88, "GameResultHolder
 static_assert(offsetof(GameResultHolder, definitions) == 0x2FA0, "GameResultHolder.definitions");
 
 #pragma pack(pop)
+
+/** Appends the 240-byte definitions of one root. */
+void ResultMap_AppendDefinitions(ResultMap * self, const BSNResultMapVector * definitions);
+
+/** Appends the 56-byte players of one root. */
+void ResultMap_AppendPlayers(ResultMap * self, const BSNResultMapVector * players);
+
+/** Copies the instances from the hash table into the list, in table order. */
+void ResultMap_Flatten(ResultMap * self);
+
+/** Inserts one instance by its handle; an instance with the same handle is replaced, not merged. */
+void ResultMap_InsertInstance(ResultMap * self, const ResultInstance * instance);
+
+/** Inserts every instance of one root. */
+void ResultMap_InsertInstances(ResultMap * self, const BSNResultMapVector * instances);
+
+/** Decodes the roots of a summary into a result map and passes a copy to the game side. */
+int64_t GameSummary_Decode(GameSummaryContext * self, int32_t request_id, const BSNResultMapVector * data);
 
 }  // namespace sc2

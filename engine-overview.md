@@ -90,7 +90,7 @@ Steps in the order the client runs them. The same tables are in `lifecycle.hpp`.
 | 2 | data | configuration variables (about 450) and engine variable items (166) registered |  |
 | 3 | content | dependency manager constructed |  |
 | 4 | editor_ipc | editor shared memory and the ClientAPI address variable |  |
-| 5 | galaxy | Galaxy native function table (2,857 natives) |  |
+| 5 | galaxy | Galaxy native function table (2,874 natives) |  |
 | 6 | battlenet | Battle.net protocol descriptors |  |
 | 7 | terrain | terrain sync file names |  |
 

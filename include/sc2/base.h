@@ -10,6 +10,8 @@ namespace sc2 {
 
 struct CTerrain3HeightMap;
 struct FilesystemDirWatcher;
+struct GFX_ShaderCache;
+struct GameSummaryContext;
 struct TaggedListHead;
 struct VFSArchiveReadervtbl;
 struct VFSCFileHandleBase;
@@ -41,6 +43,7 @@ struct ReaderSlot;
 struct ModArchiveHandle;
 struct BSNResultMapVector;
 struct ResultMap;
+struct ResultInstance;
 struct GameResultHolder;
 struct CDependencyManager;
 struct PathMeta16;
@@ -110,8 +113,13 @@ struct ZpmC_Header;
 struct t3FluffDoodadHeader;
 struct t3HardTileHeader;
 struct t3TextureMasksHeader;
+struct HuffmanTable;
+struct ShaderArenaBlock;
 struct GFX_ShaderCacheHeader;
 struct GFX_ShaderCacheIndexRec;
+struct ShaderCacheKey;
+struct ShaderCode;
+struct ShaderCodeTables;
 struct ScenePresentFields;
 struct GalaxyNativeEntry;
 struct ReverbSlotWire;
@@ -369,6 +377,21 @@ typedef RTL_CRITICAL_SECTION_2 RTL_CRITICAL_SECTION;
 
 // domain: platform
 typedef RTL_CRITICAL_SECTION CRITICAL_SECTION;
+
+// domain: terrain
+struct DynArray {  // 24 bytes (0x18)
+    uint32_t count;  // number of elements
+    uint32_t _pad_4;
+    uint32_t capacity;  // allocated element capacity
+    uint32_t grow_factor;  // minimum growth step when the array is enlarged
+    void * data;  // element buffer
+};
+static_assert(sizeof(DynArray) == 24, "DynArray");
+static_assert(offsetof(DynArray, count) == 0x0, "DynArray.count");
+static_assert(offsetof(DynArray, _pad_4) == 0x4, "DynArray._pad_4");
+static_assert(offsetof(DynArray, capacity) == 0x8, "DynArray.capacity");
+static_assert(offsetof(DynArray, grow_factor) == 0xC, "DynArray.grow_factor");
+static_assert(offsetof(DynArray, data) == 0x10, "DynArray.data");
 
 // domain: engine
 struct SSOString40 {  // 48 bytes (0x30)
