@@ -52,6 +52,8 @@ This information is shared discreetly and in good faith with the StarCraft II mo
 | [version-file.md](version-file.md) | `.version` binary format: magic `0x73656463` ("cdes"), 3 format versions, asset-type FourCCs, record layout, serialization order |
 | [s2gs.md](s2gs.md) | Game summary (`.s2gs`) format: match summary, players, score screen, build order, graphs |
 | [dds-lvl0-mips.md](dds-lvl0-mips.md) | DDS mip-level-0 handling for SC2 texture assets |
+| [texture-resolution.md](texture-resolution.md) | Which file a texture path resolves to, what happens when it is missing, material layers in the shaders |
+| [splat-rendering.md](splat-rendering.md) | What shapes a splat or projector decal, when the engine drops splat attenuation, fault finding |
 | [shader-cache-bin.md](shader-cache-bin.md) | Shader cache files (`userCache.bin` / `baselineCache.bin` / `deltaCache.bin`): header, entries, validation |
 
 ## Terrain Binary Formats
@@ -252,8 +254,6 @@ Account security, anti-cheat and game protections are deliberately not published
 | Battle.net cache and region URLs | Cache architecture, NGDP and depot URL forms, region table (extends depot-cache) |
 | Game state machine | GamePlayState enum, transition graph, player table, end-of-game flow |
 | Log output and diagnostic dumps | Log levels, channels and file format; fields of the diagnostic, game-context and game-session dumps |
-| Splat and projector rendering | Shader permutation key, material layer selection, symptom-to-cause guide for map makers |
-| Texture resolution | Texture lookup chain and the missing-texture path (extends dds-lvl0-mips) |
 | SC2API raw client | Request preconditions and error strings per command, verified quirks (DebugGameState gas has no handler, Blizzard/s2client-proto#196), the two internal-only commands (warmstart_game, take_over), a small diagnostic client (protocol files from Blizzard's MIT-licensed s2client-proto) |
 | Editor IPC test-config channel | Why map-load code 1 leaves lobby attributes unset and which channel carries them (extends game-editor-ipc) |
 | Pathing and avoidance | Ground movement loop, avoidance, paused-unit wake behaviour (map-maker facing) |
