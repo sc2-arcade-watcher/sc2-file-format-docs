@@ -150,6 +150,7 @@ This information is shared discreetly and in good faith with the StarCraft II mo
 |------|--------|
 | [engine-overview.md](engine-overview.md) | Engine domains (subsystems), how functions were assigned to them and the measured precision, the dependency graph, and the start-up / per-map load / frame / shutdown order |
 | [frame-and-clocks.md](frame-and-clocks.md) | Frame order and guards, gameplay and display clocks, pause/replay/listen stepping, input modes and queue-service order |
+| [pathing-and-avoidance.md](pathing-and-avoidance.md) | Ground movement per game loop, path search, pushing and separation, what no-fly zones do, trigger functions |
 | [rendering-and-presentation.md](rendering-and-presentation.md) | Render gates, interpolation, present/FPS ring, throttling, slow-operation window and movie-frame rounding |
 | [loading-and-shutdown.md](loading-and-shutdown.md) | Match end versus next-map reset and process quit, numeric states, nested loading pumps and traced cleanup lifetimes |
 | [include/sc2/frame.hpp](include/sc2/frame.hpp) | Generated frame lanes, guarded phases and fixed-point clock constants as C++17 data (MIT) |
@@ -256,7 +257,6 @@ Account security, anti-cheat and game protections are deliberately not published
 | Log output and diagnostic dumps | Log levels, channels and file format; fields of the diagnostic, game-context and game-session dumps |
 | SC2API raw client | Request preconditions and error strings per command, verified quirks (DebugGameState gas has no handler, Blizzard/s2client-proto#196), the two internal-only commands (warmstart_game, take_over), a small diagnostic client (protocol files from Blizzard's MIT-licensed s2client-proto) |
 | Editor IPC test-config channel | Why map-load code 1 leaves lobby attributes unset and which channel carries them (extends game-editor-ipc) |
-| Pathing and avoidance | Ground movement loop, avoidance, paused-unit wake behaviour (map-maker facing) |
 | Engine runtime internals | Module catalog, static initializers, slab allocator, query console, assert/crash flow |
 | BSN Hard codec and wire layouts | Hard-codec encoding, solved per-method wire layouts, decoder |
 | Simulation timing raw measurements | Measured data behind the timing evidence cards |
