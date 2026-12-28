@@ -43,9 +43,9 @@ inherits their domain), and its callers. Functions without reliable evidence sta
 
 | Measure | Result |
 |---|---|
-| Functions | 229,433 |
-| Assigned | 49.5 % (47.1 % from the strongest signals alone) |
-| Single-function holdout (hide one known label, predict it) | neighbours 98.9 %, referring table 98.5 %, class table 93.6 %, callers 87.6 % |
+| Functions | 229,476 |
+| Assigned | 38.4 % (36.0 % from the strongest signals alone) |
+| Single-function holdout (hide one known label, predict it) | neighbours 98.9 %, referring table 96.7 %, class table 95.7 %, callers 87.8 % |
 | Block holdout (120 runs of 200 consecutive known functions hidden, full multi-pass fill) | without callers 95.0 %, with callers 91.2 % |
 
 The block holdout is the realistic test for unnamed regions of the binary. A wider neighbour window looked good one
@@ -57,22 +57,22 @@ Direct calls from one domain into another (caller → callee), counted over assi
 
 ```mermaid
 flowchart LR
-  battlenet -->|9660| engine
-  ui -->|9303| engine
-  galaxy -->|7135| engine
-  content -->|1854| engine
-  galaxy -->|1535| simulation
-  ui -->|1439| battlenet
-  simulation -->|1374| engine
-  thirdparty -->|1181| battlenet
-  battlenet -->|1167| thirdparty
-  data -->|851| engine
-  simulation -->|824| battlenet
-  ui -->|724| simulation
-  battlenet -->|671| content
-  graphics -->|649| engine
-  galaxy -->|640| ui
-  galaxy -->|606| data
+  battlenet -->|10712| engine
+  ui -->|10098| engine
+  galaxy -->|7286| engine
+  content -->|2021| engine
+  galaxy -->|1650| simulation
+  ui -->|1602| battlenet
+  simulation -->|1494| engine
+  battlenet -->|1279| content
+  thirdparty -->|1202| battlenet
+  battlenet -->|1177| thirdparty
+  data -->|883| engine
+  simulation -->|865| battlenet
+  graphics -->|761| engine
+  ui -->|746| simulation
+  galaxy -->|655| ui
+  engine -->|616| battlenet
 ```
 
 `engine` is the sink of every subsystem. `battlenet ↔ thirdparty` is the bundled Battle.net SDK. The full matrix is in
