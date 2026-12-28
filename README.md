@@ -187,6 +187,14 @@ if (!map) report(map.err().code, map.err().offset, map.err().field);
 
 Versions that no real file covers follow the client's reader only.
 
+**Catalogs:** the same tables for C++ (constant arrays, no start-up cost) and as JSON.
+
+| C++ | JSON | Holds | Page |
+|-----|------|-------|------|
+| [galaxy_natives.hpp](include/sc2/catalog/galaxy_natives.hpp) | [galaxy-natives-96921.json](data/galaxy-natives-96921.json) | all 2,874 Galaxy natives: index, name, return and parameter types | [galaxy-native-catalog.md](galaxy-native-catalog.md) |
+| [cvars.hpp](include/sc2/catalog/cvars.hpp) | [cvars-96921.json](data/cvars-96921.json) | 572 console variables: type, default, scope, description | [cvariable-list.md](cvariable-list.md) |
+| [product.hpp](include/sc2/catalog/product.hpp) | [product-96921.json](data/product-96921.json) | file extensions, mods and their dependencies, expansions | [product-system.md](product-system.md) |
+
 **Use with CMake:** `add_subdirectory` or FetchContent, or install it and call `find_package(sc2_sdk)`; then link `sc2::sdk`. [ci.yml](.github/workflows/ci.yml) builds the headers with GCC, Clang, MSVC and for 32 bit.
 
 | Part | What it is |
@@ -234,7 +242,6 @@ Account security, anti-cheat and game protections are deliberately not published
 | Topic | Covers |
 |-------|--------|
 | UI catalogs (machine-readable) | Frame classes with parents and typed properties, frame types, animation controller types, text tags and entities, as JSON |
-| Galaxy native table (machine-readable) | All 2874 Galaxy natives with index, name, arity, return and parameter types |
 | Battle.net message schemas | BSN namespace type schemas per build (types, fields, enums), Python renderings, and build-to-build diffs |
 | BSN protocol model and tools | Namespaces, type identity, bytecode helpers; offline query and diff tools over the schemas |
 | Battle.net service method registry | Per-service method ids, FourCCs, routing; handler map as JSON; per-build method-name tables, decoder sizes and FourCCs, client send costs |

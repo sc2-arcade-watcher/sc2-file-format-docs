@@ -8,7 +8,7 @@ A two-entry product table maps product IDs (0 = SC2, 1 = Heroes) to their respec
 
 Each product's initialization function populates the `g_PathRoot` singleton with all product-specific values described in this document. The singleton is lazy-initialized on first access and is called from 50+ locations across the codebase.
 
-For dependency loading and mod resolution, see [archive-system.md](archive-system.md).
+For dependency loading and mod resolution, see [archive-system.md](archive-system.md). File extensions, mods with their dependencies and expansions are also available as [product-96921.json](data/product-96921.json) and as C++ tables in [product.hpp](include/sc2/catalog/product.hpp).
 
 ---
 

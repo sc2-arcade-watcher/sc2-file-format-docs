@@ -6,6 +6,8 @@
 Registered engine variables ("CVars"), grouped by function. A CVar can be set on the command line
 (`-name value`) or in a `Variables.txt` file.
 
+The same list for programs: [cvars-96921.json](data/cvars-96921.json) and the C++ table [cvars.hpp](include/sc2/catalog/cvars.hpp).
+
 ## Conventions
 
 - **Type**: `bool`, `int`, `float`, `string`, `enum`, or `fixed` for a 20.12 fixed-point number (enums accept named values, e.g. `GraphicsApi`

@@ -6,6 +6,8 @@ SC2 registers **2,874 Galaxy natives**, the first of which is a placeholder, so 
 type signature: one return type plus up to 13 parameter types, each encoded as a single ASCII character. Natives are
 registered by the client during startup, before any script is compiled or run.
 
+All of them with their types: [galaxy-natives-96921.json](data/galaxy-natives-96921.json), and as a C++ table [galaxy_natives.hpp](include/sc2/catalog/galaxy_natives.hpp).
+
 ---
 
 ## Signature Encoding
