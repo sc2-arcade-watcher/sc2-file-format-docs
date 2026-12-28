@@ -3,9 +3,10 @@
 Scope: observed on S2C 5.0.15.96921 (`SC2.5.0.c`). Counts are for that build.
 
 A frame **class** is the engine class behind a layout frame type (`CButton` behind
-`<Frame type="Button">`). The client registers **870 frame classes**: one root class plus three
+`<Frame type="Button">`). The client has **871 frame classes**: one root class plus three
 registration groups. The companion document [ui-frame-type-catalog.md](ui-frame-type-catalog.md)
-covers the layout-facing type names and their child-frame slots.
+covers the layout-facing type names and their child-frame slots. All of them with parents, properties and child frames:
+[ui-frames-96921.json](data/ui-frames-96921.json).
 
 Some frame types are restricted: the engine instantiates them only from Blizzard-provided layouts, so they cannot be used in custom map or mod layouts.
 
@@ -16,15 +17,15 @@ Some frame types are restricted: the engine instantiates them only from Blizzard
 |---|---|---|
 | root | 1 | `CFrame`, the base of every frame class |
 | game | 257 | In-game and session UI, HUD (panels, ability icons, unit status, waiting-for-players) |
-| secondary | 533 | Battle.net and frontend ("Glue") UI: social, clubs/groups, campaign/story, profile/achievement, generic `Glue*` widgets |
+| secondary | 534 | Battle.net and frontend ("Glue") UI: social, clubs/groups, campaign/story, profile/achievement, generic `Glue*` widgets |
 | editor | 79 | Base widget library (`CButton`, `CCheckBox`, `CContextMenu`, `CTreeView`, `CTileList`, `CEditBox`, `CLabel`, `CTooltip`) plus graph/plot debug tools |
-| total | 870 |  |
+| total | 871 |  |
 <!-- /generated: table:ui_class_groups -->
 
-`1 + 257 + 533 + 79 = 870`. No class name appears in more than one group. Two class pairs in the
+`1 + 257 + 534 + 79 = 871`. No class name appears in more than one group. Two class pairs in the
 secondary group are registered twice (`CUserProfileMapStatsFrame`,
-`CUserProfileMapStatsTileListItem`), so 868 unique creation routines exist; this looks like a
-code-generation artifact and has no effect on layouts. In the secondary group, 108 classes use a
+`CUserProfileMapStatsTileListItem`), so there are 869 different classes; this looks like a
+code-generation artifact and has no effect on layouts. In the secondary group, 109 classes use a
 direct registration form and 425 a name-based one; this makes no difference to authors.
 
 ## 2. Inheritance
@@ -35,10 +36,10 @@ number of ancestors), average about 2.3.
 <!-- generated: table:ui_class_depth -->
 | Depth | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
 |---|---|---|---|---|---|---|---|
-| Classes | 307 | 179 | 252 | 88 | 24 | 11 | 8 |
+| Classes | 307 | 180 | 252 | 88 | 24 | 11 | 8 |
 <!-- /generated: table:ui_class_depth -->
 
-Most-subclassed bases (direct children among the 870):
+Most-subclassed bases (direct children among the 871):
 
 <!-- generated: table:ui_class_bases -->
 | Base class | Direct subclasses |
@@ -46,7 +47,7 @@ Most-subclassed bases (direct children among the 870):
 | `CFrame` | 307 |
 | `CTileListItem` | 53 |
 | `CButton` | 43 |
-| `CControl` | 37 |
+| `CControl` | 38 |
 | `CListBoxItem` | 35 |
 | `CDialog` | 27 |
 | `CGlueScreen` | 26 |
@@ -65,13 +66,13 @@ Dominant immediate parents per group:
 | editor | `CFrame` 26, `CControl` 19, `CConfirmationDialog` 3, `CGraphItemPlotFrame` 3, `CListBox` 3 |
 <!-- /generated: table:ui_class_parents -->
 
-Some abstract bases are real classes that never register a layout type (46 abstract bases and 5
+Some abstract bases are real classes that never register a layout type (45 abstract bases and 5
 leaf classes known to layout schemas are not registered by the game client).
 
 ## 3. Properties
 
-Each class registers its own properties and inherits the rest. Across the 870 classes **3243 own
-properties** are registered in 579 classes; the other 291 classes add none and only inherit.
+Each class registers its own properties and inherits the rest. Across the 871 classes **3243 own
+properties** are registered in 579 classes; the other 292 classes add none and only inherit.
 
 - The client registers about 1426 more own properties than published layout schemas list. These are
   mostly internal or engine-level (for example `CDesignRect`, `CRect`, `Layer`, `SUISoundId`) and not

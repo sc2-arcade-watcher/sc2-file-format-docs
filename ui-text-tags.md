@@ -3,6 +3,8 @@
 Observed on S2C `SC2.5.0.c` 5.0.15.96921. Behaviour tables marked "measured" were produced by feeding test strings
 through the client's own markup evaluator (live client, 2026-08-31).
 
+[ui-text-tags-96921.json](data/ui-text-tags-96921.json) holds the tags, data reference words, style flags and the measured examples.
+
 The markup layer turns a tagged string (`GameStrings.txt` values, UI text properties, chat) into styled, laid-out
 text: `<c val="ff0000">red</c>`, `<n/>`, `<s val="StandardTemplate">`, `<img path="..."/>`, `<d ref="..."/>`,
 `<k val="..."/>`, `<lang rule="plural">`.

@@ -1,0 +1,521 @@
+{
+ "build": 96921,
+ "source": "tables of the client's text renderer; examples measured in the client",
+ "tags": [
+  {
+   "index": 0,
+   "name": "s",
+   "forms": [
+    "open",
+    "close"
+   ],
+   "attributes": [
+    "val",
+    "validator"
+   ]
+  },
+  {
+   "index": 1,
+   "name": "a",
+   "forms": [
+    "open",
+    "close"
+   ],
+   "attributes": [
+    "name",
+    "href"
+   ]
+  },
+  {
+   "index": 2,
+   "name": "n",
+   "forms": [
+    "any"
+   ],
+   "attributes": []
+  },
+  {
+   "index": 3,
+   "name": "c",
+   "forms": [
+    "open",
+    "close"
+   ],
+   "attributes": [
+    "val",
+    "validator"
+   ]
+  },
+  {
+   "index": 4,
+   "name": "d",
+   "forms": [
+    "selfclose"
+   ],
+   "attributes": [
+    "ref",
+    "stringref",
+    "GalaxyVar",
+    "GameValue",
+    "Score",
+    "UnitCount",
+    "time",
+    "precision",
+    "player"
+   ]
+  },
+  {
+   "index": 5,
+   "name": "ul",
+   "forms": [
+    "open",
+    "close"
+   ],
+   "attributes": [
+    "indent",
+    "gap",
+    "text",
+    "path",
+    "width",
+    "height",
+    "color",
+    "texcoords",
+    "alignment"
+   ]
+  },
+  {
+   "index": 6,
+   "name": "li",
+   "forms": [
+    "open",
+    "selfclose",
+    "close"
+   ],
+   "attributes": [
+    "indent",
+    "gap",
+    "text"
+   ]
+  },
+  {
+   "index": 7,
+   "name": "img",
+   "forms": [
+    "selfclose"
+   ],
+   "attributes": [
+    "path",
+    "width",
+    "height",
+    "color",
+    "texcoords",
+    "alignment",
+    "texsheet",
+    "texanim"
+   ]
+  },
+  {
+   "index": 8,
+   "name": "h",
+   "forms": [
+    "open",
+    "close",
+    "selfclose"
+   ],
+   "attributes": []
+  },
+  {
+   "index": 9,
+   "name": "w",
+   "forms": [
+    "open",
+    "close"
+   ],
+   "attributes": []
+  },
+  {
+   "index": 10,
+   "name": "k",
+   "forms": [
+    "selfclose"
+   ],
+   "attributes": [
+    "val",
+    "count",
+    "pre",
+    "post",
+    "abbreviate"
+   ]
+  },
+  {
+   "index": 11,
+   "name": "u",
+   "forms": [
+    "open",
+    "close"
+   ],
+   "attributes": []
+  },
+  {
+   "index": 12,
+   "name": "sp",
+   "forms": [
+    "selfclose"
+   ],
+   "attributes": [
+    "count"
+   ]
+  },
+  {
+   "index": 13,
+   "name": "ignore",
+   "forms": [
+    "open",
+    "close"
+   ],
+   "attributes": [
+    "all",
+    "<any tag name>"
+   ]
+  },
+  {
+   "index": 14,
+   "name": "up",
+   "forms": [
+    "open",
+    "close",
+    "selfclose"
+   ],
+   "attributes": []
+  },
+  {
+   "index": 15,
+   "name": "info",
+   "forms": [
+    "selfclose"
+   ],
+   "attributes": [
+    "id",
+    "types"
+   ]
+  },
+  {
+   "index": 16,
+   "name": "param",
+   "forms": [
+    "open",
+    "close",
+    "selfclose"
+   ],
+   "attributes": [
+    "name",
+    "val",
+    "display"
+   ]
+  },
+  {
+   "index": 17,
+   "name": "lang",
+   "forms": [
+    "open",
+    "close"
+   ],
+   "attributes": [
+    "val",
+    "rule",
+    "case",
+    "word"
+   ]
+  }
+ ],
+ "language_rules": [
+  "declension",
+  "jongsung",
+  "plural",
+  "possessive",
+  "preposition",
+  "gender"
+ ],
+ "entities": {
+  "amp": "&",
+  "apos": "'",
+  "gt": ">",
+  "lt": "<",
+  "quot": "\"",
+  "numeric": "&#NNN; decimal, bounded < 0x10000, UTF-8 encoded"
+ },
+ "data_reference_words": {
+  "attributes": [
+   "Player",
+   "Precision",
+   "IsRacial",
+   "Ref"
+  ],
+  "selectors": [
+   "StringRef",
+   "Score",
+   "GameValue",
+   "UnitCount",
+   "Time",
+   "GalaxyVar"
+  ],
+  "player_selectors": [
+   "Index",
+   "Current",
+   "SelectedUnit"
+  ],
+  "time_types": [
+   "GameTime",
+   "MissionTime",
+   "AITime",
+   "DateTime",
+   "TimeOfDay"
+  ],
+  "game_values": [
+   "PlayerName",
+   "PlayerClanTag",
+   "PlayerColor",
+   "PlayerFoodCap",
+   "PlayerRace",
+   "PlayerHero",
+   "MapName"
+  ],
+  "unit_count_types": [
+   "Queued",
+   "InProgress",
+   "Complete",
+   "Revivable",
+   "Peak",
+   "Total",
+   "Killed",
+   "Kills"
+  ],
+  "functions": [
+   "AbilChargeCount",
+   "AttackDamage",
+   "BehaviorRemainingDuration",
+   "BehaviorStackCount",
+   "Damage",
+   "GalaxyVar",
+   "UpgradeEffectArrayValue",
+   "UpgradeLevel",
+   "RunAccumulators",
+   "AccumulatedValue"
+  ]
+ },
+ "style_flags": {
+  "Shadow": 1,
+  "Glow": 2,
+  "InlineJustification": 4,
+  "Uppercase": 8,
+  "TightGradient": 16,
+  "Outline": 32,
+  "Bold": 64,
+  "Italic": 128,
+  "HintingOff": 256,
+  "HintingNative": 512,
+  "HintingAuto": 1024,
+  "HintStyleNormal": 4096,
+  "HintStyleLight": 8192,
+  "HintStyleLCD": 16384,
+  "HintStyleLCDVertical": 32768
+ },
+ "examples": [
+  {
+   "input": "Hello World",
+   "output": "Hello World"
+  },
+  {
+   "input": "A<n/>B",
+   "output": "AB"
+  },
+  {
+   "input": "A</n>B",
+   "output": "AB"
+  },
+  {
+   "input": "A</sp>B",
+   "output": "AB"
+  },
+  {
+   "input": "A<c val=\"ff0000\">B",
+   "output": "AB"
+  },
+  {
+   "input": "A<c val=\"ff0000\">B</c>C",
+   "output": "ABC"
+  },
+  {
+   "input": "A<ignore>B<c val=\"ff0000\">C",
+   "output": "ABC"
+  },
+  {
+   "input": "A<ignore>B<c val=\"ff0000\">C</ignore>D",
+   "output": "ABCD"
+  },
+  {
+   "input": "A<ignore c=\"strip\">B<c val=\"ff0000\">C</ignore>D",
+   "output": "ABCD"
+  },
+  {
+   "input": "X<ul indent=\"1\" text=\"*\"><li/>one<li/>two</ul>Y",
+   "output": "XonetwoY"
+  },
+  {
+   "input": "A<IMG path=\"x.dds\" width=\"8\" height=\"8\"/>B",
+   "output": "AB"
+  },
+  {
+   "input": "A<img path=\"x.dds\" width=\"8\" height=\"8\"/>B",
+   "output": "AB"
+  },
+  {
+   "input": "A<None>B</None>C",
+   "output": "A<None>B</None>C"
+  },
+  {
+   "input": "A<Bogus/>B",
+   "output": "A<Bogus/>B"
+  },
+  {
+   "input": "A<d ref= \"Unit,Marine,Name\"/>B",
+   "output": "A0B"
+  },
+  {
+   "input": "A<d ref=\"Unit,Marine,LifeMax\"/>B",
+   "output": "A0B"
+  },
+  {
+   "input": "A<c val=\"[d ref='Unit,Marine,LifeMax'/]\">B</c>C",
+   "output": "ABC"
+  },
+  {
+   "input": "A%Token%B 100% done",
+   "output": "A%Token%B 100% done"
+  },
+  {
+   "input": "A&amp;B&lt;C&gt;D&quot;E&apos;F",
+   "output": "A&B<C>D\"E'F"
+  },
+  {
+   "input": "A&#65;&#66;B",
+   "output": "AABB"
+  },
+  {
+   "input": "A&bogus;B",
+   "output": "A&bogus;B"
+  },
+  {
+   "input": "A<c val=\"#ColorGold\">B</c>C",
+   "output": "ABC"
+  },
+  {
+   "input": "A<C val=\"ff0000\">B</C>D",
+   "output": "ABD"
+  },
+  {
+   "input": "<c val=\"ff0000\">R<c val=\"00ff00\">G</c>R2</c>",
+   "output": "RGR2"
+  },
+  {
+   "input": "A\r\nB",
+   "output": "AB"
+  },
+  {
+   "input": "A\nB",
+   "output": "AB"
+  },
+  {
+   "input": "<h/>Restart Mission",
+   "output": "Restart Mission"
+  },
+  {
+   "input": "A<h>B</h>C",
+   "output": "ABC"
+  },
+  {
+   "input": "A<u>B</u>C",
+   "output": "ABC"
+  },
+  {
+   "input": "A<up>B</up>C",
+   "output": "ABC"
+  },
+  {
+   "input": "A<up/>B",
+   "output": "AB"
+  },
+  {
+   "input": "A<w>keep together</w>B",
+   "output": "Akeep togetherB"
+  },
+  {
+   "input": "A<info id=\"X\" types=\"Y\"/>B",
+   "output": "AB"
+  },
+  {
+   "input": "A<param name=\"P\" val=\"V\" display=\"true\"/>B",
+   "output": "AB"
+  },
+  {
+   "input": "3 <lang rule=\"plural\">PLAYER,PLAYERS</lang>",
+   "output": "3 PLAYER,PLAYERS"
+  },
+  {
+   "input": "A<a name=\"WebsiteUrl\" href=\"http://x\">link</a>B",
+   "output": "AlinkB"
+  },
+  {
+   "input": "A<sp/>B",
+   "output": "AB"
+  },
+  {
+   "input": "A<sp count=\"4\"/>B",
+   "output": "AB"
+  },
+  {
+   "input": "A<c val=\"ff0000\">B</c>C",
+   "output": "ABC"
+  },
+  {
+   "input": "A<ignore>B",
+   "output": "AB"
+  },
+  {
+   "input": "A</ignore>B",
+   "output": "AB"
+  },
+  {
+   "input": "ZZZ",
+   "output": "ZZZ"
+  },
+  {
+   "input": "A<ignore/>B",
+   "output": "AB"
+  },
+  {
+   "input": "QQQ",
+   "output": "QQQ"
+  },
+  {
+   "input": "A < B",
+   "output": "A < B"
+  },
+  {
+   "input": "A > B",
+   "output": "A > B"
+  },
+  {
+   "input": "A<img a1=\"1\" a2=\"2\" a3=\"3\" a4=\"4\" a5=\"5\" a6=\"6\" a7=\"7\" a8=\"8\" a9=\"9\" a10=\"0\" a11=\"1\" a12=\"2\" a13=\"3\" a14=\"4\" a15=\"5\" a16=\"6\" a17=\"7\" a18=\"8\" path=\"p.dds\"/>B",
+   "output": "A<img a1=\"1\" a2=\"2\" a3=\"3\" a4=\"4\" a5=\"5\" a6=\"6\" a7=\"7\" a8=\"8\" a9=\"9\" a10=\"0\" a11=\"1\" a12=\"2\" a13=\"3\" a14=\"4\" a15=\"5\" a16=\"6\" a17=\"7\" a18=\"8\" path=\"p.dds\"/>B"
+  },
+  {
+   "input": "A<c val=\"ff0000\"B",
+   "output": "A<c val=\"ff0000\"B"
+  },
+  {
+   "input": "A<c val=\"ff0000>B",
+   "output": "A<c val=\"ff0000>B"
+  }
+ ]
+}

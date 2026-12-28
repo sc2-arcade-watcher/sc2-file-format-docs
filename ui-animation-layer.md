@@ -2,6 +2,8 @@
 
 Scope: observed on S2C 5.0.15.96921. Other builds are expected to match but were not checked.
 
+[ui-animations-96921.json](data/ui-animations-96921.json) lists the animation classes with their parents.
+
 `<Animation>` and `<StateGroup>` are the two SC2Layout elements that never become frames. They are
 parsed into the layout's description tree (see [ui-desc-tree-architecture.md](ui-desc-tree-architecture.md))
 and, when a frame is built from its description, they are applied to that frame afterwards: an
