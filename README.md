@@ -4,7 +4,7 @@ File format specifications for files stored inside StarCraft II archives (SC2Map
 
 A partial research publication: findings from reverse engineering of the SC2 client, edited for portability (tooling-specific details such as addresses and internal symbol names are removed). Coverage is selective and grows with interest and available time; no support or release schedule is implied.
 
-> Source: sc2-ida-mcp-setup @ `5fdff02d340f73794ffc834d35061e3f213f18c6` (private), commit 2293 of 2026-12-22
+> Source: sc2-ida-mcp-setup @ `1224a8ed29e1ef54df5962bd37f2b11d959ff93a` (private), commit 2447 of 2026-12-28
 
 ---
 
@@ -63,7 +63,7 @@ This information is shared discreetly and in good faith with the StarCraft II mo
 | [t3fluffdoodad.md](t3fluffdoodad.md) | t3FluffDoodad: magic `"DLFT"`, 3 version paths, entries of 8 B (v102) or 9 B (v103) in the file |
 | [t3hardtile.md](t3hardtile.md) | t3HardTile: magic `"HRDT"`, v102, group→tile hierarchy (tile 58 B in the file), scale and normal validation |
 | [t3cellflags.md](t3cellflags.md) | t3CellFlags: magic `"LFCT"`, two layouts (index list up to v100 / byte grid v101–v102), 24 B header |
-| [t3vertcol.md](t3vertcol.md) | t3VertCol: magic `"VTCL"`, v103/v104, header and entry layouts |
+| [t3vertcol.md](t3vertcol.md) | t3VertCol: magic `"VTCL"`, v103/v104, header and entry layouts, how an entry is matched with a terrain patch |
 | [t3texturemasks.md](t3texturemasks.md) | t3TextureMasks: magic `"MASK"`, 64 B header, tiled nibble-packed vs raw 16-bit, 8 blend layers, GPU pixel modes, writer |
 | [t3syncheightmap.md](t3syncheightmap.md) | t3SyncHeightMap: compact uint16 grid (257×257) for the deterministic simulation |
 | [t3synccliff.md](t3synccliff.md) | t3SyncCliffLevel: cliff level per cell in quarter levels, 16-plane bitmask, fallback derivation from the sync heightmap |
@@ -183,8 +183,16 @@ if (!map) report(map.err().code, map.err().offset, map.err().field);
 | [t3_sync_height_map.hpp](include/sc2/format/t3_sync_height_map.hpp), [t3_sync_cliff_level.hpp](include/sc2/format/t3_sync_cliff_level.hpp), [t3_sync_texture_info.hpp](include/sc2/format/t3_sync_texture_info.hpp) | [t3SyncHeightMap](t3syncheightmap.md), [t3SyncCliffLevel](t3synccliff.md), [t3SyncTextureInfo](t3synctextureinfo.md) | none available |
 | [shader_cache.hpp](include/sc2/format/shader_cache.hpp) | [shader caches](shader-cache-bin.md) format 8 | none available |
 | [helpers.hpp](include/sc2/format/helpers.hpp) | MapInfo integrity value, DocumentHeader dependency texts | 40 maps, 67 texts |
+| [source.hpp](include/sc2/source.hpp) | finds a component file by path (upper and lower case alike) in a map saved as a folder, or in any other source with the same two functions | 2 maps |
 
 Versions that no real file covers follow the client's reader only.
+
+**Use with CMake:** `add_subdirectory` or FetchContent, or install it and call `find_package(sc2_sdk)`; then link `sc2::sdk`. [ci.yml](.github/workflows/ci.yml) builds the headers with GCC, Clang, MSVC and for 32 bit.
+
+| Part | What it is |
+|------|------------|
+| [examples/sc2-inspect](examples/sc2-inspect/main.cpp) | prints a component file or a whole component folder field by field: offset, bytes, name, value, note (`-DSC2_SDK_BUILD_EXAMPLES=ON`) |
+| [adapters/whiteout](adapters/whiteout/README.md) | reads the files straight out of a `.SC2Map` or `.SC2Mod` through WhiteoutLib, in your program and in `sc2-inspect` (`-DSC2_SDK_WITH_WHITEOUT=ON`). BSD-3-Clause |
 
 ## Reference Implementations
 
@@ -272,6 +280,6 @@ Account security, anti-cheat and game protections are deliberately not published
 
 ## License
 
-Unless otherwise noted, original documentation and reference data are licensed under [CC BY 4.0](LICENSE). Original source code, reusable code examples and type declarations, and machine-readable schemas are licensed under [MIT](LICENSE-MIT), including when embedded in the documentation. Third-party material retains its own rights and notices.
+Unless otherwise noted, original documentation and reference data are licensed under [CC BY 4.0](LICENSE). Original source code, reusable code examples and type declarations, and machine-readable schemas are licensed under [MIT](LICENSE-MIT), including when embedded in the documentation. The folder [adapters/whiteout](adapters/whiteout/LICENSE) is under the BSD 3-Clause license of WhiteoutLib. Third-party material retains its own rights and notices.
 
 This project is not affiliated with or endorsed by Blizzard Entertainment. StarCraft, Heroes of the Storm and Battle.net are trademarks of Blizzard Entertainment, Inc. Game files, and names, paths, hashes and build numbers quoted from them, belong to their owners and are not covered by these licences; externally hosted files linked from these pages are not part of this repository.
