@@ -1,0 +1,6 @@
+# https://cmake.org/cmake/help/latest/module/CMakePackageConfigHelpers.html#command:configure_package_config_file
+@PACKAGE_INIT@
+
+include("${CMAKE_CURRENT_LIST_DIR}/sc2_sdkTargets.cmake")
+
+check_required_components(sc2_sdk)

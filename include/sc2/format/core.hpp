@@ -52,6 +52,8 @@ enum class errc : std::uint8_t {
     bad_value,       // a value outside its range, or a count that is negative or cannot be computed
     limit_exceeded,  // a count or string longer than the format allows
     trailing_bytes,  // read() only: data after the end of the format
+    not_found,       // sc2/source.hpp only: there is no file with this path
+    read_failed,     // sc2/source.hpp only: the file is there but cannot be read
 };
 
 // offset: position of the field in the data (for a count: where its elements would start). field refers to a string literal.
@@ -107,7 +109,7 @@ class safe_count {
     }
     static constexpr state worst(const safe_count& a, const safe_count& b) noexcept { return a.s_ > b.s_ ? a.s_ : b.s_; }
     constexpr bool exactly_zero() const noexcept { return s_ == state::exact && v_ == 0; }
-    static constexpr std::uint64_t top = std::numeric_limits<std::uint64_t>::max();
+    static constexpr std::uint64_t top = (std::numeric_limits<std::uint64_t>::max)();  // (max): a macro in <windows.h>
 
 public:
     template <std::integral T>
@@ -143,14 +145,31 @@ public:
     }
 };
 
+// Optional observer of a cursor's reads, for tools that show a file field by field. Without one a cursor behaves as before.
+struct tracer {
+    virtual void field(std::string_view name, std::size_t offset, std::size_t size) noexcept = 0;
+    virtual void element(std::string_view name) noexcept = 0;  // before each element that repeat() reads
+
+protected:
+    ~tracer() = default;
+};
+
 // Reads forward through the data. The first error is kept: after it, every call does nothing and returns false.
 class cursor {
     std::span<const std::byte> d_;
     std::size_t p_ = 0;
     bool failed_ = false;
     error e_{};
+    tracer* t_ = nullptr;
+
+    void report(std::string_view f, std::size_t n) const noexcept {
+        if (t_ != nullptr) t_->field(f, p_ - n, n);
+    }
 
 public:
+    using tracer_type = tracer;
+    void trace(tracer* t) noexcept { t_ = t; }
+
     explicit cursor(std::span<const std::byte> d) noexcept : d_(d) {}
     [[nodiscard]] std::size_t offset() const noexcept { return p_; }
     [[nodiscard]] std::size_t remaining() const noexcept { return d_.size() - p_; }
@@ -168,6 +187,7 @@ public:
         if (n > remaining()) return fail(errc::truncated, f);
         out = d_.subspan(p_, n);
         p_ += n;
+        report(f, n);
         return true;
     }
     bool skip(std::size_t n, std::string_view f) noexcept {
@@ -229,6 +249,7 @@ public:
     bool repeat(safe_count n, std::size_t least, std::string_view f, F one) {
         if (!fits(n, least, f)) return false;
         for (std::uint64_t i = 0; i < n.value(); ++i) {
+            if (t_ != nullptr) t_->element(f);
             if (!one()) return false;
         }
         return true;
@@ -250,11 +271,22 @@ public:
         if (n == s.size()) return fail(capped ? errc::limit_exceeded : errc::truncated, f);
         out.assign(reinterpret_cast<const char*>(s.data()), n);
         p_ += n + 1;
+        report(f, n + 1);
         return true;
     }
     // Text with its length in front: u16 n. If n is not 0 and the next byte is 0, that byte is skipped and a second u16 follows:
     // the length is then n * 65536 + second. As in the client, a NUL inside the text is an error.
     bool pstring(std::string& out, std::string_view f, std::size_t cap = 0) {
+        tracer* const t = std::exchange(t_, nullptr);
+        const std::size_t start = p_;
+        const bool done = pstring_parts(out, f, cap);
+        t_ = t;
+        if (done) report(f, p_ - start);
+        return done;
+    }
+
+private:
+    bool pstring_parts(std::string& out, std::string_view f, std::size_t cap) {
         const std::size_t start = p_;
         std::uint16_t first = 0, second = 0;
         if (!scalar(first, f)) return false;
@@ -273,7 +305,6 @@ public:
         return true;
     }
 
-private:
     static std::size_t text_length(std::span<const std::byte> s) noexcept {
         std::size_t n = 0;
         while (n < s.size() && s[n] != std::byte{0}) ++n;

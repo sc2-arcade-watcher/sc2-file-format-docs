@@ -177,7 +177,7 @@ inline bool parse(cursor& c, ShaderCache& o, const ShaderCache::params& p) {
         if (detail::shader_cache_crc(blob) != e.header.crc_blob) return fail(errc::bad_value, "crc_blob", at + 8);
         e.blob.assign(blob.begin(), blob.end());
         blob_at += blob_size;
-        end = std::max(end, blob_at);
+        end = (std::max)(end, blob_at);
 
         o.entries.push_back(std::move(e));
         pos += tail + 12;

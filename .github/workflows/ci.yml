@@ -1,0 +1,113 @@
+# Workflow syntax: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
+# Least privilege, pinned actions: https://docs.github.com/en/actions/reference/security/secure-use
+# Runner images and their tools: https://github.com/actions/runner-images
+# No secrets are used.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: ${{ matrix.cxx }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        cxx: [g++-14, clang++-18]
+    env:
+      CXX: ${{ matrix.cxx }}
+    steps:
+      # Pinned to the commit of a release: https://github.com/actions/checkout/releases/tag/v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Every header on its own
+        run: |
+          cmake -S cmake/header-check -B build-headers
+          cmake --build build-headers --parallel 4
+      - name: Configure and install
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --install build --prefix "$RUNNER_TEMP/sc2-sdk"
+      - name: find_package sample
+        run: |
+          cmake -S cmake/consumer-test -B build-consumer -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/sc2-sdk"
+          cmake --build build-consumer --parallel 4
+          ctest --test-dir build-consumer --output-on-failure
+      - name: Examples
+        # https://docs.github.com/en/actions/reference/workflows-and-actions/expressions#hashfiles
+        if: hashFiles('examples/sc2-inspect/CMakeLists.txt') != ''
+        run: |
+          cmake -S . -B build-examples -DCMAKE_BUILD_TYPE=Release -DSC2_SDK_BUILD_EXAMPLES=ON
+          cmake --build build-examples --parallel 4
+
+  linux-32bit:
+    name: 32-bit (format readers)
+    runs-on: ubuntu-24.04
+    env:
+      CXX: g++
+      # Read by CMake at the first configure: https://cmake.org/cmake/help/latest/envvar/CXXFLAGS.html
+      CXXFLAGS: -m32
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install 32-bit libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-multilib
+      - name: Every header of include/sc2/format on its own
+        run: |
+          cmake -S cmake/header-check -B build-headers
+          cmake --build build-headers --parallel 4
+      - name: Install and run the find_package sample
+        run: |
+          cmake -S . -B build
+          cmake --install build --prefix "$RUNNER_TEMP/sc2-sdk"
+          cmake -S cmake/consumer-test -B build-consumer -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/sc2-sdk"
+          cmake --build build-consumer --parallel 4
+          ctest --test-dir build-consumer --output-on-failure
+
+  msvc:
+    name: MSVC x64
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The default generator on Windows is the newest Visual Studio: https://cmake.org/cmake/help/latest/manual/cmake-generators.7.html
+      - name: Every header on its own
+        run: |
+          cmake -S cmake/header-check -B build-headers -A x64
+          cmake --build build-headers --config Release --parallel 4
+      - name: Configure and install
+        run: |
+          cmake -S . -B build -A x64
+          cmake --install build --config Release --prefix "${{ runner.temp }}/sc2-sdk"
+      - name: find_package sample
+        run: |
+          cmake -S cmake/consumer-test -B build-consumer -A x64 "-DCMAKE_PREFIX_PATH=${{ runner.temp }}/sc2-sdk"
+          cmake --build build-consumer --config Release --parallel 4
+          ctest --test-dir build-consumer -C Release --output-on-failure
+      - name: Examples
+        if: hashFiles('examples/sc2-inspect/CMakeLists.txt') != ''
+        run: |
+          cmake -S . -B build-examples -A x64 -DSC2_SDK_BUILD_EXAMPLES=ON
+          cmake --build build-examples --config Release --parallel 4
+      # Reported, not required: <windows.h> without NOMINMAX defines min and max as macros.
+      # https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idstepscontinue-on-error
+      - name: Headers after windows.h
+        id: windows_h
+        continue-on-error: true
+        run: |
+          cmake -S cmake/header-check -B build-windows-h -A x64 -DSC2_CHECK_WINDOWS_H=ON
+          cmake --build build-windows-h --config Release --parallel 4
+      # https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#setting-a-warning-message
+      - name: Report the windows.h result
+        if: steps.windows_h.outcome == 'failure'
+        run: echo "::warning title=windows.h::Some headers do not compile after windows.h without NOMINMAX; see the step 'Headers after windows.h'."
