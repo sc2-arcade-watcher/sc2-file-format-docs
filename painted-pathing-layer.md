@@ -92,3 +92,35 @@ Loaded as painted layer index 0 by the terrain layers reader, which reads 16 bit
 **Stack usage note:** The painted-layer reader allocates a 524,288-byte buffer on the stack. Combined with other locals, total stack frame is ~524 KB.
 
 See also: [painted-creep-layer.md](painted-creep-layer.md) (same format, different lookup table block), [terrain-loading-pipeline.md](terrain-loading-pipeline.md).
+
+## Functions
+
+Client functions, build 5.0.15.96921. `TerrainLayers` may be longer than shown: the last known member ends at the given size.
+
+<!-- generated: functions:painted-pathing-layer -->
+| Prototype | Purpose |
+|---|---|
+| `int32_t TerrainLayers_ReadAll(TerrainLayers * layers, PathView * base_path, ReaderSlot * reader_slot)` | Frees and reloads the sixteen bit layers, then applies the two painted layers; returns 0 or the last non-zero file status. |
+| `int32_t TerrainLayers_ReadPaintedLayer(TerrainLayers * layers, int32_t paint_layer, const PathView * path, ReaderSlot * reader_slot)` | Reads one painted layer and sets the mapped mask bits; `paint_layer` 0 = pathing, 1 = creep; a missing file gives 0. |
+| `bool TerrainLayers_SetBit(TerrainLayers * layers, uint32_t mask_layer, int32_t bit_index, bool value)` | Sets or clears one bit of a layer; setting layer 0, 1, 4, 5 or 6 first clears the bit in the others of that set. True if the bit changed. |
+<!-- /generated: functions:painted-pathing-layer -->
+
+<!-- generated: struct:TerrainLayers -->
+```c
+struct TerrainLayers {                  // 136 bytes (0x88)
+    /* +0x00 */ int32_t          width;  // in cells
+    /* +0x04 */ int32_t          height;
+    /* +0x08 */ TerrainLayerMask * masks[16];
+};
+```
+<!-- /generated: struct:TerrainLayers -->
+
+<!-- generated: struct:TerrainLayerMask -->
+```c
+struct TerrainLayerMask {               // 32 bytes (0x20)
+    /* +0x00 */ DynBuffer        bits;       // one bit per half of each cell quarter, 8 per cell
+    /* +0x18 */ uint32_t         bit_count;  // first dword of the layer file
+    /* +0x1C */ uint32_t         _pad;
+};
+```
+<!-- /generated: struct:TerrainLayerMask -->

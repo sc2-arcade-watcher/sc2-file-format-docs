@@ -2,7 +2,7 @@
 // Reference type declarations for StarCraft II build 96921 (generated; do not edit).
 // Layouts are exact: packed, gaps spelled out, every size and member offset checked by static_assert.
 // Pointers and handles are 64-bit; this header describes the x86-64 client.
-// Domain: content (546 definitions).
+// Domain: content (614 definitions).
 #pragma once
 #include "base.h"
 
@@ -98,6 +98,32 @@ static_assert(offsetof(CDependencyManager, ngdp_flag) == 0x21, "CDependencyManag
 static_assert(offsetof(CDependencyManager, _pad_22) == 0x22, "CDependencyManager._pad_22");
 static_assert(offsetof(CDependencyManager, dep_notif) == 0x28, "CDependencyManager.dep_notif");
 static_assert(offsetof(CDependencyManager, load_notif) == 0x38, "CDependencyManager.load_notif");
+
+// domain: content
+struct CFileHandleBase {  // 308 bytes (0x134)
+    uint8_t object_header[8];  // object header
+    void * owner_out;
+    SSOString260 path;
+    PathMeta16 path_meta;
+    int32_t open_flags;
+};
+static_assert(sizeof(CFileHandleBase) == 308, "CFileHandleBase");
+static_assert(offsetof(CFileHandleBase, object_header) == 0x0, "CFileHandleBase.object_header");
+static_assert(offsetof(CFileHandleBase, owner_out) == 0x8, "CFileHandleBase.owner_out");
+static_assert(offsetof(CFileHandleBase, path) == 0x10, "CFileHandleBase.path");
+static_assert(offsetof(CFileHandleBase, path_meta) == 0x120, "CFileHandleBase.path_meta");
+static_assert(offsetof(CFileHandleBase, open_flags) == 0x130, "CFileHandleBase.open_flags");
+
+// domain: content
+enum class CFileOpenFlags : uint32_t {  // bit flags
+    CFILE_WRITE = 0x1,
+    CFILE_WRITE_SECONDARY = 0x2,
+    CFILE_READ_MODIFIER = 0x4,
+    CFILE_DIRECT_CREATE = 0x8,
+    CFILE_NO_FALLBACK = 0x10,
+    CFILE_EXTENDED = 0x20,
+};
+static_assert(sizeof(CFileOpenFlags) == 4, "CFileOpenFlags");
 
 // domain: content
 struct Cache_Handle {  // 40 bytes (0x28)
@@ -372,6 +398,38 @@ static_assert(offsetof(DocHeaderLocale, key) == 0x0, "DocHeaderLocale.key");
 static_assert(offsetof(DocHeaderLocale, locale_id) == 0x18, "DocHeaderLocale.locale_id");
 static_assert(offsetof(DocHeaderLocale, _pad_1C) == 0x1C, "DocHeaderLocale._pad_1C");
 static_assert(offsetof(DocHeaderLocale, value) == 0x20, "DocHeaderLocale.value");
+
+// domain: content
+struct DocumentBuildId {  // 12 bytes (0xC)
+    uint8_t build_major;  // same member names as in DocumentHeader; their meaning is unverified
+    uint8_t build_minor;
+    uint8_t build_revision;
+    uint8_t build_flag;
+    uint32_t build_lo;
+    uint32_t build_hi;
+};
+static_assert(sizeof(DocumentBuildId) == 12, "DocumentBuildId");
+static_assert(offsetof(DocumentBuildId, build_major) == 0x0, "DocumentBuildId.build_major");
+static_assert(offsetof(DocumentBuildId, build_minor) == 0x1, "DocumentBuildId.build_minor");
+static_assert(offsetof(DocumentBuildId, build_revision) == 0x2, "DocumentBuildId.build_revision");
+static_assert(offsetof(DocumentBuildId, build_flag) == 0x3, "DocumentBuildId.build_flag");
+static_assert(offsetof(DocumentBuildId, build_lo) == 0x4, "DocumentBuildId.build_lo");
+static_assert(offsetof(DocumentBuildId, build_hi) == 0x8, "DocumentBuildId.build_hi");
+
+// domain: content
+struct DocumentBuildIdV1 {  // 8 bytes (0x8)
+    uint8_t build_major;
+    uint8_t build_minor;
+    uint8_t build_revision;
+    uint8_t build_flag;
+    uint32_t build;
+};
+static_assert(sizeof(DocumentBuildIdV1) == 8, "DocumentBuildIdV1");
+static_assert(offsetof(DocumentBuildIdV1, build_major) == 0x0, "DocumentBuildIdV1.build_major");
+static_assert(offsetof(DocumentBuildIdV1, build_minor) == 0x1, "DocumentBuildIdV1.build_minor");
+static_assert(offsetof(DocumentBuildIdV1, build_revision) == 0x2, "DocumentBuildIdV1.build_revision");
+static_assert(offsetof(DocumentBuildIdV1, build_flag) == 0x3, "DocumentBuildIdV1.build_flag");
+static_assert(offsetof(DocumentBuildIdV1, build) == 0x4, "DocumentBuildIdV1.build");
 
 // domain: content
 struct DocumentInfo {  // 1640 bytes (0x668)
@@ -2296,6 +2354,116 @@ static_assert(offsetof(ArchiveHandle, ref_count) == 0x410, "ArchiveHandle.ref_co
 static_assert(offsetof(ArchiveHandle, _pad_414) == 0x414, "ArchiveHandle._pad_414");
 
 // domain: content
+struct SFileCreateParams {  // 32 bytes (0x20)
+    uint32_t sector_size;  // sector size in bytes; the reader passes 0x4000
+    uint32_t _pad_4;
+    uint8_t field_8;  // unknown; the reader passes 0
+    uint8_t extended_header;  // non-zero: the archive gets format version 3 and a 208-byte header
+    uint8_t _pad_A[2];
+    int32_t raw_chunk_size;  // above 0: also format version 3; copied to raw_chunk_size of the header
+    uint8_t field_10;  // unknown; 1 in the defaults and at the reader
+    uint8_t _pad_11[7];
+    uint64_t field_18;  // unknown; 0 in the defaults and at the reader
+};
+static_assert(sizeof(SFileCreateParams) == 32, "SFileCreateParams");
+static_assert(offsetof(SFileCreateParams, sector_size) == 0x0, "SFileCreateParams.sector_size");
+static_assert(offsetof(SFileCreateParams, _pad_4) == 0x4, "SFileCreateParams._pad_4");
+static_assert(offsetof(SFileCreateParams, field_8) == 0x8, "SFileCreateParams.field_8");
+static_assert(offsetof(SFileCreateParams, extended_header) == 0x9, "SFileCreateParams.extended_header");
+static_assert(offsetof(SFileCreateParams, _pad_A) == 0xA, "SFileCreateParams._pad_A");
+static_assert(offsetof(SFileCreateParams, raw_chunk_size) == 0xC, "SFileCreateParams.raw_chunk_size");
+static_assert(offsetof(SFileCreateParams, field_10) == 0x10, "SFileCreateParams.field_10");
+static_assert(offsetof(SFileCreateParams, _pad_11) == 0x11, "SFileCreateParams._pad_11");
+static_assert(offsetof(SFileCreateParams, field_18) == 0x18, "SFileCreateParams.field_18");
+
+// domain: content
+struct SFileDirEnum {  // 128 bytes (0x80)
+    uint8_t object_header[8];  // object header
+    ArchiveHandle * archive;
+    uint32_t flags;
+    uint32_t _pad_14;
+    char * prefix;
+    uint64_t prefix_len;
+    uint64_t prefix_cap_flags;
+    char prefix_inline[16];
+    void ** file_blocks;  // queue of files: blocks of 8 strings, 40 bytes each
+    uint64_t file_block_count;
+    uint64_t file_first;
+    uint64_t file_count;
+    void ** dir_blocks;  // queue of folders, same layout
+    uint64_t dir_block_count;
+    uint64_t dir_first;
+    uint64_t dir_count;
+};
+static_assert(sizeof(SFileDirEnum) == 128, "SFileDirEnum");
+static_assert(offsetof(SFileDirEnum, object_header) == 0x0, "SFileDirEnum.object_header");
+static_assert(offsetof(SFileDirEnum, archive) == 0x8, "SFileDirEnum.archive");
+static_assert(offsetof(SFileDirEnum, flags) == 0x10, "SFileDirEnum.flags");
+static_assert(offsetof(SFileDirEnum, _pad_14) == 0x14, "SFileDirEnum._pad_14");
+static_assert(offsetof(SFileDirEnum, prefix) == 0x18, "SFileDirEnum.prefix");
+static_assert(offsetof(SFileDirEnum, prefix_len) == 0x20, "SFileDirEnum.prefix_len");
+static_assert(offsetof(SFileDirEnum, prefix_cap_flags) == 0x28, "SFileDirEnum.prefix_cap_flags");
+static_assert(offsetof(SFileDirEnum, prefix_inline) == 0x30, "SFileDirEnum.prefix_inline");
+static_assert(offsetof(SFileDirEnum, file_blocks) == 0x40, "SFileDirEnum.file_blocks");
+static_assert(offsetof(SFileDirEnum, file_block_count) == 0x48, "SFileDirEnum.file_block_count");
+static_assert(offsetof(SFileDirEnum, file_first) == 0x50, "SFileDirEnum.file_first");
+static_assert(offsetof(SFileDirEnum, file_count) == 0x58, "SFileDirEnum.file_count");
+static_assert(offsetof(SFileDirEnum, dir_blocks) == 0x60, "SFileDirEnum.dir_blocks");
+static_assert(offsetof(SFileDirEnum, dir_block_count) == 0x68, "SFileDirEnum.dir_block_count");
+static_assert(offsetof(SFileDirEnum, dir_first) == 0x70, "SFileDirEnum.dir_first");
+static_assert(offsetof(SFileDirEnum, dir_count) == 0x78, "SFileDirEnum.dir_count");
+
+// domain: content
+struct SFileMpqEnum {  // 112 bytes (0x70)
+    uint8_t object_header[8];  // object header
+    ArchiveHandle * archive;
+    uint32_t flags;  // 1 subfolders, 2 files, 4 folders, 8 also files with a special block flag, 0x10 sorted
+    uint32_t _pad_14;
+    char * prefix;  // sub-path of the listing
+    uint64_t prefix_len;  // cut from every name returned
+    uint64_t prefix_cap_flags;
+    char prefix_inline[16];  // inferred from the gap
+    uint8_t list_loaded;  // result of loading the archive's name list
+    uint8_t _pad_41[7];
+    void * cursor;  // current 16-byte name entry
+    uint64_t dir_bucket_count;  // set of folders
+    void ** dir_buckets;
+    uint64_t dir_count;
+    uint64_t field_68;  // unknown
+};
+static_assert(sizeof(SFileMpqEnum) == 112, "SFileMpqEnum");
+static_assert(offsetof(SFileMpqEnum, object_header) == 0x0, "SFileMpqEnum.object_header");
+static_assert(offsetof(SFileMpqEnum, archive) == 0x8, "SFileMpqEnum.archive");
+static_assert(offsetof(SFileMpqEnum, flags) == 0x10, "SFileMpqEnum.flags");
+static_assert(offsetof(SFileMpqEnum, _pad_14) == 0x14, "SFileMpqEnum._pad_14");
+static_assert(offsetof(SFileMpqEnum, prefix) == 0x18, "SFileMpqEnum.prefix");
+static_assert(offsetof(SFileMpqEnum, prefix_len) == 0x20, "SFileMpqEnum.prefix_len");
+static_assert(offsetof(SFileMpqEnum, prefix_cap_flags) == 0x28, "SFileMpqEnum.prefix_cap_flags");
+static_assert(offsetof(SFileMpqEnum, prefix_inline) == 0x30, "SFileMpqEnum.prefix_inline");
+static_assert(offsetof(SFileMpqEnum, list_loaded) == 0x40, "SFileMpqEnum.list_loaded");
+static_assert(offsetof(SFileMpqEnum, _pad_41) == 0x41, "SFileMpqEnum._pad_41");
+static_assert(offsetof(SFileMpqEnum, cursor) == 0x48, "SFileMpqEnum.cursor");
+static_assert(offsetof(SFileMpqEnum, dir_bucket_count) == 0x50, "SFileMpqEnum.dir_bucket_count");
+static_assert(offsetof(SFileMpqEnum, dir_buckets) == 0x58, "SFileMpqEnum.dir_buckets");
+static_assert(offsetof(SFileMpqEnum, dir_count) == 0x60, "SFileMpqEnum.dir_count");
+static_assert(offsetof(SFileMpqEnum, field_68) == 0x68, "SFileMpqEnum.field_68");
+
+// domain: content
+struct SFileMpqSortedEnum {  // 144 bytes (0x90)
+    SFileMpqEnum base;
+    void * entries;  // 16-byte entries: block index (4 bytes), gap, name pointer
+    uint64_t entry_count;
+    uint64_t entry_cap_flags;
+    void * entry_cursor;
+};
+static_assert(sizeof(SFileMpqSortedEnum) == 144, "SFileMpqSortedEnum");
+static_assert(offsetof(SFileMpqSortedEnum, base) == 0x0, "SFileMpqSortedEnum.base");
+static_assert(offsetof(SFileMpqSortedEnum, entries) == 0x70, "SFileMpqSortedEnum.entries");
+static_assert(offsetof(SFileMpqSortedEnum, entry_count) == 0x78, "SFileMpqSortedEnum.entry_count");
+static_assert(offsetof(SFileMpqSortedEnum, entry_cap_flags) == 0x80, "SFileMpqSortedEnum.entry_cap_flags");
+static_assert(offsetof(SFileMpqSortedEnum, entry_cursor) == 0x88, "SFileMpqSortedEnum.entry_cursor");
+
+// domain: content
 struct Sha256Ctx {  // 104 bytes (0x68)
     uint64_t bit_count;
     uint32_t state[8];
@@ -3571,6 +3739,75 @@ static_assert(offsetof(U64Vec, cap_flags) == 0x10, "U64Vec.cap_flags");
 
 #pragma pack(pop)
 
+/** Opens one sub-archive and, if asked, its numbered variants 1 to 999 until the first one that fails. */
+int32_t ModArchiveHandle_LoadSubArchive(ArchiveSubSlot * slot, PathView * path, const int32_t * flags, int32_t priority, ReaderSlot * parent, bool numbered_variants);
+
+/** Opens a mod, campaign or map with all its sub-archives: three tiers of nine types, each with its priority. */
+int32_t ArchiveManager_OpenByPath(ArchiveDatabase * db, PathView * path, ModArchiveHandle ** io_handle, const uint32_t * flags, PathView * container_path);
+
+/** Widens the 8-byte form: the single build number fills both build fields. */
+void DocumentBuildId_FromV1(DocumentBuildId * dst, const DocumentBuildIdV1 * src);
+
+/** Reads the 8-byte build ID of header versions 1 to 4. */
+void DocumentBuildIdV1_Read(StreamContext ** stream, DocumentBuildIdV1 * build_id);
+
+/** Reads the 12-byte build ID of header versions 5 to 8. */
+void DocumentBuildId_Read(StreamContext ** stream, DocumentBuildId * build_id);
+
+/** Parses one dependency string: at most two parts separated by a comma; false if a part is not valid. */
+bool DocHeaderDep_Parse(DocHeaderDep * out, const StrView * text);
+
+/** Parses one part: `bnet:` gives the name, the version pair and the ID (999 when missing), `file:` gives the path. */
+bool DocHeaderDep_ParsePart(const StrView * part, DocHeaderDep * out);
+
+/** Finds the localized text of a key such as DocInfo/Name by locale rank; without a match it copies the key and returns false. */
+bool DocumentHeader_FindLocaleText(const DocumentHeader * hdr, const StrView * key, SSOStringHeader * out, const uint32_t * locale);
+
+/** Reads a whole DocumentHeader file; on a wrong FourCC or a version above 8 it stops after the first 8 bytes. */
+void DocumentHeader_Read(StreamContext ** stream, DocumentHeader * hdr);
+
+/** Reads and checks the DocumentHeader of an archive that is already open; if the file does not open by name, it reads a memory block obtained from the archive. */
+uint32_t DocumentHeader_ReadFromArchive(ReaderSlot * archive, DocumentHeader * hdr);
+
+/** Opens the archive at a path, reads its DocumentHeader and checks FourCC and version; returns 0 or an error code. */
+uint32_t DocumentHeader_ReadFromPath(const PathView * path, DocumentHeader * hdr);
+
+/** Parses the DocumentInfo file into the structure; returns 0 or the error of the XML loader. It also fills lists that lie directly behind the 1640 bytes of DocumentInfo, so `info` must be the part inside a MapDocument. */
+uint32_t DocumentInfo_ParseXml(DocumentInfo * info, const PathView * path, MapDocument * doc);
+
+/** Computes the integrity value (32-bit arithmetic, stored as 8 bytes). */
+uint64_t MapInfo_ComputeIntegrity(const MapInfoCoreFields * core);
+
+/** Returns the playable rectangle as left, bottom, right, top: the whole map when it is empty, else clamped to the map. */
+void MapInfo_GetPlayableRect(void * unused, const MapInfoCoreFields * core, int32_t * rect);
+
+/** Sets the default of every member before a read; returns info. */
+MapInfoObject * MapInfo_Init(MapInfoObject * info);
+
+/** Sets the defaults of the core fields, which are the values of fields that an older file does not store; returns core. */
+MapInfoCoreFields * MapInfoCoreFields_Init(MapInfoCoreFields * core);
+
+/** Opens the map archive at a path and reads its MapInfo; true on success. */
+bool MapInfo_ReadFromMap(const SSOPath288 * map_path, MapInfoObject * info);
+
+/** Reads a whole MapInfo file and then the localized names; returns 0 or an error code. */
+uint32_t MapInfo_Read(MapInfoObject * info, const PathView * path, ReaderSlot * archive);
+
+/** Reads or writes the core fields for a file version and checks the integrity value; false on a bad value or a short file. `info` is not used. */
+bool MapInfo_SerializeCoreFields(MapInfoObject * info, StreamContext * stream, uint32_t version, MapInfoCoreFields * core);
+
+/** Reads or writes the lighting mode and the camera rectangle (version 33 and later). `info` is not used. */
+bool MapInfo_SerializeLightingCamera(MapInfoObject * info, StreamContext * stream, uint32_t version, MapInfo_LightingCamera * block);
+
+/** Reads or writes one player entry for a file version. `info` is not used. */
+bool MapInfo_SerializePlayerEntry(MapInfoObject * info, StreamContext * stream, uint32_t version, MapInfoPlayerEntry * player);
+
+/** Reads or writes the start locations, alliances and teams (version 7 and later). `info` is not used. */
+bool MapInfo_SerializeVariantBlock(MapInfoObject * info, StreamContext * stream, uint32_t version, MapInfo_VariantBlock * block);
+
+/** Fills player and team names from the map's localized strings. */
+void MapInfo_SyncNames(MapInfoObject * info);
+
 int32_t NGDPBuildConfig_Compare(const uint8_t * cur_key, const uint8_t * new_key, const uint8_t * ref_key, SSOString8 * err_str, bool * out_is_newer, uint8_t * out_root_hash);
 
 bool NGDPBuildConfig_Fetch(const Key24 * key, NGDPBuildConfigData * out, SSOString8 * err_str);
@@ -3771,6 +4008,90 @@ int32_t NGDPVersionTable_StagePendingByKey(const uint8_t * content_hash);
 
 uint64_t NNGDP_GetContentSize(const uint8_t * content_key);
 
+/** Appends the name of a sub-archive for a tier and a type, with the locale and an optional four-character tag filled in. */
+void PathRoot_BuildArchiveNameFromTemplate(SSOStringHeader * out, int32_t tier, int32_t type, const uint32_t * variant_tag);
+
+/** Closes an archive handle; the archive is freed when the last reference is gone. */
+bool SFile_CloseArchive(uint64_t archive);
+
+/** Closes a file opened in an archive or on disk; a null file is a success. */
+bool SFile_CloseFile(void * file);
+
+/** Opens the reserved user-data block for writing; in a folder or a view it creates the file `(user data)`. */
+bool SFile_CreateArchiveUserData(uint64_t archive, uint32_t size, void ** out_file);
+
+/** Creates an archive file on disk, writes the user-data block if asked, and returns the handle value. */
+bool SFile_CreateArchiveByPath(const char * path, int32_t priority, uint32_t user_data_size, uint64_t * out_archive, const SFileCreateParams * params);
+
+/** Creates a file in an archive (adds the name and a block entry) or on disk, and returns the open file. */
+bool SFile_CreateFile(uint64_t archive, const char * name, uint32_t size, uint32_t flags, void ** out_file);
+
+/** Next entry of a listing of a folder; reads a folder on disk when the queue of files is empty. */
+int32_t SFileDirEnum_GetNext(SFileDirEnum * self, char * out_name, uint64_t out_size);
+
+/** Short form of the file search: says whether and in which archive a file exists. */
+int32_t SFile_FindFile(uint64_t archive, const char * name, uint32_t flags, uint64_t * out_archive);
+
+/** The file search across archives: in one archive, in every open archive, or in the archives after a given one. */
+int32_t SFile_FindFileEntry(uint64_t archive, const char * name, const void * unknown_a3, uint32_t flags, uint64_t * out_archive, ArchiveHandle ** out_handle, int32_t * file_index, char * out_path, int64_t unknown_a9);
+
+/** Writes `path`, or `path#view` for a view, into a buffer. */
+bool SFile_GetArchiveName(uint64_t archive, char * out_name, uint32_t out_size);
+
+/** Tells a packed archive (1) from a folder opened as an archive (0). Always returns true. */
+bool SFile_IsArchiveMPQ(uint64_t archive, bool * out_is_mpq);
+
+/** Next entry of a plain listing of a packed archive, taken from the archive's name list, not from the hash table. */
+int32_t SFileMpqEnum_GetNext(SFileMpqEnum * self, char * out_name, uint64_t out_size);
+
+/** Next entry of a sorted listing of a packed archive, from the enumerator's own sorted copy of the name list. */
+int32_t SFileMpqSortedEnum_GetNext(SFileMpqSortedEnum * self, char * out_name, uint64_t out_size);
+
+/** Opens an MPQ file, or a folder as an archive, from disk; returns an archive handle value. */
+bool SFile_OpenArchive(const char * path, int32_t priority, uint32_t flags, uint64_t * out_archive);
+
+/** Creates and starts a file listing: plain (112 bytes) or sorted (144 bytes) for a packed archive, 128 bytes for a folder. */
+bool SFile_OpenArchiveEnumerator(uint64_t archive, const char * sub_path, uint32_t flags, void ** out_enumerator);
+
+/** Opens the user-data block of a packed archive as a file; in a folder or a view it opens the file `(user data)`. */
+bool SFile_OpenArchiveUserData(uint64_t archive, void ** out_file);
+
+/** Opens a view of a folder inside an open archive; the view shares the parent's file and header. */
+bool SFile_OpenArchiveView(uint64_t parent_archive, const char * sub_path, int32_t priority, uint64_t * out_archive);
+
+/** Header search: steps through the file in 512-byte steps, skips a user-data block, checks the version 3 header digest, copies the header and, if asked, loads the tables. */
+bool SFile_OpenArchiveBody(ArchiveHandle * archive, uint32_t flags, uint64_t * out_archive);
+
+/** Reads raw bytes of the archive file at a position; used by the header search. No table, key or codec is involved. */
+bool SFile_ReadStream(void ** stream, void * buffer, int64_t offset, uint32_t size, uint32_t * out_read);
+
+/** Checks magic, header size per version and the order of the tables; turns version 2 into 1 and fills in the table sizes for versions 0 and 1. */
+bool SFile_ValidateArchiveHeader(ArchiveHandle * archive, int64_t max_offset);
+
+/** Closes the reader in a slot and opens a new one: an NGDP reader if the path is in the content index, otherwise an MPQ / folder reader. */
+int32_t ArchiveManager_OpenReader(ReaderSlot * slot, PathView * path, const int32_t * flags, int32_t priority, ReaderSlot * parent);
+
+/** Search order of two readers: higher priority first, then the one opened later. */
+int32_t ArchiveReader_SortCompare(const ArchiveReader * a, const ArchiveReader * b);
+
+/** Copies the full name of the open file into a path string and normalizes it. Nothing is closed. */
+SSOPath288 * CFileHandleMPQDir_GetNormalizedPath(CFileHandleMPQDir * self, SSOPath288 * out);
+
+/** Returns the slot of the reader that the file came from, or null for a loose file. */
+ReaderSlot * CFileHandleMPQDir_GetOwnerSlot(CFileHandleMPQDir * self);
+
+/** Returns the writable flag of the handle. */
+bool CFileHandleMPQDir_IsWritable(CFileHandleMPQDir * self);
+
+/** Opens the file through Storm for reading, or creates it (with its folders on disk) for writing. */
+int32_t CFileHandleMPQDir_Open(CFileHandleMPQDir * self, ReaderSlot * reader);
+
+/** Read method of the MPQ / folder handle; only the low 32 bits of the size are used. */
+bool CFileHandleMPQDir_Read(CFileHandleMPQDir * self, uint8_t * dest, uint64_t * io_size, uint8_t flags, SSOStringHeader * log_str, SSOStringHeader * err_str);
+
+/** Sets the absolute position; 0 or an error code. There is no origin argument. */
+int32_t CFileHandleMPQDir_Seek(CFileHandleMPQDir * self, uint64_t pos);
+
 CFileHandleNGDP * CFileHandleNGDP_Ctor(CFileHandleNGDP * self, VFSCFileHandleBase ** owner_out, const PathView * path_info, CFileOpenFlags flags);
 
 void CFileHandleNGDP_Dtor(CFileHandleNGDP * self, char free_mem);
@@ -3799,7 +4120,31 @@ int32_t CFileHandleNGDP_Seek(CFileHandleNGDP * this_, uint64_t pos);
 
 int32_t CFileHandleNGDP_SeekToEnd(CFileHandleNGDP * this_);
 
+/** Opens a file by path, in one reader or in all archives, and creates the NGDP or the MPQ / folder file handle. */
+int32_t CFile_Open(VFSCFileHandleBase ** out_handle, PathView * path, const CFileOpenFlags * flags, ReaderSlot * reader);
+
+/** Reads from the current position; on a failure builds the error text and records it. */
+int32_t CFile_Read(VFSCFileHandleBase ** file, void * buffer, uint64_t * io_size, uint32_t flags);
+
+/** Opens a file, reads all of it into a buffer and closes it. */
+int32_t CFile_ReadAll(PathView * path, DynBuffer * out, const CFileOpenFlags * flags, ReaderSlot * reader);
+
+/** Storm's half of the lookup: the MPQ or folder reader that holds the file. */
+bool Vfs_FindArchiveForPath(ReaderSlot ** out_slot, PathView * path, CFileOpenFlags open_flags);
+
+/** The lookup across all archives: asks Storm and the content index, and takes the hit that sorts first. */
+bool Vfs_LookupReaderByPath(ReaderSlot ** out_slot, NGDPMndxContentRef * out_content, PathView * path, CFileOpenFlags open_flags);
+
 int32_t MPQDirReader_AddFileFromCFile(MPQDirReader * this_, const char ** name, VFSCFileHandleBase ** cfile, int64_t unused, uint8_t extra_flags);
+
+/** Says whether this archive or folder holds a file. */
+bool MPQDirReader_FindFile(MPQDirReader * self, const MndxPathRange * path);
+
+/** Opens the archive of a reader through Storm: create, view inside the parent, or open from disk; then sets `is_mpq`. */
+int32_t MPQDirReader_Open(MPQDirReader * self, uint32_t user_data_size);
+
+/** Turns a Storm error into the result code that file and archive calls return, e.g. 2 and 111 to 537067531 (not found), 108 (no archive header) to 537067538. */
+int32_t Vfs_MapStormErrorToResult(int32_t storm_error);
 
 /** NGDPEntry ctor. Alloc 920 bytes. virtual-method table=vtbl_VFS::NGDPEntry. Extra fields: +904=sort_key(int,-1), +908=state_flags, +912=file_entry_ptr. */
 NGDPEntry * NGDPEntry_Ctor(NGDPEntry * this_, ReaderSlot * slot, int32_t serial_flags, const PathView * inner_path, const PathView * archive_path, const PathView * fs_path, const int32_t * open_flags2, int32_t priority, ReaderSlot * parent);
@@ -3831,6 +4176,9 @@ NGDPVersionHandle ** VfsNGDP_GetSession(NGDPVersionHandle ** out_handle);
 uint32_t * VfsNGDP_ResolvePathIndex(uint32_t * out_index, const PathView * path, ReaderSlot * parent);
 
 void PathEntryArray_GrowAndOpenGap(PathEntryArray * arr, uint32_t new_cap, uint32_t gap_index, uint32_t gap_count);
+
+/** Says whether a file can be opened, with an optional cache: 0 no, 1 yes, 2 found without a reader, 3 indexed but its data is not local. */
+int32_t Vfs_ResolveFileWithCache(PathView * path, const uint32_t * flags, ReaderSlot * reader, bool use_cache);
 
 int32_t StreamReader_Open(VFSStreamReader * self, const PathView * path, ReaderSlot * reader_slot);
 

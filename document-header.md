@@ -206,6 +206,49 @@ Higher priority wins. The search stops at the first exact match (priority 3), so
 
 Locale entries are deep-copied (strings duplicated) or moved (ownership transferred) when a header is copied.
 
+## Functions
+
+Client functions, build 5.0.15.96921. The stream type and its read functions are described in [archive-system.md](archive-system.md#stream-functions).
+
+<!-- generated: functions:document-header -->
+| Prototype | Purpose |
+|---|---|
+| `void DocumentHeader_Read(StreamContext ** stream, DocumentHeader * hdr)` | Reads a whole DocumentHeader file; on a wrong FourCC or a version above 8 it stops after the first 8 bytes. |
+| `void DocumentBuildId_Read(StreamContext ** stream, DocumentBuildId * build_id)` | Reads the 12-byte build ID of header versions 5 to 8. |
+| `void DocumentBuildIdV1_Read(StreamContext ** stream, DocumentBuildIdV1 * build_id)` | Reads the 8-byte build ID of header versions 1 to 4. |
+| `void DocumentBuildId_FromV1(DocumentBuildId * dst, const DocumentBuildIdV1 * src)` | Widens the 8-byte form: the single build number fills both build fields. |
+| `bool DocumentHeader_FindLocaleText(const DocumentHeader * hdr, const StrView * key, SSOStringHeader * out, const uint32_t * locale)` | Finds the localized text of a key such as DocInfo/Name by locale rank; without a match it copies the key and returns false. |
+| `uint32_t DocumentHeader_ReadFromPath(const PathView * path, DocumentHeader * hdr)` | Opens the archive at a path, reads its DocumentHeader and checks FourCC and version; returns 0 or an error code. |
+| `uint32_t DocumentHeader_ReadFromArchive(ReaderSlot * archive, DocumentHeader * hdr)` | Reads and checks the DocumentHeader of an archive that is already open; if the file does not open by name, it reads a memory block obtained from the archive. |
+| `bool DocHeaderDep_Parse(DocHeaderDep * out, const StrView * text)` | Parses one dependency string: at most two parts separated by a comma; false if a part is not valid. |
+| `bool DocHeaderDep_ParsePart(const StrView * part, DocHeaderDep * out)` | Parses one part: `bnet:` gives the name, the version pair and the ID (999 when missing), `file:` gives the path. |
+<!-- /generated: functions:document-header -->
+
+<!-- generated: struct:DocumentBuildId -->
+```c
+struct DocumentBuildId {                // 12 bytes (0xC)
+    /* +0x00 */ uint8_t          build_major;  // same member names as in DocumentHeader; their meaning is unverified
+    /* +0x01 */ uint8_t          build_minor;
+    /* +0x02 */ uint8_t          build_revision;
+    /* +0x03 */ uint8_t          build_flag;
+    /* +0x04 */ uint32_t         build_lo;
+    /* +0x08 */ uint32_t         build_hi;
+};
+```
+<!-- /generated: struct:DocumentBuildId -->
+
+<!-- generated: struct:DocumentBuildIdV1 -->
+```c
+struct DocumentBuildIdV1 {              // 8 bytes (0x8)
+    /* +0x00 */ uint8_t          build_major;
+    /* +0x01 */ uint8_t          build_minor;
+    /* +0x02 */ uint8_t          build_revision;
+    /* +0x03 */ uint8_t          build_flag;
+    /* +0x04 */ uint32_t         build;
+};
+```
+<!-- /generated: struct:DocumentBuildIdV1 -->
+
 ## Relationship to Other Systems
 
 - **Dependency manager**: The DocumentHeader's `dep_entries` drive recursive mod validation. The dependency manager's own runtime `DependencyEntry` (352 bytes) is a different struct that represents loaded mods, not serialized archive dependencies.

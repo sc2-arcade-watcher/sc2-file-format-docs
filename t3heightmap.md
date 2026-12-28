@@ -137,7 +137,7 @@ After file reading, the height map reader dequantizes height data into the verte
 
 ## XML Parameter Source
 
-The `quantizeBias`, `quantizeScale`, and `standardHeight` parameters are parsed from the terrain's XML configuration by the terrain XML deserializer. The XML element path is `terrain` > `heightMap`, with attribute names matching the parameter names exactly. See [t3terrain-xml.md](t3terrain-xml.md) for the full XML schema.
+The `quantizeBias`, `quantizeScale`, and `standardHeight` parameters are parsed from the terrain's XML configuration by the terrain XML deserializer. The XML element path is `terrain` > `heightMap` > `vertData`, with attribute names matching the parameter names exactly. See [t3terrain-xml.md](t3terrain-xml.md) for the full XML schema.
 
 ## Reader and Writer Behaviour
 
@@ -145,3 +145,13 @@ The `quantizeBias`, `quantizeScale`, and `standardHeight` parameters are parsed 
 
 The vertex-grid initializer takes `sizeX`, `sizeY`, `quantizeScale`, `quantizeBias` and an optional reusable cell buffer, applies the dequantization formula above to every cell, builds the world-space vertex grid and reports the average base height (the adjustments are not included). The welding pass iterates the terrain geometry patches and stitches adjacent patches horizontally and vertically to eliminate seams.
 
+## Functions
+
+Client functions, build 5.0.15.96921. `self` of `t3HeightMap_Read` is the start of `t3HeightMapDesc`, whose string at `+0x48` holds the file name. `CTerrain3HeightMap` is the terrain object of the running game, a different class from `CTerrain3`; its layout is not described here.
+
+<!-- generated: functions:t3heightmap -->
+| Prototype | Purpose |
+|---|---|
+| `bool t3HeightMap_Read(t3HeightMap * self, const PathView * base_path)` | Allocates default cells, then fills them from the file if the header matches; always returns true. |
+| `bool CTerrain3HeightMap_InitVertexGrid(CTerrain3HeightMap * self, uint32_t width, uint32_t height, float quantize_scale, float quantize_bias, const t3HeightMapCell * cells, float * out_average_height)` | Turns the height cells into the world-space vertex grid and reports the average base height; NULL cells mean a flat default grid. |
+<!-- /generated: functions:t3heightmap -->

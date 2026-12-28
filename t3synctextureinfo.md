@@ -125,6 +125,18 @@ the state. There is no reconstruction path.
 - **Grid validity.** The grid is valid (file loaded) when `origin_x < width && origin_y < height`; callers check
   this before a position lookup.
 
+## Functions
+
+Client functions, build 5.0.15.96921. `out_texture` receives an 8-byte texture reference whose type is unknown.
+
+<!-- generated: functions:t3synctextureinfo -->
+| Prototype | Purpose |
+|---|---|
+| `void t3SyncTextureInfo_Read(t3SyncTextureInfoState * state)` | Loads the texture names and the cell grid; leaves the state untouched if the file is missing or the magic differs. |
+| `bool t3SyncTextureInfo_IsGridValid(const t3SyncTextureInfoState * state)` | True when the grid has a non-empty extent, that is when a file was loaded. |
+| `void t3SyncTextureInfo_LookupTextureAtPos(const t3SyncTextureInfoState * state, const int32_t * pos_q12, uint64_t * out_texture)` | Texture name of the cell at a Q12 fixed-point position; the output is not written outside the grid or for an index above 7. |
+<!-- /generated: functions:t3synctextureinfo -->
+
 ## Related
 
 - [t3syncheightmap.md](t3syncheightmap.md) — sync heightmap (per-cell heights) for deterministic simulation

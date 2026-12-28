@@ -558,12 +558,14 @@ The reader list is built in descending order: highest priority first. Walking fr
 
 ### 4-Step Lookup
 
-When any file is requested through the VFS:
+When a file is requested by path without naming an archive:
 
-1. **Build sorted reader list** — collect all open readers from all archive handles and sort them descending by `priority`, then by `serial` (tie-break).
-2. **Advance to first enabled reader** — disabled readers are skipped.
-3. **Walk highest-priority-first** — for each enabled reader, ask it to find the file by path (`FindFile` takes the path as a `{ptr, len}` pair; see [mpq-format.md](mpq-format.md#reader-base-class)).
-4. **Return first match or error** — the first reader that finds the file provides it. If no reader matches, error `537067531` ("not found") is returned.
+1. **Ask Storm** — one search over all open MPQ archives and folders. A hit is a reader, or a loose file on disk without a reader; a loose file is taken at once.
+2. **Ask the content index** — one lookup in the NGDP root, if an NGDP session is active. Open flag `0x08` skips this step.
+3. **Compare the two hits** — if both found the file, the reader with the higher `priority` wins, and of two equal ones the reader that was opened later (`serial`).
+4. **Open or fail** — the winner gets an NGDP or an MPQ / folder file handle. Without a hit, error `537067531` ("not found") is returned.
+
+If the caller names a reader, only that reader is used. The client also builds a list of all readers sorted by the same rule, but only to print it to the log.
 
 ### Reader Backends
 
@@ -694,7 +696,7 @@ void OpenReader(ArchiveSlot *slot, string path, int *flags,
 | File read | SFile sector-based decompression | Direct `ReadFile` I/O |
 | File create | SFile block allocation | `CreateDirectoryW` + direct write |
 | Path resolution | Archive-internal names | `MultiByteToWideChar` → Win32 path |
-| Enumeration | MPQ hash table walk (144-byte enumerator) | `FindFirstFile`/`FindNextFile` (128-byte enumerator) |
+| Enumeration | walk of the archive's name list (112-byte enumerator, 144 bytes if sorted) | `FindFirstFile`/`FindNextFile` (128-byte enumerator) |
 
 The MPQ directory reader's read buffer is a growable array with a growth step of 256.
 
@@ -784,6 +786,68 @@ struct PathEntryArray {                 // 24 bytes (0x18)
 };
 ```
 <!-- /generated: struct:PathEntryArray -->
+
+### Open, look up and read
+
+Client functions, build 5.0.15.96921, in addition to the table above. The stream functions at the end of the list work on `StreamContext`.
+
+<!-- generated: functions:archive-system -->
+| Prototype | Purpose |
+|---|---|
+| `const void * StreamReader_ReadBytes(StreamContext * stream, uint32_t size)` | Advances by size and returns a pointer to the bytes, or null when they pass the end; the stream then stays failed. |
+| `void StreamReader_Read(StreamContext * stream, void * dst, uint32_t size)` | Copies size bytes to dst. |
+| `void StreamReader_ReadDwords(StreamContext * stream, uint32_t * dst, uint32_t count)` | Copies count 32-bit values to dst. |
+| `StreamContext * StreamReader_ReadDword(StreamContext * stream, uint32_t * value)` | Reads one 32-bit value; past the end value keeps what it had. |
+| `StreamContext * StreamReader_ReadDwordOrZero(StreamContext * stream, uint32_t * value)` | Reads one 32-bit value; past the end value becomes 0. |
+| `void StreamReader_ReadString(StreamContext * stream, SSOStringHeader * str)` | Reads a string into str; the capacity flags of str select a NUL-terminated or a length-prefixed string. |
+| `StreamContext * StreamReader_ReadPath(StreamContext * stream, SSOPath288 * path)` | Reads a path string, stores its length and marks the three cached offsets as not computed. |
+| `void StreamWriter_WriteString(StreamContext * stream, const SSOStringHeader * str)` | Writes a string in the form that the reader expects for the same capacity flags. |
+| `void StreamWriter_WriteBytes(StreamContext * stream, const void * src, uint32_t size)` | Appends size bytes. |
+| `void StreamWriter_WriteDwords(StreamContext * stream, const uint32_t * src, uint32_t count)` | Appends count 32-bit values. |
+| `void * StreamWriter_Reserve(StreamContext * stream, uint32_t size)` | Appends size bytes and returns where the caller must store them. |
+| `int32_t ArchiveManager_OpenReader(ReaderSlot * slot, PathView * path, const int32_t * flags, int32_t priority, ReaderSlot * parent)` | Closes the reader in a slot and opens a new one: an NGDP reader if the path is in the content index, otherwise an MPQ / folder reader. |
+| `int32_t ArchiveManager_OpenByPath(ArchiveDatabase * db, PathView * path, ModArchiveHandle ** io_handle, const uint32_t * flags, PathView * container_path)` | Opens a mod, campaign or map with all its sub-archives: three tiers of nine types, each with its priority. |
+| `int32_t ModArchiveHandle_LoadSubArchive(ArchiveSubSlot * slot, PathView * path, const int32_t * flags, int32_t priority, ReaderSlot * parent, bool numbered_variants)` | Opens one sub-archive and, if asked, its numbered variants 1 to 999 until the first one that fails. |
+| `void PathRoot_BuildArchiveNameFromTemplate(SSOStringHeader * out, int32_t tier, int32_t type, const uint32_t * variant_tag)` | Appends the name of a sub-archive for a tier and a type, with the locale and an optional four-character tag filled in. |
+| `int32_t ArchiveReader_SortCompare(const ArchiveReader * a, const ArchiveReader * b)` | Search order of two readers: higher priority first, then the one opened later. |
+| `bool Vfs_LookupReaderByPath(ReaderSlot ** out_slot, NGDPMndxContentRef * out_content, PathView * path, CFileOpenFlags open_flags)` | The lookup across all archives: asks Storm and the content index, and takes the hit that sorts first. |
+| `bool Vfs_FindArchiveForPath(ReaderSlot ** out_slot, PathView * path, CFileOpenFlags open_flags)` | Storm's half of the lookup: the MPQ or folder reader that holds the file. |
+| `int32_t Vfs_ResolveFileWithCache(PathView * path, const uint32_t * flags, ReaderSlot * reader, bool use_cache)` | Says whether a file can be opened, with an optional cache: 0 no, 1 yes, 2 found without a reader, 3 indexed but its data is not local. |
+| `int32_t CFile_Open(VFSCFileHandleBase ** out_handle, PathView * path, const CFileOpenFlags * flags, ReaderSlot * reader)` | Opens a file by path, in one reader or in all archives, and creates the NGDP or the MPQ / folder file handle. |
+| `int32_t CFile_Read(VFSCFileHandleBase ** file, void * buffer, uint64_t * io_size, uint32_t flags)` | Reads from the current position; on a failure builds the error text and records it. |
+| `int32_t CFile_ReadAll(PathView * path, DynBuffer * out, const CFileOpenFlags * flags, ReaderSlot * reader)` | Opens a file, reads all of it into a buffer and closes it. |
+| `int32_t MPQDirReader_Open(MPQDirReader * self, uint32_t user_data_size)` | Opens the archive of a reader through Storm: create, view inside the parent, or open from disk; then sets `is_mpq`. |
+| `bool MPQDirReader_FindFile(MPQDirReader * self, const MndxPathRange * path)` | Says whether this archive or folder holds a file. |
+| `int32_t CFileHandleMPQDir_Open(CFileHandleMPQDir * self, ReaderSlot * reader)` | Opens the file through Storm for reading, or creates it (with its folders on disk) for writing. |
+| `bool CFileHandleMPQDir_Read(CFileHandleMPQDir * self, uint8_t * dest, uint64_t * io_size, uint8_t flags, SSOStringHeader * log_str, SSOStringHeader * err_str)` | Read method of the MPQ / folder handle; only the low 32 bits of the size are used. |
+| `int32_t CFileHandleMPQDir_Seek(CFileHandleMPQDir * self, uint64_t pos)` | Sets the absolute position; 0 or an error code. There is no origin argument. |
+| `bool CFileHandleMPQDir_IsWritable(CFileHandleMPQDir * self)` | Returns the writable flag of the handle. |
+| `SSOPath288 * CFileHandleMPQDir_GetNormalizedPath(CFileHandleMPQDir * self, SSOPath288 * out)` | Copies the full name of the open file into a path string and normalizes it. Nothing is closed. |
+| `ReaderSlot * CFileHandleMPQDir_GetOwnerSlot(CFileHandleMPQDir * self)` | Returns the slot of the reader that the file came from, or null for a loose file. |
+<!-- /generated: functions:archive-system -->
+
+### Stream functions
+
+The binary readers of the client (MapInfo, DocumentHeader, painted layers) read through one stream type. A read past the end sets `flags` bit `0x10` and leaves `read_pos` larger than `write_pos`, so every later read fails too and a reader can check once at the end. The `Serialize` functions work in both directions: `flags` bit 0 says that the stream is being read.
+
+<!-- generated: struct:StreamContext -->
+```c
+struct StreamContext {                  // 56 bytes (0x38)
+    /* +0x00 */ (object header, 8 bytes)       // slot 4 (+32): bytes available at a position; slot 5 (+40): make a range readable; slot 6 (+48): make a range writable
+    /* +0x08 */ uint8_t *        data;         // buffer that holds the bytes window_start..window_end
+    /* +0x10 */ uint32_t         window_start;
+    /* +0x14 */ uint32_t         window_end;
+    /* +0x18 */ uint32_t         field_18;     // set to the file size when a file is opened (unverified)
+    /* +0x1C */ uint32_t         dirty_start;  // lowest position written
+    /* +0x20 */ uint32_t         dirty_end;    // highest position written
+    /* +0x24 */ uint32_t         flags;        // 1 = reading, else the serializers write; 0x10 = a read went past the end
+    /* +0x28 */ uint32_t         read_pos;     // larger than write_pos = the stream has failed
+    /* +0x2C */ uint32_t         write_pos;    // end of the data when reading
+    /* +0x30 */ uint32_t         size;         // highest value of write_pos
+    /* +0x34 */ uint32_t         _pad;
+};
+```
+<!-- /generated: struct:StreamContext -->
 
 ---
 

@@ -588,13 +588,41 @@ Cells where `f == 0 && cid == 0` are skipped (no `<cc>` element written).
 | Chunk magic | Written by |
 |-------------|----------|
 | `HMAP` | the `t3HeightMap` writer |
-| `VTCL` | the `t3VertexColor` writer |
-| `LFCT` | the `t3LFCT` writer |
+| `VTCL` | the `t3VertCol` writer |
+| `LFCT` | the `t3CellFlags` writer |
 | (varies) | the `t3HardTile` writer |
 | (varies) | the `t3FluffDoodad` writer |
 | (varies) | the `t3TextureMasks` writer |
 
 ---
+
+## Functions
+
+Client functions, build 5.0.15.96921. `attributes` and `reader` of `t3Terrain_XmlRead` are objects of the XML parser; the third parameter of `t3CliffDoodad_SetPosition` is unknown, and the XML reader passes 0.
+
+<!-- generated: functions:t3terrain-xml -->
+| Prototype | Purpose |
+|---|---|
+| `void t3Terrain_XmlRead(t3TerrainXmlHandler * self, const char * element, void * attributes, void * reader)` | Start-element handler of t3Terrain.xml: compares the element name and stores its attributes in the terrain container. |
+| `t3HeightMapDesc * t3HeightMapDesc_Init(t3HeightMapDesc * self)` | Constructor of the descriptor; source of the defaults (scale 1, uvtiling 1 1 0 0, member file names, masks version 102). |
+| `void t3HeightMapDesc_Reset(t3HeightMapDesc * self)` | Frees and resets the descriptor; runs when the `<heightMap>` element is entered. |
+| `float * t3HeightMapDesc_GetWorldBounds(const t3HeightMapDesc * self, float * out_bounds)` | World rectangle of the terrain as min x, min y, max x, max y: offset, and offset + (dim - 1) * scale. |
+| `void t3HeightMapDesc_AllocBlockTextureSets(t3HeightMapDesc * self)` | Allocates one uint32 per 8 x 8 block; only the first width * height bytes are zeroed. |
+| `void t3HeightMapDesc_AllocCliffCells(t3HeightMapDesc * self)` | Allocates and zeroes the cliff cells, 12 bytes per 2 x 2 grid cells. |
+| `void t3Ramp_OrientAxes(t3Ramp * self)` | After the attributes are read, negates the r axis of leftLo, leftHi, mid and base where it points away from the side given by `dir`. |
+| `bool t3Ramp_IsValid(const t3Ramp * self)` | A ramp is stored only if its flag is set, dir < 8, hi < 16 and lo < 16 (signed compares). |
+| `void t3CliffDoodad_SetPosition(t3CliffDoodad * self, const float * pos, void * unknown_3)` | Stores the `pos` attribute in both position members. |
+| `void t3CliffDoodad_SetRotation(t3CliffDoodad * self, int32_t rot)` | Reduces `rot` to 0..3 (negative values wrap) and turns the cell flag grid by the difference to the old rotation. |
+<!-- /generated: functions:t3terrain-xml -->
+
+<!-- generated: struct:t3TerrainXmlHandler -->
+```c
+struct t3TerrainXmlHandler {            // 16 bytes (0x10)
+    /* +0x00 */ (object header, 8 bytes)
+    /* +0x08 */ CTerrain3 *      terrain;
+};
+```
+<!-- /generated: struct:t3TerrainXmlHandler -->
 
 ## Cross-References
 

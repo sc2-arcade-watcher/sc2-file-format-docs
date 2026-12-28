@@ -8,6 +8,7 @@
 
 namespace sc2 {
 
+struct CTerrain3HeightMap;
 struct FilesystemDirWatcher;
 struct TaggedListHead;
 struct VFSArchiveReadervtbl;
@@ -75,6 +76,8 @@ struct SSOString256;
 struct DocHeaderDep;
 struct SSOString24;
 struct DocHeaderLocale;
+struct DocumentBuildId;
+struct DocumentBuildIdV1;
 struct DocumentHeader;
 struct SSOString300;
 struct DocumentInfo;
@@ -177,11 +180,18 @@ struct ProductEntry;
 struct RTL_SRWLOCK_2;
 struct ReverbSlot;
 struct ArchiveHandle;
+struct SFileCreateParams;
+struct SFileDirEnum;
+struct SFileMpqEnum;
+struct SFileMpqSortedEnum;
 struct Sha256Ctx;
 struct SSOStringHeader;
 struct SSOStringN;
 struct StrView;
+struct StreamContext;
 struct SubArchiveNode;
+struct TerrainLayers;
+struct TerrainLayerMask;
 struct PaintedLayerLookupEntry;
 struct TerrainPatchCell;
 struct TerrainVertex;
@@ -210,6 +220,9 @@ struct t3HeightMapCell;
 struct t3HeightMapHeader;
 struct t3SyncCliffLevelGrid;
 struct t3SyncCliffLevelState;
+struct t3SyncHeightMapByteGrid;
+struct t3SyncHeightMapGrid;
+struct t3SyncHeightMapState;
 struct t3SyncTextureInfoCell;
 struct t3SyncTextureInfoState;
 struct BlockTextureSetsEntry;
@@ -219,6 +232,7 @@ struct t3CliffSet;
 struct t3HeightMapDesc;
 struct t3TerrainTileSet;
 struct t3Ramp;
+struct t3TerrainXmlHandler;
 struct t3TextureMasksDescriptor;
 struct t3VertColArray;
 struct t3VertColEntry;
@@ -313,17 +327,6 @@ static_assert(sizeof(SSOString260) == 272, "SSOString260");
 static_assert(offsetof(SSOString260, size_x4) == 0x0, "SSOString260.size_x4");
 static_assert(offsetof(SSOString260, cap_flags) == 0x4, "SSOString260.cap_flags");
 static_assert(offsetof(SSOString260, data) == 0x8, "SSOString260.data");
-
-// domain: engine
-enum class CFileOpenFlags : uint32_t {  // bit flags
-    CFILE_WRITE = 0x1,
-    CFILE_WRITE_SECONDARY = 0x2,
-    CFILE_READ_MODIFIER = 0x4,
-    CFILE_DIRECT_CREATE = 0x8,
-    CFILE_NO_FALLBACK = 0x10,
-    CFILE_EXTENDED = 0x20,
-};
-static_assert(sizeof(CFileOpenFlags) == 4, "CFileOpenFlags");
 
 // domain: platform
 typedef int32_t LONG;

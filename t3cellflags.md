@@ -120,6 +120,16 @@ t3CellFlags_read(                      // descriptive name
 
 The cell flag grid is one cell smaller than the heightmap in each dimension — cells occupy the spaces between height vertices.
 
+## Functions
+
+Client functions, build 5.0.15.96921.
+
+<!-- generated: functions:t3cellflags -->
+| Prototype | Purpose |
+|---|---|
+| `bool t3CellFlags_Read(Grid2D * grid, const PathView * base_path, uint32_t grid_width, uint32_t grid_height)` | Reads the flag grid; the size parameters are used only for versions up to 100, later files carry their own size; always returns true. |
+<!-- /generated: functions:t3cellflags -->
+
 ## Terrain Loading Context
 
 Loaded as **step 3** of the terrain pipeline by the terrain data loader.

@@ -2,7 +2,7 @@
 // Reference type declarations for StarCraft II build 96921 (generated; do not edit).
 // Layouts are exact: packed, gaps spelled out, every size and member offset checked by static_assert.
 // Pointers and handles are 64-bit; this header describes the x86-64 client.
-// Domain: terrain (31 definitions).
+// Domain: terrain (73 definitions).
 #pragma once
 #include "base.h"
 
@@ -171,6 +171,28 @@ static_assert(offsetof(DynBuffer, _pad_4) == 0x4, "DynBuffer._pad_4");
 static_assert(offsetof(DynBuffer, capacity) == 0x8, "DynBuffer.capacity");
 static_assert(offsetof(DynBuffer, flags) == 0xC, "DynBuffer.flags");
 static_assert(offsetof(DynBuffer, data) == 0x10, "DynBuffer.data");
+
+// domain: terrain
+struct TerrainLayers {  // 136 bytes (0x88)
+    int32_t width;  // in cells
+    int32_t height;
+    TerrainLayerMask * masks[16];
+};
+static_assert(sizeof(TerrainLayers) == 136, "TerrainLayers");
+static_assert(offsetof(TerrainLayers, width) == 0x0, "TerrainLayers.width");
+static_assert(offsetof(TerrainLayers, height) == 0x4, "TerrainLayers.height");
+static_assert(offsetof(TerrainLayers, masks) == 0x8, "TerrainLayers.masks");
+
+// domain: terrain
+struct TerrainLayerMask {  // 32 bytes (0x20)
+    DynBuffer bits;  // one bit per half of each cell quarter, 8 per cell
+    uint32_t bit_count;  // first dword of the layer file
+    uint32_t _pad_1C;
+};
+static_assert(sizeof(TerrainLayerMask) == 32, "TerrainLayerMask");
+static_assert(offsetof(TerrainLayerMask, bits) == 0x0, "TerrainLayerMask.bits");
+static_assert(offsetof(TerrainLayerMask, bit_count) == 0x18, "TerrainLayerMask.bit_count");
+static_assert(offsetof(TerrainLayerMask, _pad_1C) == 0x1C, "TerrainLayerMask._pad_1C");
 
 // domain: terrain
 struct PaintedLayerLookupEntry {  // 8 bytes (0x8)
@@ -410,6 +432,53 @@ static_assert(offsetof(t3SyncCliffLevelState, grid) == 0x0, "t3SyncCliffLevelSta
 static_assert(offsetof(t3SyncCliffLevelState, extra_state) == 0x30030, "t3SyncCliffLevelState.extra_state");
 
 // domain: terrain
+struct t3SyncHeightMapByteGrid {  // 66068 bytes (0x10214)
+    int32_t origin_x;
+    int32_t origin_y;
+    int32_t width;
+    int32_t height;
+    uint8_t cells[66049];  // 257 x 257; 1 when no data is read
+    uint8_t _pad_10211[3];
+};
+static_assert(sizeof(t3SyncHeightMapByteGrid) == 66068, "t3SyncHeightMapByteGrid");
+static_assert(offsetof(t3SyncHeightMapByteGrid, origin_x) == 0x0, "t3SyncHeightMapByteGrid.origin_x");
+static_assert(offsetof(t3SyncHeightMapByteGrid, origin_y) == 0x4, "t3SyncHeightMapByteGrid.origin_y");
+static_assert(offsetof(t3SyncHeightMapByteGrid, width) == 0x8, "t3SyncHeightMapByteGrid.width");
+static_assert(offsetof(t3SyncHeightMapByteGrid, height) == 0xC, "t3SyncHeightMapByteGrid.height");
+static_assert(offsetof(t3SyncHeightMapByteGrid, cells) == 0x10, "t3SyncHeightMapByteGrid.cells");
+static_assert(offsetof(t3SyncHeightMapByteGrid, _pad_10211) == 0x10211, "t3SyncHeightMapByteGrid._pad_10211");
+
+// domain: terrain
+struct t3SyncHeightMapGrid {  // 132116 bytes (0x20414)
+    int32_t origin_x;
+    int32_t origin_y;
+    int32_t width;
+    int32_t height;
+    uint16_t heights[66049];  // 257 x 257
+    uint8_t _pad_20412[2];
+};
+static_assert(sizeof(t3SyncHeightMapGrid) == 132116, "t3SyncHeightMapGrid");
+static_assert(offsetof(t3SyncHeightMapGrid, origin_x) == 0x0, "t3SyncHeightMapGrid.origin_x");
+static_assert(offsetof(t3SyncHeightMapGrid, origin_y) == 0x4, "t3SyncHeightMapGrid.origin_y");
+static_assert(offsetof(t3SyncHeightMapGrid, width) == 0x8, "t3SyncHeightMapGrid.width");
+static_assert(offsetof(t3SyncHeightMapGrid, height) == 0xC, "t3SyncHeightMapGrid.height");
+static_assert(offsetof(t3SyncHeightMapGrid, heights) == 0x10, "t3SyncHeightMapGrid.heights");
+static_assert(offsetof(t3SyncHeightMapGrid, _pad_20412) == 0x20412, "t3SyncHeightMapGrid._pad_20412");
+
+// domain: terrain
+struct t3SyncHeightMapState {  // 726656 bytes (0xB1680)
+    t3SyncHeightMapGrid grids[5];  // grids[3] is loaded, then copied to 2, 0, 1 and 4
+    t3SyncHeightMapByteGrid byte_grid;  // version 101 and later
+    int32_t field_B1678;  // copied from the map context, meaning unknown
+    int32_t field_B167C;  // one bit of a map context word, meaning unknown
+};
+static_assert(sizeof(t3SyncHeightMapState) == 726656, "t3SyncHeightMapState");
+static_assert(offsetof(t3SyncHeightMapState, grids) == 0x0, "t3SyncHeightMapState.grids");
+static_assert(offsetof(t3SyncHeightMapState, byte_grid) == 0xA1464, "t3SyncHeightMapState.byte_grid");
+static_assert(offsetof(t3SyncHeightMapState, field_B1678) == 0xB1678, "t3SyncHeightMapState.field_B1678");
+static_assert(offsetof(t3SyncHeightMapState, field_B167C) == 0xB167C, "t3SyncHeightMapState.field_B167C");
+
+// domain: terrain
 struct t3SyncTextureInfoCell {  // 8 bytes (0x8)
     uint32_t texture_index;  // texture slot within the set; only the low byte of the file value is kept; lookup accepts 0-7
     uint32_t texture_set;  // texture set index; read from version 101 on, else 0; lookup accepts 0-7
@@ -628,6 +697,15 @@ static_assert(offsetof(t3Ramp, rightHiVar) == 0xE8, "t3Ramp.rightHiVar");
 static_assert(offsetof(t3Ramp, _pad_EC) == 0xEC, "t3Ramp._pad_EC");
 
 // domain: terrain
+struct t3TerrainXmlHandler {  // 16 bytes (0x10)
+    uint8_t object_header[8];  // object header
+    CTerrain3 * terrain;
+};
+static_assert(sizeof(t3TerrainXmlHandler) == 16, "t3TerrainXmlHandler");
+static_assert(offsetof(t3TerrainXmlHandler, object_header) == 0x0, "t3TerrainXmlHandler.object_header");
+static_assert(offsetof(t3TerrainXmlHandler, terrain) == 0x8, "t3TerrainXmlHandler.terrain");
+
+// domain: terrain
 struct t3TextureMasksDescriptor {  // 56 bytes (0x38)
     SSOString8 name;  // string holding the file type name "t3TextureMasks"
     uint32_t reserved;  // copy of the header reserved word; always 0 because other values are rejected
@@ -748,5 +826,113 @@ static_assert(offsetof(t3WaterWaveRecord, min_reflection) == 0x6C, "t3WaterWaveR
 static_assert(offsetof(t3WaterWaveRecord, reflectivity_power) == 0x70, "t3WaterWaveRecord.reflectivity_power");
 
 #pragma pack(pop)
+
+/** Turns the height cells into the world-space vertex grid and reports the average base height; NULL cells mean a flat default grid. */
+bool CTerrain3HeightMap_InitVertexGrid(CTerrain3HeightMap * self, uint32_t width, uint32_t height, float quantize_scale, float quantize_bias, const t3HeightMapCell * cells, float * out_average_height);
+
+/** Constructor of the load-time container: default file names, XML version 115, growth steps of the arrays. */
+CTerrain3 * CTerrain3_Init(CTerrain3 * self);
+
+/** Parses t3Terrain.xml, then calls the seven binary readers in order; false when the XML, the texture masks or the water file fails. */
+bool CTerrain3_LoadTerrainData(PathView * base_path, bool cpu_masks, CTerrain3 * terrain);
+
+/** Limits applied to loaded terrain: XML version at most 115, (dim - 1) divisible by 4 on both axes, height map name not empty, masks reserved word below 1 (signed), masks version at most 102 and size at most 2048 x 2048, every cliff set named and with an index below the count. */
+bool CTerrain3_Validate(const CTerrain3 * terrain);
+
+/** Frees and reloads the sixteen bit layers, then applies the two painted layers; returns 0 or the last non-zero file status. */
+int32_t TerrainLayers_ReadAll(TerrainLayers * layers, PathView * base_path, ReaderSlot * reader_slot);
+
+/** Reads one painted layer and sets the mapped mask bits; `paint_layer` 0 = pathing, 1 = creep; a missing file gives 0. */
+int32_t TerrainLayers_ReadPaintedLayer(TerrainLayers * layers, int32_t paint_layer, const PathView * path, ReaderSlot * reader_slot);
+
+/** Sets or clears one bit of a layer; setting layer 0, 1, 4, 5 or 6 first clears the bit in the others of that set. True if the bit changed. */
+bool TerrainLayers_SetBit(TerrainLayers * layers, uint32_t mask_layer, int32_t bit_index, bool value);
+
+/** Reads the flag grid; the size parameters are used only for versions up to 100, later files carry their own size; always returns true. */
+bool t3CellFlags_Read(Grid2D * grid, const PathView * base_path, uint32_t grid_width, uint32_t grid_height);
+
+/** Stores the `pos` attribute in both position members. */
+void t3CliffDoodad_SetPosition(t3CliffDoodad * self, const float * pos, void * unknown_3);
+
+/** Reduces `rot` to 0..3 (negative values wrap) and turns the cell flag grid by the difference to the old rotation. */
+void t3CliffDoodad_SetRotation(t3CliffDoodad * self, int32_t rot);
+
+/** Reads versions 101, 102 and 103 into 12-byte entries; always returns true. */
+bool t3FluffDoodad_Read(DynArray * entries, const PathView * base_path);
+
+/** XOR checksum of one group: float products and integer fields of each tile, the three flags, a hash of the group name. */
+uint32_t t3HardTile_ComputeChecksum(const t3HardTileGroup * group, void * unknown_2);
+
+/** Reads the groups and tiles; a bad normal, a negative scale or a short file clears all groups and the file name; always returns true. */
+bool t3HardTile_Read(DynArray * groups, const PathView * base_path);
+
+/** Allocates one uint32 per 8 x 8 block; only the first width * height bytes are zeroed. */
+void t3HeightMapDesc_AllocBlockTextureSets(t3HeightMapDesc * self);
+
+/** Allocates and zeroes the cliff cells, 12 bytes per 2 x 2 grid cells. */
+void t3HeightMapDesc_AllocCliffCells(t3HeightMapDesc * self);
+
+/** World rectangle of the terrain as min x, min y, max x, max y: offset, and offset + (dim - 1) * scale. */
+float * t3HeightMapDesc_GetWorldBounds(const t3HeightMapDesc * self, float * out_bounds);
+
+/** Constructor of the descriptor; source of the defaults (scale 1, uvtiling 1 1 0 0, member file names, masks version 102). */
+t3HeightMapDesc * t3HeightMapDesc_Init(t3HeightMapDesc * self);
+
+/** Frees and resets the descriptor; runs when the `<heightMap>` element is entered. */
+void t3HeightMapDesc_Reset(t3HeightMapDesc * self);
+
+/** Allocates default cells, then fills them from the file if the header matches; always returns true. */
+bool t3HeightMap_Read(t3HeightMap * self, const PathView * base_path);
+
+/** A ramp is stored only if its flag is set, dir < 8, hi < 16 and lo < 16 (signed compares). */
+bool t3Ramp_IsValid(const t3Ramp * self);
+
+/** After the attributes are read, negates the r axis of leftLo, leftHi, mid and base where it points away from the side given by `dir`. */
+void t3Ramp_OrientAxes(t3Ramp * self);
+
+/** Sums the four corner samples of each cell, each raised to at least `base_cliff`. */
+void t3SyncCliffLevel_DeriveFromSyncHeightMap(t3SyncCliffLevelState * state, uint8_t base_cliff);
+
+/** Loads the cliff levels, or derives them when the file is absent, then replicates the grid. */
+void t3SyncCliffLevel_Read(t3SyncCliffLevelState * state);
+
+/** Builds the per-level bit planes from grid 0 and copies grid 0 to grids 1 and 2. */
+void t3SyncCliffLevel_ReplicateAndBuildBitmask(t3SyncCliffLevelState * state);
+
+/** Loads the sync heights and the byte grid, then copies the height grid to the four other slots. */
+void t3SyncHeightMap_Read(t3SyncHeightMapState * state);
+
+/** True when the grid has a non-empty extent, that is when a file was loaded. */
+bool t3SyncTextureInfo_IsGridValid(const t3SyncTextureInfoState * state);
+
+/** Texture name of the cell at a Q12 fixed-point position; the output is not written outside the grid or for an index above 7. */
+void t3SyncTextureInfo_LookupTextureAtPos(const t3SyncTextureInfoState * state, const int32_t * pos_q12, uint64_t * out_texture);
+
+/** Loads the texture names and the cell grid; leaves the state untouched if the file is missing or the magic differs. */
+void t3SyncTextureInfo_Read(t3SyncTextureInfoState * state);
+
+/** Start-element handler of t3Terrain.xml: compares the element name and stores its attributes in the terrain container. */
+void t3Terrain_XmlRead(t3TerrainXmlHandler * self, const char * element, void * attributes, void * reader);
+
+/** Sets the file name and version 102, clears sizes, buffer and textures. */
+t3TextureMasksDescriptor * t3TextureMasksDescriptor_Init(t3TextureMasksDescriptor * self);
+
+/** Decodes the masks into the 16-bit pixel buffer and resamples it to the target size; a target of 0 keeps the file size. */
+bool t3TextureMasks_ReadCPU(t3TextureMasksDescriptor * self, const PathView * base_path, uint32_t target_width, uint32_t target_height);
+
+/** Decodes the masks straight into two GPU textures, optionally at half size. */
+bool t3TextureMasks_ReadGPU(t3TextureMasksDescriptor * self, const PathView * base_path, bool half_res);
+
+/** Nearest-neighbour resampling of both 16-bit planes to a new size. */
+void t3TextureMasks_Resample(t3TextureMasksDescriptor * self, uint32_t width, uint32_t height);
+
+/** Reads the entries of version 103 and 104 into the descriptor's array; always returns true. */
+bool t3VertCol_Read(t3HeightMapDesc * desc, const PathView * base_path);
+
+/** Reads the water bodies, their wave records and the wave entries; false for a missing file, a bad header or more than 1000 wave records in a body. */
+bool t3Water_Read(CTerrain3 * terrain, const PathView * base_path);
+
+/** Fills a wave record with the client's default state (color, falloffs, roughness, distortions). */
+t3WaterWaveRecord * t3WaterWaveRecord_InitDefault(t3WaterWaveRecord * self, const char * name, float height);
 
 }  // namespace sc2

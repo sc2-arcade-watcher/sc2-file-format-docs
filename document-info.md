@@ -215,6 +215,17 @@ A single archive loader reads **both** DocumentInfo and MapInfo from the same ar
 
 The x4096 shift and x(1/4096) float conversion map tile coordinates to world-space units. The parent object receives the DocumentInfo at +0x2C0 and the MapInfo reader output at +0x9E0.
 
+## Functions
+
+Client functions, build 5.0.15.96921.
+
+<!-- generated: functions:document-info -->
+| Prototype | Purpose |
+|---|---|
+| `uint32_t DocumentInfo_ParseXml(DocumentInfo * info, const PathView * path, MapDocument * doc)` | Parses the DocumentInfo file into the structure; returns 0 or the error of the XML loader. It also fills lists that lie directly behind the 1640 bytes of DocumentInfo, so `info` must be the part inside a MapDocument. |
+| `uint32_t MapDocument_LoadInfo(MapDocument * doc)` | Reads DocumentInfo, then MapInfo, and computes the world size; returns the MapInfo result, so a broken DocumentInfo is not an error. |
+<!-- /generated: functions:document-info -->
+
 ## Parent MapDocument Layout (Partial)
 
 The object is larger; only its first <!-- generated: size:MapDocument -->4888<!-- /generated: size:MapDocument --> bytes are shown. The parser looks up localized texts in the locale entries of `header` first.

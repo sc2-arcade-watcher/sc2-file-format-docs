@@ -187,7 +187,7 @@ Reading applies no filter; every element with a known `Type` is added.
 ### Entry Management
 
 - **Add or update**: searches the array for a matching (type, locale) pair. If found, destroys the loaded component object, stores the new name and clears `loaded_flag`; if not, appends a new entry.
-- **Find**: searches for a (type, locale) match. For `COMP_TEXT` with locale 0, falls back to `default_locale`. Returns the entry index or -1.
+- **Find**: searches for a (type, locale) match. For `COMP_TEXT` with locale 0, falls back to `default_locale`. Returns whether there is such an entry.
 
 ### Component Lifecycle
 

@@ -2,7 +2,7 @@
 // Reference type declarations for StarCraft II build 96921 (generated; do not edit).
 // Layouts are exact: packed, gaps spelled out, every size and member offset checked by static_assert.
 // Pointers and handles are 64-bit; this header describes the x86-64 client.
-// Domain: engine (32 definitions).
+// Domain: engine (47 definitions).
 #pragma once
 #include "base.h"
 #include "content.h"
@@ -10,21 +10,6 @@
 namespace sc2 {
 
 #pragma pack(push, 1)
-
-// domain: engine
-struct CFileHandleBase {  // 308 bytes (0x134)
-    uint8_t object_header[8];  // object header
-    void * owner_out;
-    SSOString260 path;
-    PathMeta16 path_meta;
-    int32_t open_flags;
-};
-static_assert(sizeof(CFileHandleBase) == 308, "CFileHandleBase");
-static_assert(offsetof(CFileHandleBase, object_header) == 0x0, "CFileHandleBase.object_header");
-static_assert(offsetof(CFileHandleBase, owner_out) == 0x8, "CFileHandleBase.owner_out");
-static_assert(offsetof(CFileHandleBase, path) == 0x10, "CFileHandleBase.path");
-static_assert(offsetof(CFileHandleBase, path_meta) == 0x120, "CFileHandleBase.path_meta");
-static_assert(offsetof(CFileHandleBase, open_flags) == 0x130, "CFileHandleBase.open_flags");
 
 // domain: engine
 struct FileDescRegistryEntry {  // 40 bytes (0x28)
@@ -369,6 +354,35 @@ static_assert(offsetof(SSOStringN, cap_flags) == 0x4, "SSOStringN.cap_flags");
 static_assert(offsetof(SSOStringN, data) == 0x8, "SSOStringN.data");
 
 // domain: engine
+struct StreamContext {  // 56 bytes (0x38)
+    uint8_t object_header[8];  // object header: slot 4 (+32): bytes available at a position; slot 5 (+40): make a range readable; slot 6 (+48): make a range writable
+    uint8_t * data;  // buffer that holds the bytes window_start..window_end
+    uint32_t window_start;
+    uint32_t window_end;
+    uint32_t field_18;  // set to the file size when a file is opened (unverified)
+    uint32_t dirty_start;  // lowest position written
+    uint32_t dirty_end;  // highest position written
+    uint32_t flags;  // 1 = reading, else the serializers write; 0x10 = a read went past the end
+    uint32_t read_pos;  // larger than write_pos = the stream has failed
+    uint32_t write_pos;  // end of the data when reading
+    uint32_t size;  // highest value of write_pos
+    uint32_t _pad_34;
+};
+static_assert(sizeof(StreamContext) == 56, "StreamContext");
+static_assert(offsetof(StreamContext, object_header) == 0x0, "StreamContext.object_header");
+static_assert(offsetof(StreamContext, data) == 0x8, "StreamContext.data");
+static_assert(offsetof(StreamContext, window_start) == 0x10, "StreamContext.window_start");
+static_assert(offsetof(StreamContext, window_end) == 0x14, "StreamContext.window_end");
+static_assert(offsetof(StreamContext, field_18) == 0x18, "StreamContext.field_18");
+static_assert(offsetof(StreamContext, dirty_start) == 0x1C, "StreamContext.dirty_start");
+static_assert(offsetof(StreamContext, dirty_end) == 0x20, "StreamContext.dirty_end");
+static_assert(offsetof(StreamContext, flags) == 0x24, "StreamContext.flags");
+static_assert(offsetof(StreamContext, read_pos) == 0x28, "StreamContext.read_pos");
+static_assert(offsetof(StreamContext, write_pos) == 0x2C, "StreamContext.write_pos");
+static_assert(offsetof(StreamContext, size) == 0x30, "StreamContext.size");
+static_assert(offsetof(StreamContext, _pad_34) == 0x34, "StreamContext._pad_34");
+
+// domain: engine
 struct ThreadStartDesc {  // 56 bytes (0x38)
     void * fn;
     char name[32];
@@ -391,6 +405,9 @@ void Filesystem_DirWatcher_OnChange(FilesystemDirWatcher * watcher, uint8_t time
 
 uint32_t Filesystem_DirWatcher_SetPath(FilesystemDirWatcher * watcher, const PathView * path, bool recursive, bool force);
 
+/** Reads DocumentInfo, then MapInfo, and computes the world size; returns the MapInfo result, so a broken DocumentInfo is not an error. */
+uint32_t MapDocument_LoadInfo(MapDocument * doc);
+
 void Path_CopyCachedCurrentDirectory(PathStr288 * dst);
 
 void Path_GetCurrentDirectoryNormalized(PathStr288 * out);
@@ -408,6 +425,48 @@ bool Path_MakeUniqueFilename(PathStr288 * path);
 void Path_SetCurrentDirectoryCached(const PathView * dir);
 
 SSOStringHeader * SSOString_AppendHex32(SSOStringHeader * str, uint32_t value);
+
+/** Copies size bytes to dst. */
+void StreamReader_Read(StreamContext * stream, void * dst, uint32_t size);
+
+/** Reads or writes the element count, the bit count and the bytes; fails above max_size elements or max_size squared bits. */
+void StreamReader_SerializeBitSet(StreamContext * stream, VarBitSet * set, uint32_t max_size);
+
+/** Reads or writes one 32-bit value; when reading, a value outside `lower < value < upper` makes the stream fail. Both limits are exclusive. */
+void StreamReader_SerializeBounded(StreamContext * stream, int32_t * value, int32_t lower, int32_t upper);
+
+/** Advances by size and returns a pointer to the bytes, or null when they pass the end; the stream then stays failed. */
+const void * StreamReader_ReadBytes(StreamContext * stream, uint32_t size);
+
+/** Reads one 32-bit value; past the end value keeps what it had. */
+StreamContext * StreamReader_ReadDword(StreamContext * stream, uint32_t * value);
+
+/** Reads or writes a count and that many 32-bit values; a count above max_count makes the stream fail. */
+void StreamReader_SerializeDwordArray(StreamContext * stream, VarArray32 * array, uint32_t max_count);
+
+/** Reads one 32-bit value; past the end value becomes 0. */
+StreamContext * StreamReader_ReadDwordOrZero(StreamContext * stream, uint32_t * value);
+
+/** Copies count 32-bit values to dst. */
+void StreamReader_ReadDwords(StreamContext * stream, uint32_t * dst, uint32_t count);
+
+/** Reads a string into str; the capacity flags of str select a NUL-terminated or a length-prefixed string. */
+void StreamReader_ReadString(StreamContext * stream, SSOStringHeader * str);
+
+/** Reads a path string, stores its length and marks the three cached offsets as not computed. */
+StreamContext * StreamReader_ReadPath(StreamContext * stream, SSOPath288 * path);
+
+/** Appends size bytes and returns where the caller must store them. */
+void * StreamWriter_Reserve(StreamContext * stream, uint32_t size);
+
+/** Appends size bytes. */
+void StreamWriter_WriteBytes(StreamContext * stream, const void * src, uint32_t size);
+
+/** Appends count 32-bit values. */
+void StreamWriter_WriteDwords(StreamContext * stream, const uint32_t * src, uint32_t count);
+
+/** Writes a string in the form that the reader expects for the same capacity flags. */
+void StreamWriter_WriteString(StreamContext * stream, const SSOStringHeader * str);
 
 uint32_t Thread_RunDescriptor(ThreadStartDesc * desc);
 

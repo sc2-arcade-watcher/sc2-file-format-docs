@@ -125,6 +125,18 @@ After the grid is populated (either path), the `t3SyncCliffLevel` bitmask builde
    (`0x10010` = 65,552 bytes each — header + data), producing the three identical buffers the fixed-point
    simulation pipeline consumes.
 
+## Functions
+
+Client functions, build 5.0.15.96921.
+
+<!-- generated: functions:t3synccliff -->
+| Prototype | Purpose |
+|---|---|
+| `void t3SyncCliffLevel_Read(t3SyncCliffLevelState * state)` | Loads the cliff levels, or derives them when the file is absent, then replicates the grid. |
+| `void t3SyncCliffLevel_DeriveFromSyncHeightMap(t3SyncCliffLevelState * state, uint8_t base_cliff)` | Sums the four corner samples of each cell, each raised to at least `base_cliff`. |
+| `void t3SyncCliffLevel_ReplicateAndBuildBitmask(t3SyncCliffLevelState * state)` | Builds the per-level bit planes from grid 0 and copies grid 0 to grids 1 and 2. |
+<!-- /generated: functions:t3synccliff -->
+
 ## Related
 
 - [t3syncheightmap.md](t3syncheightmap.md) — companion sync heightmap; supplies the `secondary_grid` used by the fallback path

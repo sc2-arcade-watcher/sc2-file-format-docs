@@ -152,9 +152,29 @@ struct TerrainVertex {                  // 40 bytes (0x28)
 - `terrain_mask` — read as the vertex's cliff level. Bits `0x9000` and `0x1000` belong to the separate half-resolution mask grid (`terrain+120`), not to this field
 - `base_height_saved` — written with same value as `base_height` during initial load; provides undo baseline
 
+## Functions
+
+Client functions, build 5.0.15.96921. The readers of the single files are listed on the page of each format.
+
+<!-- generated: functions:terrain-loading-pipeline -->
+| Prototype | Purpose |
+|---|---|
+| `bool CTerrain3_LoadTerrainData(PathView * base_path, bool cpu_masks, CTerrain3 * terrain)` | Parses t3Terrain.xml, then calls the seven binary readers in order; false when the XML, the texture masks or the water file fails. |
+| `CTerrain3 * CTerrain3_Init(CTerrain3 * self)` | Constructor of the load-time container: default file names, XML version 115, growth steps of the arrays. |
+| `bool CTerrain3_Validate(const CTerrain3 * terrain)` | Limits applied to loaded terrain: XML version at most 115, (dim - 1) divisible by 4 on both axes, height map name not empty, masks reserved word below 1 (signed), masks version at most 102 and size at most 2048 x 2048, every cliff set named and with an index below the count. |
+<!-- /generated: functions:terrain-loading-pipeline -->
+
 ## Error Handling
 
 If parsing `t3Terrain.xml` fails, no binary file is read. Among the binary readers only the t3TextureMasks and t3Water results are checked; the other readers' return values are ignored. A t3TextureMasks failure ends the load before t3Water.
+
+After loading, `CTerrain3_Validate` applies these limits to the whole terrain:
+
+- XML version at most 115;
+- (`dim` - 1) divisible by 4 on both axes;
+- the height map file name is not empty;
+- texture masks: version at most 102, size at most 2048 x 2048, reserved word below 1 (signed);
+- every cliff set has a name, and its index is below the number of cliff sets.
 
 ## Writer (Editor Only)
 

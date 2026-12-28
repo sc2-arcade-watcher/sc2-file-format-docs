@@ -304,7 +304,7 @@ The behavioral differences between the two modes:
 | File read | Sector-based decompression | Direct `ReadFile` I/O |
 | File create | Block allocation | `CreateDirectoryW` + direct write |
 | Path resolution | Archive-internal names | `MultiByteToWideChar` → Win32 path |
-| Enumeration | MPQ hash table walk | `FindFirstFile`/`FindNextFile` |
+| Enumeration | walk of the archive's name list | `FindFirstFile`/`FindNextFile` |
 | Enable/disable | Same archive enable/disable routine (Storm handles both) | Same |
 
 **DIR-mode path helpers:**
@@ -479,11 +479,11 @@ The MPQ/DIR file handle interface (11 slots). The slot contracts are shared with
 | `GetLength()` | |
 | `Read(buf, size)` | |
 | `GetPosition()` | |
-| `Seek(offset, origin)` | |
+| `Seek(pos)` | absolute position |
 | `Write(buf, size)` | |
-| `GetPath()` | |
-| `Close()` | |
-| `GetEnumEntry()` | enumeration entry query on `sfile_handle` |
+| `IsWritable()` | returns `is_writable` |
+| `GetNormalizedPath(out)` | full name of the open file as a path string |
+| `GetOwnerSlot()` | slot of the reader that the file came from; null for a loose file |
 | `GetArchiveInfo(query)` | 0 = reference count, 1 = archive info |
 | `GetEnumEntry2(out)` | second enumeration query on `sfile_handle` |
 
@@ -504,24 +504,127 @@ The MPQ/DIR file handle interface (11 slots). The slot contracts are shared with
 
 ---
 
+## Functions
+
+Client functions, build 5.0.15.96921. `archive` is the 64-bit handle value, not a pointer; 0 stands for all open archives where a function searches. Unnamed or unknown parameters are called `unknown_*`. The functions that hash names, decrypt tables and unpack sectors are not listed yet.
+
+<!-- generated: functions:mpq-format -->
+| Prototype | Purpose |
+|---|---|
+| `bool SFile_OpenArchive(const char * path, int32_t priority, uint32_t flags, uint64_t * out_archive)` | Opens an MPQ file, or a folder as an archive, from disk; returns an archive handle value. |
+| `bool SFile_OpenArchiveView(uint64_t parent_archive, const char * sub_path, int32_t priority, uint64_t * out_archive)` | Opens a view of a folder inside an open archive; the view shares the parent's file and header. |
+| `bool SFile_CreateArchiveByPath(const char * path, int32_t priority, uint32_t user_data_size, uint64_t * out_archive, const SFileCreateParams * params)` | Creates an archive file on disk, writes the user-data block if asked, and returns the handle value. |
+| `bool SFile_CloseArchive(uint64_t archive)` | Closes an archive handle; the archive is freed when the last reference is gone. |
+| `bool SFile_OpenArchiveBody(ArchiveHandle * archive, uint32_t flags, uint64_t * out_archive)` | Header search: steps through the file in 512-byte steps, skips a user-data block, checks the version 3 header digest, copies the header and, if asked, loads the tables. |
+| `bool SFile_ValidateArchiveHeader(ArchiveHandle * archive, int64_t max_offset)` | Checks magic, header size per version and the order of the tables; turns version 2 into 1 and fills in the table sizes for versions 0 and 1. |
+| `bool SFile_IsArchiveMPQ(uint64_t archive, bool * out_is_mpq)` | Tells a packed archive (1) from a folder opened as an archive (0). Always returns true. |
+| `bool SFile_GetArchiveName(uint64_t archive, char * out_name, uint32_t out_size)` | Writes `path`, or `path#view` for a view, into a buffer. |
+| `int32_t SFile_FindFileEntry(uint64_t archive, const char * name, const void * unknown_a3, uint32_t flags, uint64_t * out_archive, ArchiveHandle ** out_handle, int32_t * file_index, char * out_path, int64_t unknown_a9)` | The file search across archives: in one archive, in every open archive, or in the archives after a given one. |
+| `int32_t SFile_FindFile(uint64_t archive, const char * name, uint32_t flags, uint64_t * out_archive)` | Short form of the file search: says whether and in which archive a file exists. |
+| `bool SFile_CreateFile(uint64_t archive, const char * name, uint32_t size, uint32_t flags, void ** out_file)` | Creates a file in an archive (adds the name and a block entry) or on disk, and returns the open file. |
+| `bool SFile_CloseFile(void * file)` | Closes a file opened in an archive or on disk; a null file is a success. |
+| `bool SFile_ReadStream(void ** stream, void * buffer, int64_t offset, uint32_t size, uint32_t * out_read)` | Reads raw bytes of the archive file at a position; used by the header search. No table, key or codec is involved. |
+| `bool SFile_OpenArchiveUserData(uint64_t archive, void ** out_file)` | Opens the user-data block of a packed archive as a file; in a folder or a view it opens the file `(user data)`. |
+| `bool SFile_CreateArchiveUserData(uint64_t archive, uint32_t size, void ** out_file)` | Opens the reserved user-data block for writing; in a folder or a view it creates the file `(user data)`. |
+| `bool SFile_OpenArchiveEnumerator(uint64_t archive, const char * sub_path, uint32_t flags, void ** out_enumerator)` | Creates and starts a file listing: plain (112 bytes) or sorted (144 bytes) for a packed archive, 128 bytes for a folder. |
+| `int32_t SFileMpqEnum_GetNext(SFileMpqEnum * self, char * out_name, uint64_t out_size)` | Next entry of a plain listing of a packed archive, taken from the archive's name list, not from the hash table. |
+| `int32_t SFileMpqSortedEnum_GetNext(SFileMpqSortedEnum * self, char * out_name, uint64_t out_size)` | Next entry of a sorted listing of a packed archive, from the enumerator's own sorted copy of the name list. |
+| `int32_t SFileDirEnum_GetNext(SFileDirEnum * self, char * out_name, uint64_t out_size)` | Next entry of a listing of a folder; reads a folder on disk when the queue of files is empty. |
+| `int32_t Vfs_MapStormErrorToResult(int32_t storm_error)` | Turns a Storm error into the result code that file and archive calls return, e.g. 2 and 111 to 537067531 (not found), 108 (no archive header) to 537067538. |
+<!-- /generated: functions:mpq-format -->
+
+<!-- generated: struct:SFileCreateParams -->
+```c
+struct SFileCreateParams {              // 32 bytes (0x20)
+    /* +0x00 */ uint32_t         sector_size;      // sector size in bytes; the reader passes 0x4000
+    /* +0x04 */ uint32_t         _pad_4;
+    /* +0x08 */ uint8_t          field_08;         // unknown; the reader passes 0
+    /* +0x09 */ uint8_t          extended_header;  // non-zero: the archive gets format version 3 and a 208-byte header
+    /* +0x0A */ uint8_t          _pad_A[2];
+    /* +0x0C */ int32_t          raw_chunk_size;   // above 0: also format version 3; copied to raw_chunk_size of the header
+    /* +0x10 */ uint8_t          field_10;         // unknown; 1 in the defaults and at the reader
+    /* +0x11 */ uint8_t          _pad_11[7];
+    /* +0x18 */ uint64_t         field_18;         // unknown; 0 in the defaults and at the reader
+};
+```
+<!-- /generated: struct:SFileCreateParams -->
+
 ## Archive Enumeration
 
-### MPQ Enumeration Pattern
+A listing is an object that is started once and then asked for the next entry until it returns 0. It is created for a sub-path and a set of flags: 1 = include subfolders, 2 = files, 4 = folders (2 or 4 is required), 8 = also files with a special block flag, `0x10` = sorted.
 
-Enumerating files inside a packed MPQ archive walks the hash table with an enumerator object (144 bytes) exposing: destructor, `Next`, `GetName`, `GetSize`, `Reset`.
+| Listing | Size | Source of the names |
+|---|---|---|
+| packed archive | 112 B | the archive's name list (array of 16-byte name entries at `+0x358` of the archive handle) |
+| packed archive, sorted | 144 B | a sorted copy of that list |
+| folder | 128 B | `FindFirstFile`/`FindNextFile`, with a queue of files and a queue of folders |
 
-| MPQ enumerator (144 B) | DIR enumerator (128 B) |
-|------------------------|------------------------|
-| `dtor()` | `dtor()` |
-| `bool Next()` | `bool Next()` |
-| `const char *GetName()` | `const char *GetName()` |
-| `int64_t GetSize()` | `int64_t GetSize()` |
-| `Reset()` | `bool IsValid()` |
-| — | `int GetType()` |
-| — | `int GetFlags()` |
+The listing of a packed archive therefore shows only files whose names are known; the hash table alone holds no names.
 
-The archive enumeration routine creates the appropriate enumerator type based on whether the backend is MPQ or DIR.
+`GetNext` writes the name, without the sub-path, and returns:
 
-### DIR Enumeration Pattern
+| Result | Meaning |
+|---|---|
+| 0 | end |
+| 1 | end, but the name list could not be loaded (inferred) |
+| 2 | file |
+| 3 | folder |
+| 4 | file with a special block flag, only with flag 8 |
+| 6 | the name does not fit into the buffer |
 
-Enumerating a loose-file directory uses a 128-byte enumerator wrapping `FindFirstFile`/`FindNextFile`. Besides the MPQ enumerator's operations (destructor, `Next`, `GetName`, `GetSize`) it adds `IsValid`, `GetType` and `GetFlags`, reflecting the richer metadata available from the Win32 filesystem APIs. The MPQ enumerator does not expose type or flag queries.
+<!-- generated: struct:SFileMpqEnum -->
+```c
+struct SFileMpqEnum {                   // 112 bytes (0x70)
+    /* +0x00 */ (object header, 8 bytes)
+    /* +0x08 */ ArchiveHandle *  archive;
+    /* +0x10 */ uint32_t         flags;              // 1 subfolders, 2 files, 4 folders, 8 also files with a special block flag, 0x10 sorted
+    /* +0x14 */ uint32_t         _pad_14;
+    /* +0x18 */ char *           prefix;             // sub-path of the listing
+    /* +0x20 */ uint64_t         prefix_len;         // cut from every name returned
+    /* +0x28 */ uint64_t         prefix_cap_flags;
+    /* +0x30 */ char             prefix_inline[16];  // inferred from the gap
+    /* +0x40 */ uint8_t          list_loaded;        // result of loading the archive's name list
+    /* +0x41 */ uint8_t          _pad_41[7];
+    /* +0x48 */ void *           cursor;             // current 16-byte name entry
+    /* +0x50 */ uint64_t         dir_bucket_count;   // set of folders
+    /* +0x58 */ void **          dir_buckets;
+    /* +0x60 */ uint64_t         dir_count;
+    /* +0x68 */ uint64_t         field_68;           // unknown
+};
+```
+<!-- /generated: struct:SFileMpqEnum -->
+
+<!-- generated: struct:SFileMpqSortedEnum -->
+```c
+struct SFileMpqSortedEnum {             // 144 bytes (0x90)
+    /* +0x00 */ SFileMpqEnum     base;
+    /* +0x70 */ void *           entries;  // 16-byte entries: block index (4 bytes), gap, name pointer
+    /* +0x78 */ uint64_t         entry_count;
+    /* +0x80 */ uint64_t         entry_cap_flags;
+    /* +0x88 */ void *           entry_cursor;
+};
+```
+<!-- /generated: struct:SFileMpqSortedEnum -->
+
+<!-- generated: struct:SFileDirEnum -->
+```c
+struct SFileDirEnum {                   // 128 bytes (0x80)
+    /* +0x00 */ (object header, 8 bytes)
+    /* +0x08 */ ArchiveHandle *  archive;
+    /* +0x10 */ uint32_t         flags;
+    /* +0x14 */ uint32_t         _pad;
+    /* +0x18 */ char *           prefix;
+    /* +0x20 */ uint64_t         prefix_len;
+    /* +0x28 */ uint64_t         prefix_cap_flags;
+    /* +0x30 */ char             prefix_inline[16];
+    /* +0x40 */ void **          file_blocks;  // queue of files: blocks of 8 strings, 40 bytes each
+    /* +0x48 */ uint64_t         file_block_count;
+    /* +0x50 */ uint64_t         file_first;
+    /* +0x58 */ uint64_t         file_count;
+    /* +0x60 */ void **          dir_blocks;   // queue of folders, same layout
+    /* +0x68 */ uint64_t         dir_block_count;
+    /* +0x70 */ uint64_t         dir_first;
+    /* +0x78 */ uint64_t         dir_count;
+};
+```
+<!-- /generated: struct:SFileDirEnum -->

@@ -772,9 +772,32 @@ The external player struct is fundamentally incorrect in several ways:
 
 The reader checks the magic, reads the version, reads the core fields (version 0 skips them and goes straight to `player_count`), then `player_count` player entries, then the variant block (v>=7) and the lighting/camera block (v>=33). Finally a name-synchronization pass runs (see above).
 
-The SC2 Editor additionally writes MapInfo. The serialize routines are bidirectional: the stream context carries a mode flag (0=read, 3=write) and each routine checks it to decide direction. The writer always outputs version **39** (0x27), in the same order as the reader.
+The SC2 Editor additionally writes MapInfo. The serialize routines are bidirectional: bit 0 of the stream's flags is set while reading, and each routine checks it to decide direction. The writer always outputs version **39** (0x27), in the same order as the reader.
 
 Editor tools also read MapInfo to validate an archive, to extract the width/height multiplied by 0x1000 as world-space dimensions, and to compare/merge maps (three MapInfos compared, optionally written back).
+
+## Functions
+
+Client functions, build 5.0.15.96921. The `Serialize` functions read or write, depending on the stream. The stream type and the general read functions are described in [archive-system.md](archive-system.md#stream-functions).
+
+<!-- generated: functions:mapinfo -->
+| Prototype | Purpose |
+|---|---|
+| `uint32_t MapInfo_Read(MapInfoObject * info, const PathView * path, ReaderSlot * archive)` | Reads a whole MapInfo file and then the localized names; returns 0 or an error code. |
+| `bool MapInfo_ReadFromMap(const SSOPath288 * map_path, MapInfoObject * info)` | Opens the map archive at a path and reads its MapInfo; true on success. |
+| `bool MapInfo_SerializeCoreFields(MapInfoObject * info, StreamContext * stream, uint32_t version, MapInfoCoreFields * core)` | Reads or writes the core fields for a file version and checks the integrity value; false on a bad value or a short file. `info` is not used. |
+| `bool MapInfo_SerializePlayerEntry(MapInfoObject * info, StreamContext * stream, uint32_t version, MapInfoPlayerEntry * player)` | Reads or writes one player entry for a file version. `info` is not used. |
+| `bool MapInfo_SerializeVariantBlock(MapInfoObject * info, StreamContext * stream, uint32_t version, MapInfo_VariantBlock * block)` | Reads or writes the start locations, alliances and teams (version 7 and later). `info` is not used. |
+| `bool MapInfo_SerializeLightingCamera(MapInfoObject * info, StreamContext * stream, uint32_t version, MapInfo_LightingCamera * block)` | Reads or writes the lighting mode and the camera rectangle (version 33 and later). `info` is not used. |
+| `uint64_t MapInfo_ComputeIntegrity(const MapInfoCoreFields * core)` | Computes the integrity value (32-bit arithmetic, stored as 8 bytes). |
+| `void MapInfo_SyncNames(MapInfoObject * info)` | Fills player and team names from the map's localized strings. |
+| `MapInfoObject * MapInfo_Init(MapInfoObject * info)` | Sets the default of every member before a read; returns info. |
+| `MapInfoCoreFields * MapInfoCoreFields_Init(MapInfoCoreFields * core)` | Sets the defaults of the core fields, which are the values of fields that an older file does not store; returns core. |
+| `void MapInfo_GetPlayableRect(void * unused, const MapInfoCoreFields * core, int32_t * rect)` | Returns the playable rectangle as left, bottom, right, top: the whole map when it is empty, else clamped to the map. |
+| `void StreamReader_SerializeBounded(StreamContext * stream, int32_t * value, int32_t lower, int32_t upper)` | Reads or writes one 32-bit value; when reading, a value outside `lower < value < upper` makes the stream fail. Both limits are exclusive. |
+| `void StreamReader_SerializeDwordArray(StreamContext * stream, VarArray32 * array, uint32_t max_count)` | Reads or writes a count and that many 32-bit values; a count above max_count makes the stream fail. |
+| `void StreamReader_SerializeBitSet(StreamContext * stream, VarBitSet * set, uint32_t max_size)` | Reads or writes the element count, the bit count and the bytes; fails above max_size elements or max_size squared bits. |
+<!-- /generated: functions:mapinfo -->
 
 ## Melee Qualification Check
 

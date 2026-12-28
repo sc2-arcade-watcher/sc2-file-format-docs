@@ -203,6 +203,17 @@ Version gates in the reader code:
 - `version == 0x6D` (109): variable string array per body
 - `version >= 0x6E` (110): separate mesh_roughness / texture_roughness
 
+## Functions
+
+Client functions, build 5.0.15.96921. The first parameter of the reader is the whole load-time container.
+
+<!-- generated: functions:t3water -->
+| Prototype | Purpose |
+|---|---|
+| `bool t3Water_Read(CTerrain3 * terrain, const PathView * base_path)` | Reads the water bodies, their wave records and the wave entries; false for a missing file, a bad header or more than 1000 wave records in a body. |
+| `t3WaterWaveRecord * t3WaterWaveRecord_InitDefault(t3WaterWaveRecord * self, const char * name, float height)` | Fills a wave record with the client's default state (color, falloffs, roughness, distortions). |
+<!-- /generated: functions:t3water -->
+
 ## Terrain Loading Context
 
 Loaded as **step 7** (final) of the terrain pipeline by the terrain data loader. The explicit `"t3Water"` string is used for VFS path construction.

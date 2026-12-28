@@ -83,6 +83,53 @@ After loading, the sync heightmap data (`0x20414` = 132,116 bytes per copy) is r
 The roles of the four copies have not been identified. They are believed to serve SC2's fixed-point (Q12) simulation,
 giving frame-consistent height data for deterministic unit movement (unverified).
 
+## Functions
+
+Client functions, build 5.0.15.96921. `t3SyncHeightMapState` may be longer than shown: the last known member ends at the given size.
+
+<!-- generated: functions:t3syncheightmap -->
+| Prototype | Purpose |
+|---|---|
+| `void t3SyncHeightMap_Read(t3SyncHeightMapState * state)` | Loads the sync heights and the byte grid, then copies the height grid to the four other slots. |
+<!-- /generated: functions:t3syncheightmap -->
+
+<!-- generated: struct:t3SyncHeightMapGrid -->
+```c
+struct t3SyncHeightMapGrid {            // 132116 bytes (0x20414)
+    /* +0x00000 */ int32_t          origin_x;
+    /* +0x00004 */ int32_t          origin_y;
+    /* +0x00008 */ int32_t          width;
+    /* +0x0000C */ int32_t          height;
+    /* +0x00010 */ uint16_t         heights[66049];  // 257 x 257
+    /* +0x20412 */ uint8_t          _pad[2];
+};
+```
+<!-- /generated: struct:t3SyncHeightMapGrid -->
+
+<!-- generated: struct:t3SyncHeightMapByteGrid -->
+```c
+struct t3SyncHeightMapByteGrid {        // 66068 bytes (0x10214)
+    /* +0x00000 */ int32_t          origin_x;
+    /* +0x00004 */ int32_t          origin_y;
+    /* +0x00008 */ int32_t          width;
+    /* +0x0000C */ int32_t          height;
+    /* +0x00010 */ uint8_t          cells[66049];  // 257 x 257; 1 when no data is read
+    /* +0x10211 */ uint8_t          _pad[3];
+};
+```
+<!-- /generated: struct:t3SyncHeightMapByteGrid -->
+
+<!-- generated: struct:t3SyncHeightMapState -->
+```c
+struct t3SyncHeightMapState {           // 726656 bytes (0xB1680)
+    /* +0x00000 */ t3SyncHeightMapGrid grids[5];       // grids[3] is loaded, then copied to 2, 0, 1 and 4
+    /* +0xA1464 */ t3SyncHeightMapByteGrid byte_grid;  // version 101 and later
+    /* +0xB1678 */ int32_t          field_B1678;       // copied from the map context, meaning unknown
+    /* +0xB167C */ int32_t          field_B167C;       // one bit of a map context word, meaning unknown
+};
+```
+<!-- /generated: struct:t3SyncHeightMapState -->
+
 ## Related
 
 - [t3synccliff.md](t3synccliff.md) — t3SyncCliffLevel companion sync format; derives from this file's `secondary_grid` when absent

@@ -135,6 +135,16 @@ The entry array uses the same `{count, pad, capacity, grow_factor, ptr}` 24-byte
 
 Version 102 dropped the 4 strings and the 5 unused integers of version 101; version 103 added the flag byte. No version used groups.
 
+## Functions
+
+Client functions, build 5.0.15.96921. The array elements are `t3FluffDoodadEntry`; the file name is the string that follows the array in the container.
+
+<!-- generated: functions:t3fluffdoodad -->
+| Prototype | Purpose |
+|---|---|
+| `bool t3FluffDoodad_Read(DynArray * entries, const PathView * base_path)` | Reads versions 101, 102 and 103 into 12-byte entries; always returns true. |
+<!-- /generated: functions:t3fluffdoodad -->
+
 ## Terrain Loading Context
 
 Loaded as **step 5** of the terrain pipeline by the terrain data loader.

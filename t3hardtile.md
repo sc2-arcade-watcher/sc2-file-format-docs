@@ -210,6 +210,17 @@ Sequence:
 6. On any validation failure: the array is cleared and the stream path reset
 7. Close stream; always returns 1
 
+## Functions
+
+Client functions, build 5.0.15.96921. The array elements are `t3HardTileGroup`. The second parameter of the checksum function is an optional object with a lookup by name; what it stands for is unknown.
+
+<!-- generated: functions:t3hardtile -->
+| Prototype | Purpose |
+|---|---|
+| `bool t3HardTile_Read(DynArray * groups, const PathView * base_path)` | Reads the groups and tiles; a bad normal, a negative scale or a short file clears all groups and the file name; always returns true. |
+| `uint32_t t3HardTile_ComputeChecksum(const t3HardTileGroup * group, void * unknown_2)` | XOR checksum of one group: float products and integer fields of each tile, the three flags, a hash of the group name. |
+<!-- /generated: functions:t3hardtile -->
+
 ## Terrain Loading Context
 
 Loaded as **step 4** of the terrain pipeline by the terrain data loader.
