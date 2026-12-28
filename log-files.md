@@ -50,7 +50,7 @@ Documents\StarCraft II\UserLogs\<map name>_<checksum>\<name>.txt
 ```
 
 - `<map name>` is the name of the map, `<checksum>` the CRC-32 of that name as 8 hexadecimal digits. Each map therefore has its own folder;
-- `<name>` is the given name; `.txt` is added if it is missing, and an empty name becomes `Unknown`. A name must not contain a folder;
+- `<name>` is the given name; `.txt` is added if it is missing, and an empty name becomes `Unknown`;
 - in both names the characters `< > : " / \ | ? * %` and `.` are replaced by `_`;
 - a folder holds at most **32** files. A new file beyond that is refused with an error message; existing files can still be used;
 - a file holds at most **2 MB**. After that an "error log too large" message comes instead of the text;
