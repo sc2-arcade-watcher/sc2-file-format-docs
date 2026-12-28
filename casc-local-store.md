@@ -60,13 +60,15 @@ client wrote into segment 1 match only with the archive term, not with the bare 
 `.idx` size and the reversed EKey; flags are `00 00` except `01 00` on the 16 per-segment reconstruction records; all 64
 reconstruction headers (16 × 4 segments) pass both checks. 161 further records (archive 3, every bucket) point **inside** a blob: the
 same key also has a full-size record and a shorter one at the blob start (both with headers), and the inner record starts at a BLTE
-chunk boundary (`5A 68 81…` / `5A 78 9C…`, chunk mode `Z`). Inferred (I): span records of a partially resident blob (residency
-state 2), which carry no local header — a header check must skip records whose offset lies inside another record of the same key.
+chunk boundary (`5A 68 81…` / `5A 78 9C…`, chunk mode `Z`). These are the span records of a blob held in part (see "Several records of
+one key" below), which carry no local header — a header check must skip records whose offset lies inside another record of the same key.
 
 ## Bucket index files (`.idx`)
 
-**Name:** `<%02x bucket><%08x generation>.idx` (`._idx` = commit temp); the highest generation per bucket is current (the client scans
-the directory for it; generations may differ across buckets — live in [ngdp-casc.md](ngdp-casc.md#client-local-store-read-side-and-validation)). The client keeps older generations and preallocates files (128 / 192 KiB seen).
+**Name:** `<%02x bucket><%08x generation>.idx` (`._idx` = commit temp; a leftover one can block the open); the highest generation per bucket is
+current (the client scans the directory for it; generations may differ across buckets — live in [ngdp-casc.md](ngdp-casc.md#client-local-store-read-side-and-validation)).
+The scan keeps the two highest generations of a bucket and deletes lower ones ([ngdp-casc.md](ngdp-casc.md#index-open-generations-and-space-allocation)).
+Files are preallocated (128 / 192 KiB seen).
 
 **Bucket of a key** (the index bucket function, C): `x = key[0] ^ … ^ key[8]`; `bucket = (channel + ((x ^ (x >> 4)) & 0xFF)) & 0xF`;
 channel 0 for data entries, 1 for the reconstruction headers.
@@ -90,8 +92,36 @@ channel 0 for data entries, 1 for the reconstruction headers.
 
 Then, from the next 4 KiB boundary, a **journal** of at least 0x7800 bytes: 512-byte pages of 21 slots × 24 bytes (slot dword 0 =
 `hashlittle(slot + 4, 19, 0) | 0x80000000`, then 9-byte key, 5-byte big-endian offset, 4-byte LE size, type); a zero first dword
-ends the scan. No footer. Slot type values seen in a client-written journal: 1, 2 and 6 (6 seen on the updates of a partially stored blob);
-the others are not mapped.
+ends the scan. No footer.
+
+Slots are applied in order on top of the records. **Slot types** (C, 96921; 1, 2 and 6 also seen in journals written by a 98370 client):
+
+| Type | Meaning | Written by the client |
+|---|---|---|
+| 1 | new key, complete | yes, also for the reconstruction headers |
+| 2 | new key, space allocated, content not complete | yes |
+| 3 | key removed (no span) | yes |
+| 4 | all of the key is present | no writer found |
+| 5 | nothing of the key is present | no writer found |
+| 6 | a span of the key is present (absolute offset, length) | yes |
+| 7 | a span of the key is no longer present | yes |
+
+The client reads types 4 and 5 and ignores any type outside 1 to 7. A key of type 2 is complete once its type 6 spans cover the allocated
+size, so a reader must merge the spans before it calls a blob partial.
+
+**Several records of one key** (C, 96921). Per key, the client takes its records in file order, then its slots in file order; other keys
+have no influence.
+
+- The **first** record is the key's extent: where all of the blob goes. If it is the only one, the whole blob is present.
+- Otherwise the records after it are the spans that are present. A key with nothing present yet has a second record with **offset 0 and
+  size 0**: skip it, it points at no data. The client's code writes such a record when it folds a journal; none has been seen in a real
+  store so far.
+- In the sampled buckets of a client-built store, the first record is also the largest for all 36 keys that have several (D).
+- A type 3 slot applies after the records, so a record added for a removed key has no effect while that slot is in the journal.
+
+**New generation** (C, 96921): records and journal are folded into sorted records, removed keys are dropped and the journal is empty. File
+size = (journal start + 8 + 0x7800) rounded up to 64 KiB. When the client writes one:
+[ngdp-casc.md](ngdp-casc.md#index-open-generations-and-space-allocation).
 
 ## `shmem`
 

@@ -4,7 +4,7 @@ How a 40-byte `Cache::Handle` names a depot file, how the depot URL is built, an
 files on disk. Also the formats of the cache bookkeeping files (`index`, `s2sites`), the `ZpmC` wrapper, how map images are requested and decoded, and how an
 unlockable id is resolved through `.unlk`, `ldpt`, `ldpl` and `s2ql` files.
 
-Observed on S2C 96921 and Global 96883; the logic below was read on 96921 only. Tool:
+Observed on S2C 96921 and Global 96883; the logic below was read on 96921, and on 96883 only where stated. Tool:
 [`scripts/bnet_cache.py`](scripts/bnet_cache.py) (read-only cache access, resolver, depot fetch, portraits). Versioned
 depot types (`s2mh`, `s2mi`, `s2gs`, `s2qh`) are in [bsn-versioned.md](bsn-versioned.md); the CASC side of content
 delivery is in [ngdp-casc.md](ngdp-casc.md).
@@ -95,7 +95,10 @@ The table above is what the client builds. Tools in this repository download fro
   **re-hashed** with SHA-256 (128 KiB chunks): a match is accepted, a mismatch re-downloads when downloading is allowed
   and is an error otherwise. On a miss the file is fetched into `TMP\`, its SHA-256 is verified over the raw bytes as
   served (mismatch is an error, with no retry or alternate-host fallback), and it is renamed into the final path,
-  creating the `hh\hh` directories.
+  creating the `hh\hh` directories. If the rename fails but the target already exists, the target is hashed instead; a
+  bad hash there ends in error 4009 ("couldn't write file"). After a successful rename the file is not hashed again. Global 96883 has the same steps and error codes (static).
+- **Error 4012** ("timeout") is set when libcurl returns 28 (`CURLE_OPERATION_TIMEDOUT`). The client sets no timeout of its own, so libcurl's
+  defaults apply, such as its connect timeout.
 - **No decompression in the cache layer.** Files are stored exactly as served (e.g. ZpmC `.pfty`); only consumers
   inflate.
 - A tool that writes into a private cache directory with the same `hh\hh\<hash>.<usage>` layout is interoperable.
@@ -211,7 +214,7 @@ Formats of the usages seen in caches:
 | `s2mh`, `s2mi`, `s2gs` | BSN versioned ([bsn-versioned.md](bsn-versioned.md), [s2gs.md](s2gs.md), [mapinfo.md](mapinfo.md)) |
 | `unlk`, `ldpt`, `ldpl` | concatenated JSON (section 6) |
 | `wafl` | DDS (DXT1 / DXT5 / uncompressed RGBA, 756-1008 px square) or PNG |
-| `clfl` | PNG / JPEG images, 42x42 to 256x256 (clan graphics; the handle hashes the image buffer, at most 0x20000 bytes) |
+| `clfl` | PNG / JPEG images, 42x42 to 256x256 (clan graphics; the handle hashes the image buffer, read in pieces of 0x20000 bytes; that number is not a size limit) |
 | `.dec` | an **uncompressed game summary**: the same 18 versioned roots as `.s2gs`, without the ZpmC wrapper. It decodes with `s2gs_summary.py` (EU co-op game, 2025-10-20). Not a usage in the 96921 table |
 | `.coop` | JSON: `m_alliedCommander {m_difficultyRatings[{m_difficultyName FourCC, m_rating}], m_playerLevelRatingOffsets, m_difficultyXPBonuses}`, `m_vsAI {m_computerRatings, m_computerMatchRanges}`, `m_personalBias`: co-op / vs-A.I. matchmaking ratings. Matches `Battlenet::Config::S2Game::AlliedCommanderConfig` (Client protocol type 2171 CoopConfig) |
 | `.xp` | JSON `RewardConfig` (Client protocol type 2108): `m_program` S2, `m_rewardName` XP, `m_friendship`, `m_firstWinOfDay`, `m_gameLengthBonus`, `m_timePeriods` (12 dated bonus windows, 2015-2022), `m_igrBonuses` (one version: licence 17440 x 0.25), `m_s2Bonuses` (co-op difficulty bonuses, co-op first win of the day) |
@@ -333,9 +336,15 @@ the `m_visualFiles` entries by itself.
 | `CBattleMapHowToPlayScreenshotTileList` is given a map | every `m_howToPlayScreenshots` entry |
 | Game start (the load step of the launcher session) | `m_bigMap`, flagged optional |
 
+The slot order of the icon is the same on Global 96883.
+
 - All UI requests end in one routine that calls the maps cache-request routine, then the Creep 10/0 `Cache::Resolve`
   and the `ReadTask` of section 2.
-- [layouts] `BattleMapIcon` is part of the Arcade list row, the open-lobby list row, the bookmark row and the map page
+- **Game start checks first, then downloads.** The first request does not allow downloading, so it only checks the
+  cache. The result handler collects the entries that the check did not find and requests them again, now with
+  downloading allowed. UI requests allow it from the start.
+- [layouts, 5.0.15.96883 data] `BattleMapIcon` is part of the Arcade list row, the open-lobby list row, the bookmark row
+  and the map page
   (`CustomGamesTemplates`, `CustomGamesLobbies`, `LobbyListTemplates`, `ScreenBattleMapProfile`), so showing a row is
   enough; no click or join is needed. Whether off-screen rows are bound was not checked.
 - **Failure:** the result handler removes the pending entry only on success. A failed slot stays pending, so the same
@@ -344,6 +353,8 @@ the `m_visualFiles` entries by itself.
 
 **Download limits.** The HTTP download routine (the same 21 options on Global) sets no `CURLOPT_MAXFILESIZE`, `TIMEOUT`
 or `LOW_SPEED_*`; its write callback has no size cap. The cache layer checks the hash only, never the content type.
+Redirects are followed, at most 5 (`FOLLOWLOCATION` 1, `MAXREDIRS` 5), and an HTTP error status fails the download
+(`FAILONERROR` 1).
 
 **Image decoding: two paths.** The texture type check reads 4 bytes of a `.s2mv`: `DDS ` -> 4 (DDS), `.PNG` -> 3, third
 byte 2, 3, 10 or 11 -> 2 (TGA), anything else -> 5.
@@ -353,8 +364,13 @@ byte 2, 3, 10 or 11 -> 2 (TGA), anything else -> 5.
   `D3DX11GetImageInfoFromMemory`, then `D3DX11CreateTextureFromMemory`; the D3D9 path calls `D3DX*FromFileInMemory`. A
   failed `GetImageInfo` ends the load. The client itself does not check for `MZ` or `MPQ` before that call; what the
   D3DX library does with such data was not tested.
+- **Dimension limits:** after `GetImageInfo` succeeds, the D3D11 loader (both builds) refuses a width or height above
+  8192, a depth above 255, and 15 or more mip levels. The limits apply to the parsed image header, not to the file size.
+- **Type names:** the client's table of image types is `bmp`, `jpg`, `tga`, `png`, `dds`, `ppm`, `dib`, `hdr`; the type check uses the first five.
+  The decoders come from the DLLs `d3dx11_42.dll` and `d3dx9_42.dll`.
 
-The cached file is not deleted when the load fails.
+Global 96883 has the same chain (static). A failed load logs `WARNING: texture <name> failed to create` (string in both
+builds). The cached file is not deleted when the load fails.
 
 **On-access antivirus.** An unmodified copy of the served bytes exists in `TMP\` and then at the final path, and the
 client reopens it to hash it and to read the texture type. If the TMP file cannot be opened, the hash step finishes

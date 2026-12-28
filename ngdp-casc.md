@@ -279,6 +279,28 @@ The initialization thread ("NGDP Initialization Thread") opens the NNGDP client 
   retrying the connection and stays in the connect dialog (over 4 minutes, empty texts, Cancel). With the CDN config's archive indexes
   present locally as `<key>.index` (the 149 archives, `archive-group`, `patch-archives`, `patch-archive-group`, `file-index` and
   `patch-file-index`) the same boot goes offline and passes the required-files gate.
+- **Which index files an offline boot needs** (D, 98370, one run each):
+  - Without `patch-file-index` alone, the client had not reached its first screen after loading in 5.5 minutes: the connect dialog for about
+    4 minutes, then a black window. The file is not recreated. The run was stopped 81 s after the window opened, so a later recovery is not excluded.
+  - Without `archive-group` and `patch-archive-group`, the client rebuilds both within about 4 s of launch (MD5 equal to the removed files)
+    and starts as fast as with them (62 s against 61 s).
+  - A CDN config that does not name `patch-file-index` needs no such file: with its two lines removed, the config stored under its new MD5
+    and the file absent, the client started in 57 s (55 s with the file and the original config). Online with that config and the
+    original CDN hosts, an incomplete store went on downloading and a complete one opened its SC2 API port within 15 s, both without an
+    error; nothing beyond that was checked online.
+- **Where `patch-file-index` comes from** (D, 98370 and 98311): the CDN serves it under `patch/`, not `data/`:
+  `<cdn path>/patch/xx/yy/<key>.index`, 8 268 bytes, MD5 of its footer = its name.
+- **How the CDN host fails decides the offline start time** (D, 98370, a complete store with all index files; one to four runs per row):
+
+  | CDN host in `.build.info` | Time to the first screen after loading |
+  |---|---|
+  | `http://0.0.0.0:9/` | 16 to 19 s |
+  | names that do not resolve | 12 to 22 s |
+  | `http://127.0.0.1:9/` (closed port) | 54 s, about 40 s of it idle |
+  | addresses that never answer | not reached within 271 s (one run) |
+
+  With the original CDN hosts and without a login, a complete store fetched nothing in 8 minutes.
+
 - **Waiting on the main thread:** the caller polls the session mode in sleeps of at most 25 ms. After 3000 ms it shows a "streaming server connect" dialog with a Cancel button, which stays up until initialization finishes. Cancel requests cancellation (mode 4).
 
 ### Streaming Mode
@@ -566,7 +588,8 @@ Residency is tracked in the CASC data directory, not in a separate download cach
 
 - **Bucket index generations:** `SC2Data/data/<bucket hex2><seq hex8>.idx`, written as `._idx` and committed with flush and fsync into
   18-byte-record files, one bucket per file (the bucket rule is below). Residency per key: 0 absent, 1 allocated, 2 partial, 3 complete.
-- **Live updates** go through a journal in the `.idx` files and the `SC2Data/data/shmem` shared state; the bucket-commit trigger is unresolved.
+- **Live updates** go through a journal in the `.idx` files and the `SC2Data/data/shmem` shared state. What triggers the `._idx` commit is
+  unresolved; a full journal is folded by another path ([below](#index-open-generations-and-space-allocation)).
 - The container keeps LRU bookkeeping (`lru_status`, `lru_shard_N`, `num-shards`, `table-size`, `large-file-size`; statuses `CE_NOT_RESIDENT`, `CE_INSUFFICIENT_CAPACITY`, `CE_DISK_FULL`); what caps it and evicts is unresolved.
 - The executable does no background backfill.
 - A blob is stored as a 30-byte local header plus the BLTE bytes as received, in 1 GiB segments (`data.NNN`; archive number = offset >> 30); each new segment starts with 16 reserved 30-byte reconstruction headers. An optional Salsa20 stream (key per E-key IV) can decrypt CDN data before it is stored (I).
@@ -591,7 +614,7 @@ measured on a client-built store; 2026-12-20). Layouts: [casc-local-store.md](ca
   at the same offset, otherwise the container fails to open (C).
 - **`.idx` bind checks:** block-1 length >= 16 and its hash, version 7, bucket = the file name's, field sizes 4 / 5 / 9, equal offset bits
   in all buckets, the entries-block hash, room for a journal region of at least 0x7800 bytes, and every journal slot's hash. The span at
-  +0x10 is not validated (it feeds the free-space table end). D: files preallocated, three generations kept per bucket. Live (D, 2026-12-22,
+  +0x10 is not validated (it feeds the free-space table end). D: files preallocated, three generations seen per bucket. Live (D, 2026-12-22,
   98370): with `shmem` deleted and 3 buckets at generation 2 (old records plus new ones, journal carried over) beside 13 at generation 1, the
   client booted offline from a build config whose root, ENCODING and one override blob exist only in the generation-2 files, and showed the
   overridden text: per-bucket generations may differ, and each bucket's highest one is read. A missing bucket
@@ -600,7 +623,8 @@ measured on a client-built store; 2026-12-20). Layouts: [casc-local-store.md](ca
   the `0x4000000000` span seen at `.idx` +0x10.
 - **`shmem`:** deleted and recreated at each start by a sole client (plus a `.lock` file), so a stale or foreign `shmem` is not required.
   An existing one must match the expected version (4 / 5) and header size; path, generations and free-space tables are not validated;
-  all-zero generations lead to a directory scan.
+  all-zero generations lead to a directory scan. The client creates the file before it reads the index, and nothing in its code deletes it at
+  exit (C): a tool that deleted `shmem` and finds it again knows that a client has opened the store since.
 - **Startup metadata** (C): `.build.info` is only parsed. The build config, CDN config and keyring are fetched through
   `HandlerFactory_FetchConfigFile` (see [encoding-table.md](encoding-table.md)) with a validator: **MD5(file) must equal the 16-byte key that
   names it**; on a mismatch the client logs "downloaded bad data for key" and retries up to 5 times. ENCODING: each page's MD5 is checked
@@ -619,9 +643,65 @@ measured on a client-built store; 2026-12-20). Layouts: [casc-local-store.md](ca
 - **An online boot from a store written by another tool (D, 98370):** the client opened a store with one `.idx` generation per bucket,
   zeroed segment-start headers and no `shmem` without error. It created `shmem` (11 280 B), cached 154 CDN archive indexes under
   `indices\`, and recorded new blobs only in the existing generation-1 `.idx` files' journal regions (459 entries; header and entry blocks
-  untouched, no new generation within 6 minutes). It wrote its own reconstruction-header keys (size 30) into the 16 zeroed slots, placed new
-  blobs in the slack at the end of each 1 GiB segment, and stored a large blob partially (64 751 of 23 264 495 bytes, 356 journal updates of
-  type 6; types 1 and 2 also seen, meanings not mapped). No stored blob was re-fetched or overwritten.
+  untouched, no new generation within 6 minutes). It wrote its own reconstruction-header keys (size 30) into the 16 zeroed slots of segment 0
+  only, although blobs also went into segments 1 and 8, and placed new blobs in the slack at the end of each 1 GiB segment. It stored one
+  large blob in pieces: one type 2 slot (23 264 525 bytes with the header) and 355 contiguous type 6 spans that add up to exactly that size,
+  so the blob is complete (slot types: [casc-local-store.md](casc-local-store.md#bucket-index-files-idx)). No stored blob was re-fetched or
+  overwritten.
+- **Appending to a store between client runs (D, 98370, one run):** a tool added a segment `data.002` and `.idx` generation 2 to a store the
+  client had written to. In two online sessions, both killed, the client wrote blobs only to `data.001`, never to the added segment, and used
+  the journals of the generation 2 files. A second append added `data.003` and generation 3. After each step every complete blob read back
+  correctly and none had moved. The client opened the store again and removed the generation 1 files.
+- **Two builds in one store (D, one run):** a full enUS store reduced to 98311 booted offline with the 98311 client; after four blobs
+  (60 596 891 bytes) were appended, the 98370 client booted offline from it (first screen after 61 s and 56 s). All 189 781 blobs read back
+  correctly.
+- **An interrupted build can be resumed (D, 98370):** a store written by WhiteoutLib's `RawStoreWriter`, killed while it wrote the 14th segment
+  and then finished, was byte-identical to an uninterrupted build (199 files), and the client booted it offline.
+- **Replacing the content of a shipped file (D, 98370):** a root rebuilt so that the one record of `Mods\Liberty.SC2Mod\Base.SC2Data\GameData\UnitData.xml`
+  names an edited file (new CKey; the original blob still in the store) made the client serve the edited bytes offline. The API reported the
+  Marine with a mineral cost of 77 and a maximum life of 99, against 50 and 45 under the original build config. The choice of the root is the only
+  switch: no check per file ties a path to its original CKey. The same worked with root, ENCODING and blobs all written by WhiteoutLib, together
+  with edited texts of the first screen.
+
+### Index Open, Generations and Space Allocation
+
+What an interrupted append or a second writer can run into (S2C 96921 code, C, 2026-12-24; D = one run each on 98370). Slot types and the
+record rules are in [casc-local-store.md](casc-local-store.md#bucket-index-files-idx).
+
+**Open**
+
+- **Generation scan.** The client keeps the two highest `.idx` generations per bucket and deletes lower ones. The scan also matches
+  `<bucket><generation>._idx`: one below the bucket's newest `.idx` is deleted; one at or above it makes the scan fail with error 13. Other
+  names are ignored.
+- **Error 13 ends the start.** D: with one leftover `0000000002._idx` the client exits after 2 s with "An error occurred downloading game data
+  from Blizzard's servers"; `NGDPTrace.txt` names `13 (CCE_INCOMPLETE_RECONSTRUCTION)`. The client leaves the file in place; without it the
+  same store boots.
+- **A newest `.idx` that fails the bind checks** (per bucket): the previous generation is bound and the bad file deleted. If that one fails
+  too, both are deleted and an empty index is created, so every blob of the bucket counts as absent, without an error.
+- **Segment check.** It covers every segment up to the highest non-empty `data.NNN`. Zeros in front pass. A missing or empty segment below the
+  highest fails the open, and so does a front header with a valid hash that the index does not hold at that offset. Restoring older `.idx`
+  files alone can therefore break a store the client has written to.
+- **`SC2Data\data\CASCRepair.mrk`** is written when the segment check fails and on index errors 2 and 5. What reads it is not traced.
+
+**Free space and allocation**
+
+- **Free space comes from the index only:** the gaps between indexed spans, split at segment boundaries; gaps under 64 bytes are dropped, and
+  the table holds at most 1090 entries. A segment that no index names is free space. D: offline, the client boots and leaves such a segment
+  untouched. Online, with no other room, it wrote the 16 reconstruction headers and then its own blobs over the data in that segment, from the
+  front, and its journal names the segment from then on.
+- **Allocation** takes the first entry that is large enough. If that range starts at a segment boundary and holds at least 480 bytes, the
+  client first writes the 16 reconstruction headers there. The order seen in the online boot above fits this: segment 0, then 1, and the large
+  blob in 8, the first with enough room. So zeros in front do not prove that the client never wrote to an indexed segment.
+
+**Writes**
+
+- **A full journal makes a new generation.** When no slot is free, the client writes the folded records under a name starting with
+  `tempfile`, flushes it, renames it straight to `<bucket><generation + 1>.idx` and writes the slot there. A journal without a free slot is
+  therefore no error. This path uses no `._idx` name.
+- **Data first, slot second.** For a blob that arrives whole, the client writes header and bytes, then the type 1 slot. For a span, it writes
+  the bytes, then the type 6 slot. For a blob without data yet, the type 2 slot comes first, then the header. The 16 reconstruction headers of
+  a segment are written before their slots too. A client stopped in between leaves bytes that no journal names.
+- **Segments are not sized ahead.** A write is a seek and a write, so a `data.NNN` can end before the space of a blob held in part does.
 
 ---
 
