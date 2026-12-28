@@ -48,7 +48,7 @@ This information is shared discreetly and in good faith with the StarCraft II mo
 | File | Covers |
 |------|--------|
 | [document-header.md](document-header.md) | DocumentHeader binary format: versioned layout (v0–v8), header / dependency / locale records, build ID sub-format (3 encodings), locale resolution priority, error codes |
-| [mapinfo.md](mapinfo.md) | MapInfo binary format: magic `0x4D617049`, **39 version gates**, core fields, **player entry (432 B)** and **team entry (96 B)** field maps, variant block, lighting/camera block, integrity hash, full stream format, community corrections |
+| [mapinfo.md](mapinfo.md) | MapInfo binary format: magic `0x4D617049`, versions 0–39 with **34 version steps** from v5 on, core fields, **player entry (432 B)** and **team entry (96 B)** field maps, variant block, lighting/camera block, integrity hash, full stream format, community corrections |
 | [version-file.md](version-file.md) | `.version` binary format: magic `0x73656463` ("cdes"), 3 format versions, asset-type FourCCs, record layout, serialization order |
 | [s2gs.md](s2gs.md) | Game summary (`.s2gs`) format: match summary, players, score screen, build order, graphs |
 | [dds-lvl0-mips.md](dds-lvl0-mips.md) | DDS mip-level-0 handling for SC2 texture assets |
@@ -60,8 +60,8 @@ This information is shared discreetly and in good faith with the StarCraft II mo
 |------|--------|
 | [t3heightmap.md](t3heightmap.md) | t3HeightMap: magic `"HMAP"`, v101, header (32 B) / cell (6 B), dequantization, community corrections |
 | [t3water.md](t3water.md) | t3Water: magic `"WATR"`, **7 versions** (v104–v110), water body / water state / entry layouts, version matrix |
-| [t3fluffdoodad.md](t3fluffdoodad.md) | t3FluffDoodad: magic `"DLFT"`, 3 version paths, 12 B entry |
-| [t3hardtile.md](t3hardtile.md) | t3HardTile: magic `"HRDT"`, v102, group→tile hierarchy (group 120 B / tile 60 B), scale and normal validation |
+| [t3fluffdoodad.md](t3fluffdoodad.md) | t3FluffDoodad: magic `"DLFT"`, 3 version paths, entries of 8 B (v102) or 9 B (v103) in the file |
+| [t3hardtile.md](t3hardtile.md) | t3HardTile: magic `"HRDT"`, v102, group→tile hierarchy (tile 58 B in the file), scale and normal validation |
 | [t3cellflags.md](t3cellflags.md) | t3CellFlags: magic `"LFCT"`, two layouts (index list up to v100 / byte grid v101–v102), 24 B header |
 | [t3vertcol.md](t3vertcol.md) | t3VertCol: magic `"VTCL"`, v103/v104, header and entry layouts |
 | [t3texturemasks.md](t3texturemasks.md) | t3TextureMasks: magic `"MASK"`, 64 B header, tiled nibble-packed vs raw 16-bit, 8 blend layers, GPU pixel modes, writer |
@@ -192,7 +192,7 @@ All scripts are MIT-licensed, standard-library Python unless noted.
 
 | File | Covers |
 |------|--------|
-| [scripts/mapinfo_parser.py](scripts/mapinfo_parser.py) | MapInfo binary parser: version-gated fields (v0–v39), integrity-hash check. Validated against 188 map files (187/187 hashes match). |
+| [scripts/mapinfo_parser.py](scripts/mapinfo_parser.py) | MapInfo binary parser: version-gated fields (v0–v39), integrity-hash check. Checked against the C++ reader on synthetic files (v4–v39) and on 17 real maps (v39); an earlier revision parsed 188 map files (v23–v39). |
 | [scripts/sc2_launcher_ipc.py](scripts/sc2_launcher_ipc.py) | Launcher IPC shared-memory utility (Windows): status, launcher-side handshake |
 | [scripts/sc2_editor_ipc.py](scripts/sc2_editor_ipc.py) | Game↔Editor IPC driver (Windows; `selftest` anywhere); mutating commands need `--unsafe` |
 | [scripts/sc2_clientapi.py](scripts/sc2_clientapi.py) | Read-only poller for the `-clientapi` `/game` and `/ui` endpoints |
