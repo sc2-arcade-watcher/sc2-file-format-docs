@@ -2,7 +2,7 @@
 // Reference type declarations for StarCraft II build 96921 (generated; do not edit).
 // Layouts are exact: packed, gaps spelled out, every size and member offset checked by static_assert.
 // Pointers and handles are 64-bit; this header describes the x86-64 client.
-// Domain: content (621 definitions).
+// Domain: content (673 definitions).
 #pragma once
 #include "base.h"
 
@@ -2173,7 +2173,7 @@ struct ArchiveHandle {  // 1048 bytes (0x418)
     uint32_t _pad_A8;
     uint32_t hdr_bet_table_size;  // BET table size in bytes, from the header
     uint32_t _pad_B0;
-    uint32_t _pad_B4;
+    int32_t hdr_raw_chunk_size;  // raw chunk size from the header; above 0 the table digests are checked and every stored file is followed by one MD5 per chunk
     char _hdr_tail[96];  // rest of the version 3 header, including the MD5 digests of the block, hash, hi-block, BET and HET tables
     uint64_t header_scan_offset;  // file position where the header search is looking; steps by 512
     uint64_t archive_end_pos;  // file position where the archive ends: header position plus archive size
@@ -2182,59 +2182,65 @@ struct ArchiveHandle {  // 1048 bytes (0x418)
     uint32_t open_flags;  // flags passed to the archive-open call
     uint32_t sector_size;  // sector size in bytes; 0x4000 until a header is read, then 512 << shift
     uint32_t _pad_13C;
-    uint16_t _pad_140;
-    uint16_t table_mismatch;  // not used by the table loader; a compressed hash or block table is flagged 2 bytes earlier (unverified)
-    uint32_t _pad_144;
-    uint8_t _pad_148;  // set to 1 at allocation; use unknown (unverified)
+    uint8_t compress_tables;  // 1: a table of the archive was stored compressed; tables are then written compressed too
+    uint8_t extended_header;  // from the create parameters: write format version 3
+    uint16_t _pad_142;
+    int32_t create_raw_chunk_size;  // from the create parameters; copied to the raw chunk size of the header
+    uint8_t trim_on_close;  // 1 (default): the file is cut or grown to its archive size after changes are written
     char _pad_149[7];
-    uint64_t _pad_150;
+    uint64_t min_file_size;  // smallest file size when trimming
     char path_buf[260];  // NUL-terminated archive path
     uint32_t _pad_25C;
     char * name_ptr;  // sub-path string of an archive view; points to the inline buffer or the heap
     uint64_t name_len;
     uint64_t name_cap_flags;
-    char name_inline[16];  // inline buffer of the sub-path string (15 characters and NUL) (unverified)
-    uint32_t _pad_288;
+    char name_inline[16];  // inline buffer of the sub-path string (15 characters and NUL)
+    uint32_t attribute_parts;  // parts found in (attributes): 1 CRC32, 2 file time, 4 MD5, 8 delta bits
     uint32_t _pad_28C;
-    uint64_t bet_table;  // BET table object (232 bytes), when the archive has or builds one
-    uint64_t het_table;  // HET table object, when present
-    void * block_table_data;
-    uint64_t block_table_count;
-    uint64_t block_table_cap_flags;
-    void * hash_table_data;
+    SFileBetTable * bet_table;  // BET table, read from the file or built from the classic tables
+    SFileHetTable * het_table;  // HET table; when present and the hash table is empty, names are looked up here
+    SFileFileEntry * file_entries;  // one 58-byte entry per block; the 16-byte block table is widened on load
+    uint64_t file_entry_count;  // number of file entries
+    uint64_t file_entry_cap_flags;
+    MPQHashEntry * hash_table_data;  // classic hash table, 16 bytes per entry
     uint64_t hash_table_count;
     uint64_t hash_table_cap_flags;
-    void * file_list_head;  // head of a linked list whose nodes are freed with the handle; purpose unknown (unverified)
-    void * file_list_sentinel_fwd;  // list sentinel; points back to the list head when empty
-    void * file_list_sentinel_bck;  // list sentinel; points back to the list head when empty
-    uint64_t file_list_unk;
+    void * tree_2D0_root;  // root of a binary tree that is emptied when the tables are reset; no code that fills it was found
+    void * tree_2D0_first;  // first node of the tree, or its own head
+    void * tree_2D0_last;  // last node of the tree, or its own head
+    uint64_t tree_2D0_count;  // number of nodes
     uint8_t tables_modified;  // 1 after empty tables are created in memory; 0 after tables are loaded from the file
     char _pad_2F1[7];
     char unk_array2[24];  // growable array (pointer, count, capacity) (unverified)
     uint8_t tables_loaded;  // 1 once the file tables are loaded
-    char _pad_311[3];
-    uint32_t table_init_state;  // byte: platform value used to match and write hash entries
-    char _pad_318[8];
-    char locale_list[24];  // growable array holding the locale or open-mode list (unverified)
-    uint64_t _pad_338;
-    void * close_callback;
-    uint32_t _pad_348;
+    char _pad_311;
+    uint16_t locale;  // locale used to match and write hash entries; 0 = neutral, no code that sets another value was found
+    uint8_t platform;  // platform used to match and write hash entries; 0 = neutral
+    char _pad_315[3];
+    uint32_t new_file_attributes;  // attributes computed for new files: 1 CRC32, 4 MD5; 5 by default
+    char _pad_31C[4];
+    char codec_list[24];  // growable array of 16-bit values: codecs tried for new files, the codec byte is the low byte; zlib (2) by default
+    void * user_ptr;  // pointer of the owner; the archive reader stores its reader slot here
+    void * close_callback;  // set when the archive becomes writable; writes the changes when the last reference goes
+    int32_t disable_count;  // above 0 the archive is left out of searches
     uint32_t _pad_34C;
-    void * ext_struct_ptr;  // pointer to a 32-byte object used while listing file names (unverified)
-    char unk_array3[24];  // growable array of 16-byte name entries (unverified)
-    uint64_t _pad_370;
+    SFileNameList * name_list;  // lines of (listfile)
+    char name_entries[24];  // growable array of 16-byte entries: name pointer, block index (-1 = internal file), gap
+    uint8_t names_complete;  // 1 if every file of the archive has a name in the list
+    char _pad_371[3];
+    int32_t name_list_users;  // number of users of the name list; it is emptied when none is left
     uint64_t _pad_378;
     void * unk_380_ptr;
     uint8_t _pad_388;
     char _pad_389[7];
     char cs_files[40];  // 40-byte lock; only its creation and deletion were found (unverified)
-    uint64_t _pad_3B8;  // next free write position; -1 until computed
-    char _pad_3C0[8];
-    char cs_patch[40];  // lock of the write-position allocator
-    void * patch_chain_head;
-    void * patch_chain_sentinel_fwd;  // list sentinel; points back to the list head when empty
-    void * patch_chain_sentinel_bck;  // list sentinel; points back to the list head when empty
-    uint64_t patch_chain_unk;
+    int64_t next_write_pos;  // next free write position; -1 until computed
+    int64_t reserved_size;  // bytes promised to files that are being created
+    char cs_space[40];  // lock of the free-space functions
+    void * free_space_root;  // root of a binary tree of unused gaps in the file, ordered by size; a node holds the size and the block index
+    void * free_space_first;  // smallest gap, or the head of the tree
+    void * free_space_last;  // largest gap, or the head of the tree
+    uint64_t free_space_count;  // number of gaps
     int32_t ref_count;  // reference count, changed with interlocked operations
     uint32_t _pad_414;
 };
@@ -2267,7 +2273,7 @@ static_assert(offsetof(ArchiveHandle, hdr_het_table_size) == 0xA4, "ArchiveHandl
 static_assert(offsetof(ArchiveHandle, _pad_A8) == 0xA8, "ArchiveHandle._pad_A8");
 static_assert(offsetof(ArchiveHandle, hdr_bet_table_size) == 0xAC, "ArchiveHandle.hdr_bet_table_size");
 static_assert(offsetof(ArchiveHandle, _pad_B0) == 0xB0, "ArchiveHandle._pad_B0");
-static_assert(offsetof(ArchiveHandle, _pad_B4) == 0xB4, "ArchiveHandle._pad_B4");
+static_assert(offsetof(ArchiveHandle, hdr_raw_chunk_size) == 0xB4, "ArchiveHandle.hdr_raw_chunk_size");
 static_assert(offsetof(ArchiveHandle, _hdr_tail) == 0xB8, "ArchiveHandle._hdr_tail");
 static_assert(offsetof(ArchiveHandle, header_scan_offset) == 0x118, "ArchiveHandle.header_scan_offset");
 static_assert(offsetof(ArchiveHandle, archive_end_pos) == 0x120, "ArchiveHandle.archive_end_pos");
@@ -2276,84 +2282,182 @@ static_assert(offsetof(ArchiveHandle, userdata_size) == 0x130, "ArchiveHandle.us
 static_assert(offsetof(ArchiveHandle, open_flags) == 0x134, "ArchiveHandle.open_flags");
 static_assert(offsetof(ArchiveHandle, sector_size) == 0x138, "ArchiveHandle.sector_size");
 static_assert(offsetof(ArchiveHandle, _pad_13C) == 0x13C, "ArchiveHandle._pad_13C");
-static_assert(offsetof(ArchiveHandle, _pad_140) == 0x140, "ArchiveHandle._pad_140");
-static_assert(offsetof(ArchiveHandle, table_mismatch) == 0x142, "ArchiveHandle.table_mismatch");
-static_assert(offsetof(ArchiveHandle, _pad_144) == 0x144, "ArchiveHandle._pad_144");
-static_assert(offsetof(ArchiveHandle, _pad_148) == 0x148, "ArchiveHandle._pad_148");
+static_assert(offsetof(ArchiveHandle, compress_tables) == 0x140, "ArchiveHandle.compress_tables");
+static_assert(offsetof(ArchiveHandle, extended_header) == 0x141, "ArchiveHandle.extended_header");
+static_assert(offsetof(ArchiveHandle, _pad_142) == 0x142, "ArchiveHandle._pad_142");
+static_assert(offsetof(ArchiveHandle, create_raw_chunk_size) == 0x144, "ArchiveHandle.create_raw_chunk_size");
+static_assert(offsetof(ArchiveHandle, trim_on_close) == 0x148, "ArchiveHandle.trim_on_close");
 static_assert(offsetof(ArchiveHandle, _pad_149) == 0x149, "ArchiveHandle._pad_149");
-static_assert(offsetof(ArchiveHandle, _pad_150) == 0x150, "ArchiveHandle._pad_150");
+static_assert(offsetof(ArchiveHandle, min_file_size) == 0x150, "ArchiveHandle.min_file_size");
 static_assert(offsetof(ArchiveHandle, path_buf) == 0x158, "ArchiveHandle.path_buf");
 static_assert(offsetof(ArchiveHandle, _pad_25C) == 0x25C, "ArchiveHandle._pad_25C");
 static_assert(offsetof(ArchiveHandle, name_ptr) == 0x260, "ArchiveHandle.name_ptr");
 static_assert(offsetof(ArchiveHandle, name_len) == 0x268, "ArchiveHandle.name_len");
 static_assert(offsetof(ArchiveHandle, name_cap_flags) == 0x270, "ArchiveHandle.name_cap_flags");
 static_assert(offsetof(ArchiveHandle, name_inline) == 0x278, "ArchiveHandle.name_inline");
-static_assert(offsetof(ArchiveHandle, _pad_288) == 0x288, "ArchiveHandle._pad_288");
+static_assert(offsetof(ArchiveHandle, attribute_parts) == 0x288, "ArchiveHandle.attribute_parts");
 static_assert(offsetof(ArchiveHandle, _pad_28C) == 0x28C, "ArchiveHandle._pad_28C");
 static_assert(offsetof(ArchiveHandle, bet_table) == 0x290, "ArchiveHandle.bet_table");
 static_assert(offsetof(ArchiveHandle, het_table) == 0x298, "ArchiveHandle.het_table");
-static_assert(offsetof(ArchiveHandle, block_table_data) == 0x2A0, "ArchiveHandle.block_table_data");
-static_assert(offsetof(ArchiveHandle, block_table_count) == 0x2A8, "ArchiveHandle.block_table_count");
-static_assert(offsetof(ArchiveHandle, block_table_cap_flags) == 0x2B0, "ArchiveHandle.block_table_cap_flags");
+static_assert(offsetof(ArchiveHandle, file_entries) == 0x2A0, "ArchiveHandle.file_entries");
+static_assert(offsetof(ArchiveHandle, file_entry_count) == 0x2A8, "ArchiveHandle.file_entry_count");
+static_assert(offsetof(ArchiveHandle, file_entry_cap_flags) == 0x2B0, "ArchiveHandle.file_entry_cap_flags");
 static_assert(offsetof(ArchiveHandle, hash_table_data) == 0x2B8, "ArchiveHandle.hash_table_data");
 static_assert(offsetof(ArchiveHandle, hash_table_count) == 0x2C0, "ArchiveHandle.hash_table_count");
 static_assert(offsetof(ArchiveHandle, hash_table_cap_flags) == 0x2C8, "ArchiveHandle.hash_table_cap_flags");
-static_assert(offsetof(ArchiveHandle, file_list_head) == 0x2D0, "ArchiveHandle.file_list_head");
-static_assert(offsetof(ArchiveHandle, file_list_sentinel_fwd) == 0x2D8, "ArchiveHandle.file_list_sentinel_fwd");
-static_assert(offsetof(ArchiveHandle, file_list_sentinel_bck) == 0x2E0, "ArchiveHandle.file_list_sentinel_bck");
-static_assert(offsetof(ArchiveHandle, file_list_unk) == 0x2E8, "ArchiveHandle.file_list_unk");
+static_assert(offsetof(ArchiveHandle, tree_2D0_root) == 0x2D0, "ArchiveHandle.tree_2D0_root");
+static_assert(offsetof(ArchiveHandle, tree_2D0_first) == 0x2D8, "ArchiveHandle.tree_2D0_first");
+static_assert(offsetof(ArchiveHandle, tree_2D0_last) == 0x2E0, "ArchiveHandle.tree_2D0_last");
+static_assert(offsetof(ArchiveHandle, tree_2D0_count) == 0x2E8, "ArchiveHandle.tree_2D0_count");
 static_assert(offsetof(ArchiveHandle, tables_modified) == 0x2F0, "ArchiveHandle.tables_modified");
 static_assert(offsetof(ArchiveHandle, _pad_2F1) == 0x2F1, "ArchiveHandle._pad_2F1");
 static_assert(offsetof(ArchiveHandle, unk_array2) == 0x2F8, "ArchiveHandle.unk_array2");
 static_assert(offsetof(ArchiveHandle, tables_loaded) == 0x310, "ArchiveHandle.tables_loaded");
 static_assert(offsetof(ArchiveHandle, _pad_311) == 0x311, "ArchiveHandle._pad_311");
-static_assert(offsetof(ArchiveHandle, table_init_state) == 0x314, "ArchiveHandle.table_init_state");
-static_assert(offsetof(ArchiveHandle, _pad_318) == 0x318, "ArchiveHandle._pad_318");
-static_assert(offsetof(ArchiveHandle, locale_list) == 0x320, "ArchiveHandle.locale_list");
-static_assert(offsetof(ArchiveHandle, _pad_338) == 0x338, "ArchiveHandle._pad_338");
+static_assert(offsetof(ArchiveHandle, locale) == 0x312, "ArchiveHandle.locale");
+static_assert(offsetof(ArchiveHandle, platform) == 0x314, "ArchiveHandle.platform");
+static_assert(offsetof(ArchiveHandle, _pad_315) == 0x315, "ArchiveHandle._pad_315");
+static_assert(offsetof(ArchiveHandle, new_file_attributes) == 0x318, "ArchiveHandle.new_file_attributes");
+static_assert(offsetof(ArchiveHandle, _pad_31C) == 0x31C, "ArchiveHandle._pad_31C");
+static_assert(offsetof(ArchiveHandle, codec_list) == 0x320, "ArchiveHandle.codec_list");
+static_assert(offsetof(ArchiveHandle, user_ptr) == 0x338, "ArchiveHandle.user_ptr");
 static_assert(offsetof(ArchiveHandle, close_callback) == 0x340, "ArchiveHandle.close_callback");
-static_assert(offsetof(ArchiveHandle, _pad_348) == 0x348, "ArchiveHandle._pad_348");
+static_assert(offsetof(ArchiveHandle, disable_count) == 0x348, "ArchiveHandle.disable_count");
 static_assert(offsetof(ArchiveHandle, _pad_34C) == 0x34C, "ArchiveHandle._pad_34C");
-static_assert(offsetof(ArchiveHandle, ext_struct_ptr) == 0x350, "ArchiveHandle.ext_struct_ptr");
-static_assert(offsetof(ArchiveHandle, unk_array3) == 0x358, "ArchiveHandle.unk_array3");
-static_assert(offsetof(ArchiveHandle, _pad_370) == 0x370, "ArchiveHandle._pad_370");
+static_assert(offsetof(ArchiveHandle, name_list) == 0x350, "ArchiveHandle.name_list");
+static_assert(offsetof(ArchiveHandle, name_entries) == 0x358, "ArchiveHandle.name_entries");
+static_assert(offsetof(ArchiveHandle, names_complete) == 0x370, "ArchiveHandle.names_complete");
+static_assert(offsetof(ArchiveHandle, _pad_371) == 0x371, "ArchiveHandle._pad_371");
+static_assert(offsetof(ArchiveHandle, name_list_users) == 0x374, "ArchiveHandle.name_list_users");
 static_assert(offsetof(ArchiveHandle, _pad_378) == 0x378, "ArchiveHandle._pad_378");
 static_assert(offsetof(ArchiveHandle, unk_380_ptr) == 0x380, "ArchiveHandle.unk_380_ptr");
 static_assert(offsetof(ArchiveHandle, _pad_388) == 0x388, "ArchiveHandle._pad_388");
 static_assert(offsetof(ArchiveHandle, _pad_389) == 0x389, "ArchiveHandle._pad_389");
 static_assert(offsetof(ArchiveHandle, cs_files) == 0x390, "ArchiveHandle.cs_files");
-static_assert(offsetof(ArchiveHandle, _pad_3B8) == 0x3B8, "ArchiveHandle._pad_3B8");
-static_assert(offsetof(ArchiveHandle, _pad_3C0) == 0x3C0, "ArchiveHandle._pad_3C0");
-static_assert(offsetof(ArchiveHandle, cs_patch) == 0x3C8, "ArchiveHandle.cs_patch");
-static_assert(offsetof(ArchiveHandle, patch_chain_head) == 0x3F0, "ArchiveHandle.patch_chain_head");
-static_assert(offsetof(ArchiveHandle, patch_chain_sentinel_fwd) == 0x3F8, "ArchiveHandle.patch_chain_sentinel_fwd");
-static_assert(offsetof(ArchiveHandle, patch_chain_sentinel_bck) == 0x400, "ArchiveHandle.patch_chain_sentinel_bck");
-static_assert(offsetof(ArchiveHandle, patch_chain_unk) == 0x408, "ArchiveHandle.patch_chain_unk");
+static_assert(offsetof(ArchiveHandle, next_write_pos) == 0x3B8, "ArchiveHandle.next_write_pos");
+static_assert(offsetof(ArchiveHandle, reserved_size) == 0x3C0, "ArchiveHandle.reserved_size");
+static_assert(offsetof(ArchiveHandle, cs_space) == 0x3C8, "ArchiveHandle.cs_space");
+static_assert(offsetof(ArchiveHandle, free_space_root) == 0x3F0, "ArchiveHandle.free_space_root");
+static_assert(offsetof(ArchiveHandle, free_space_first) == 0x3F8, "ArchiveHandle.free_space_first");
+static_assert(offsetof(ArchiveHandle, free_space_last) == 0x400, "ArchiveHandle.free_space_last");
+static_assert(offsetof(ArchiveHandle, free_space_count) == 0x408, "ArchiveHandle.free_space_count");
 static_assert(offsetof(ArchiveHandle, ref_count) == 0x410, "ArchiveHandle.ref_count");
 static_assert(offsetof(ArchiveHandle, _pad_414) == 0x414, "ArchiveHandle._pad_414");
+
+// domain: content
+struct SFileBetTable {  // 232 bytes (0xE8)
+    uint32_t * flag_list;  // different block flags
+    uint64_t flag_count;
+    uint64_t flag_cap_flags;
+    uint32_t entry_bits;  // this and the next ten as in the header of the table
+    uint32_t offset_pos;
+    uint32_t file_size_pos;
+    uint32_t compressed_size_pos;
+    uint32_t flag_index_pos;
+    uint32_t unused_pos;
+    uint32_t offset_bits;
+    uint32_t file_size_bits;
+    uint32_t compressed_size_bits;
+    uint32_t flag_index_bits;
+    uint32_t unused_bits;
+    uint32_t name_hash_bits_total;
+    uint32_t name_hash_bits_extra;
+    uint32_t name_hash_bits;
+    uint32_t extra_bits_total;  // one more bit per file, only with open flag 0x200; meaning unknown
+    uint32_t extra_bit_pos;
+    uint32_t extra_bits;
+    uint32_t _pad_5C;
+    SFileBitArray * extra_array;
+    SFileBitArray * name_hash_array;
+    SFileBitArray * entries;
+    uint32_t entry_count;
+    uint32_t _pad_7C;
+    uint8_t field_80[24];  // cleared by the constructor
+    uint32_t * crc32_list;  // with open flag 0x80
+    uint64_t crc32_count;
+    uint64_t crc32_cap_flags;
+    uint8_t * md5_list;  // 16 bytes per file, with open flag 0x40
+    uint64_t md5_count;
+    uint64_t md5_cap_flags;
+    uint8_t * delta_bits;  // one bit per file, with open flag 0x1000
+    uint64_t delta_size;
+    uint64_t delta_cap_flags;
+    uint32_t open_flags;
+    uint32_t _pad_E4;
+};
+static_assert(sizeof(SFileBetTable) == 232, "SFileBetTable");
+static_assert(offsetof(SFileBetTable, flag_list) == 0x0, "SFileBetTable.flag_list");
+static_assert(offsetof(SFileBetTable, flag_count) == 0x8, "SFileBetTable.flag_count");
+static_assert(offsetof(SFileBetTable, flag_cap_flags) == 0x10, "SFileBetTable.flag_cap_flags");
+static_assert(offsetof(SFileBetTable, entry_bits) == 0x18, "SFileBetTable.entry_bits");
+static_assert(offsetof(SFileBetTable, offset_pos) == 0x1C, "SFileBetTable.offset_pos");
+static_assert(offsetof(SFileBetTable, file_size_pos) == 0x20, "SFileBetTable.file_size_pos");
+static_assert(offsetof(SFileBetTable, compressed_size_pos) == 0x24, "SFileBetTable.compressed_size_pos");
+static_assert(offsetof(SFileBetTable, flag_index_pos) == 0x28, "SFileBetTable.flag_index_pos");
+static_assert(offsetof(SFileBetTable, unused_pos) == 0x2C, "SFileBetTable.unused_pos");
+static_assert(offsetof(SFileBetTable, offset_bits) == 0x30, "SFileBetTable.offset_bits");
+static_assert(offsetof(SFileBetTable, file_size_bits) == 0x34, "SFileBetTable.file_size_bits");
+static_assert(offsetof(SFileBetTable, compressed_size_bits) == 0x38, "SFileBetTable.compressed_size_bits");
+static_assert(offsetof(SFileBetTable, flag_index_bits) == 0x3C, "SFileBetTable.flag_index_bits");
+static_assert(offsetof(SFileBetTable, unused_bits) == 0x40, "SFileBetTable.unused_bits");
+static_assert(offsetof(SFileBetTable, name_hash_bits_total) == 0x44, "SFileBetTable.name_hash_bits_total");
+static_assert(offsetof(SFileBetTable, name_hash_bits_extra) == 0x48, "SFileBetTable.name_hash_bits_extra");
+static_assert(offsetof(SFileBetTable, name_hash_bits) == 0x4C, "SFileBetTable.name_hash_bits");
+static_assert(offsetof(SFileBetTable, extra_bits_total) == 0x50, "SFileBetTable.extra_bits_total");
+static_assert(offsetof(SFileBetTable, extra_bit_pos) == 0x54, "SFileBetTable.extra_bit_pos");
+static_assert(offsetof(SFileBetTable, extra_bits) == 0x58, "SFileBetTable.extra_bits");
+static_assert(offsetof(SFileBetTable, _pad_5C) == 0x5C, "SFileBetTable._pad_5C");
+static_assert(offsetof(SFileBetTable, extra_array) == 0x60, "SFileBetTable.extra_array");
+static_assert(offsetof(SFileBetTable, name_hash_array) == 0x68, "SFileBetTable.name_hash_array");
+static_assert(offsetof(SFileBetTable, entries) == 0x70, "SFileBetTable.entries");
+static_assert(offsetof(SFileBetTable, entry_count) == 0x78, "SFileBetTable.entry_count");
+static_assert(offsetof(SFileBetTable, _pad_7C) == 0x7C, "SFileBetTable._pad_7C");
+static_assert(offsetof(SFileBetTable, field_80) == 0x80, "SFileBetTable.field_80");
+static_assert(offsetof(SFileBetTable, crc32_list) == 0x98, "SFileBetTable.crc32_list");
+static_assert(offsetof(SFileBetTable, crc32_count) == 0xA0, "SFileBetTable.crc32_count");
+static_assert(offsetof(SFileBetTable, crc32_cap_flags) == 0xA8, "SFileBetTable.crc32_cap_flags");
+static_assert(offsetof(SFileBetTable, md5_list) == 0xB0, "SFileBetTable.md5_list");
+static_assert(offsetof(SFileBetTable, md5_count) == 0xB8, "SFileBetTable.md5_count");
+static_assert(offsetof(SFileBetTable, md5_cap_flags) == 0xC0, "SFileBetTable.md5_cap_flags");
+static_assert(offsetof(SFileBetTable, delta_bits) == 0xC8, "SFileBetTable.delta_bits");
+static_assert(offsetof(SFileBetTable, delta_size) == 0xD0, "SFileBetTable.delta_size");
+static_assert(offsetof(SFileBetTable, delta_cap_flags) == 0xD8, "SFileBetTable.delta_cap_flags");
+static_assert(offsetof(SFileBetTable, open_flags) == 0xE0, "SFileBetTable.open_flags");
+static_assert(offsetof(SFileBetTable, _pad_E4) == 0xE4, "SFileBetTable._pad_E4");
+
+// domain: content
+struct SFileBitArray {  // 16 bytes (0x10)
+    uint8_t * data;  // bit 0 is the lowest bit of byte 0
+    uint32_t bit_count;
+    uint32_t _pad_C;
+};
+static_assert(sizeof(SFileBitArray) == 16, "SFileBitArray");
+static_assert(offsetof(SFileBitArray, data) == 0x0, "SFileBitArray.data");
+static_assert(offsetof(SFileBitArray, bit_count) == 0x8, "SFileBitArray.bit_count");
+static_assert(offsetof(SFileBitArray, _pad_C) == 0xC, "SFileBitArray._pad_C");
 
 // domain: content
 struct SFileCreateParams {  // 32 bytes (0x20)
     uint32_t sector_size;  // sector size in bytes; the reader passes 0x4000
     uint32_t _pad_4;
-    uint8_t field_8;  // unknown; the reader passes 0
+    uint8_t compress_tables;  // non-zero: hash, block, HET and BET tables are stored zlib compressed; the reader passes 0
     uint8_t extended_header;  // non-zero: the archive gets format version 3 and a 208-byte header
     uint8_t _pad_A[2];
     int32_t raw_chunk_size;  // above 0: also format version 3; copied to raw_chunk_size of the header
-    uint8_t field_10;  // unknown; 1 in the defaults and at the reader
+    uint8_t trim_on_close;  // non-zero: the file is set to its archive size after writing; 1 in the defaults and at the reader
     uint8_t _pad_11[7];
-    uint64_t field_18;  // unknown; 0 in the defaults and at the reader
+    uint64_t min_file_size;  // smallest file size when trimming; 0 in the defaults and at the reader
 };
 static_assert(sizeof(SFileCreateParams) == 32, "SFileCreateParams");
 static_assert(offsetof(SFileCreateParams, sector_size) == 0x0, "SFileCreateParams.sector_size");
 static_assert(offsetof(SFileCreateParams, _pad_4) == 0x4, "SFileCreateParams._pad_4");
-static_assert(offsetof(SFileCreateParams, field_8) == 0x8, "SFileCreateParams.field_8");
+static_assert(offsetof(SFileCreateParams, compress_tables) == 0x8, "SFileCreateParams.compress_tables");
 static_assert(offsetof(SFileCreateParams, extended_header) == 0x9, "SFileCreateParams.extended_header");
 static_assert(offsetof(SFileCreateParams, _pad_A) == 0xA, "SFileCreateParams._pad_A");
 static_assert(offsetof(SFileCreateParams, raw_chunk_size) == 0xC, "SFileCreateParams.raw_chunk_size");
-static_assert(offsetof(SFileCreateParams, field_10) == 0x10, "SFileCreateParams.field_10");
+static_assert(offsetof(SFileCreateParams, trim_on_close) == 0x10, "SFileCreateParams.trim_on_close");
 static_assert(offsetof(SFileCreateParams, _pad_11) == 0x11, "SFileCreateParams._pad_11");
-static_assert(offsetof(SFileCreateParams, field_18) == 0x18, "SFileCreateParams.field_18");
+static_assert(offsetof(SFileCreateParams, min_file_size) == 0x18, "SFileCreateParams.min_file_size");
 
 // domain: content
 struct SFileDirEnum {  // 128 bytes (0x80)
@@ -2393,6 +2497,101 @@ static_assert(offsetof(SFileDirEnum, dir_first) == 0x70, "SFileDirEnum.dir_first
 static_assert(offsetof(SFileDirEnum, dir_count) == 0x78, "SFileDirEnum.dir_count");
 
 // domain: content
+struct SFileFileEntry {  // 58 bytes (0x3A)
+    uint64_t file_offset;  // from the archive header
+    uint64_t compressed_size;
+    uint64_t file_size;
+    uint32_t flags;
+    uint64_t file_time;  // from (attributes)
+    uint32_t crc32;  // from (attributes); 0 = none
+    uint8_t md5[16];  // from (attributes); all zero = none
+    uint8_t field_38;  // unknown; cleared on load
+    uint8_t is_delta;  // delta bit from (attributes)
+};
+static_assert(sizeof(SFileFileEntry) == 58, "SFileFileEntry");
+static_assert(offsetof(SFileFileEntry, file_offset) == 0x0, "SFileFileEntry.file_offset");
+static_assert(offsetof(SFileFileEntry, compressed_size) == 0x8, "SFileFileEntry.compressed_size");
+static_assert(offsetof(SFileFileEntry, file_size) == 0x10, "SFileFileEntry.file_size");
+static_assert(offsetof(SFileFileEntry, flags) == 0x18, "SFileFileEntry.flags");
+static_assert(offsetof(SFileFileEntry, file_time) == 0x1C, "SFileFileEntry.file_time");
+static_assert(offsetof(SFileFileEntry, crc32) == 0x24, "SFileFileEntry.crc32");
+static_assert(offsetof(SFileFileEntry, md5) == 0x28, "SFileFileEntry.md5");
+static_assert(offsetof(SFileFileEntry, field_38) == 0x38, "SFileFileEntry.field_38");
+static_assert(offsetof(SFileFileEntry, is_delta) == 0x39, "SFileFileEntry.is_delta");
+
+// domain: content
+struct SFileHetTable {  // 64 bytes (0x40)
+    uint32_t index_bits_total;
+    uint32_t index_bits_extra;
+    uint32_t index_bits;
+    uint32_t _pad_C;
+    uint8_t * name_hashes;  // top 8 bits of the name hash per slot; 0 = never used
+    SFileBitArray * file_indexes;
+    uint32_t entry_count;
+    uint32_t slot_count;
+    uint32_t hash_bits;
+    uint32_t _pad_2C;
+    uint64_t and_mask;  // low hash_bits bits set
+    uint64_t or_mask;  // highest of these bits set
+};
+static_assert(sizeof(SFileHetTable) == 64, "SFileHetTable");
+static_assert(offsetof(SFileHetTable, index_bits_total) == 0x0, "SFileHetTable.index_bits_total");
+static_assert(offsetof(SFileHetTable, index_bits_extra) == 0x4, "SFileHetTable.index_bits_extra");
+static_assert(offsetof(SFileHetTable, index_bits) == 0x8, "SFileHetTable.index_bits");
+static_assert(offsetof(SFileHetTable, _pad_C) == 0xC, "SFileHetTable._pad_C");
+static_assert(offsetof(SFileHetTable, name_hashes) == 0x10, "SFileHetTable.name_hashes");
+static_assert(offsetof(SFileHetTable, file_indexes) == 0x18, "SFileHetTable.file_indexes");
+static_assert(offsetof(SFileHetTable, entry_count) == 0x20, "SFileHetTable.entry_count");
+static_assert(offsetof(SFileHetTable, slot_count) == 0x24, "SFileHetTable.slot_count");
+static_assert(offsetof(SFileHetTable, hash_bits) == 0x28, "SFileHetTable.hash_bits");
+static_assert(offsetof(SFileHetTable, _pad_2C) == 0x2C, "SFileHetTable._pad_2C");
+static_assert(offsetof(SFileHetTable, and_mask) == 0x30, "SFileHetTable.and_mask");
+static_assert(offsetof(SFileHetTable, or_mask) == 0x38, "SFileHetTable.or_mask");
+
+// domain: content
+struct MD5VerifyData {  // 104 bytes (0x68)
+    uint64_t digests_size;  // 0 until the digests are read
+    uint8_t * digests;  // 16 bytes per chunk, stored after the file data
+    uint64_t scratch_size;
+    uint8_t * scratch;  // whole chunks at the ends of a read
+    uint8_t * request_data;  // buffer of the current read
+    int32_t request_size;
+    int32_t chunk_size;  // raw_chunk_size of the archive
+    int64_t data_size;  // stored size of the file; the digests start here
+    int32_t chunk_count;
+    uint32_t _pad_3C;
+    int64_t file_offset;
+    uint8_t starts_inside;  // the read starts inside a chunk
+    uint8_t ends_inside;
+    uint8_t in_last_chunk;  // the read reaches the short last chunk
+    uint8_t _pad_4B[5];
+    void * file;
+    uint8_t for_writing;  // then a digest of zero is accepted
+    uint8_t _pad_59[7];
+    int64_t written_size;
+};
+static_assert(sizeof(MD5VerifyData) == 104, "MD5VerifyData");
+static_assert(offsetof(MD5VerifyData, digests_size) == 0x0, "MD5VerifyData.digests_size");
+static_assert(offsetof(MD5VerifyData, digests) == 0x8, "MD5VerifyData.digests");
+static_assert(offsetof(MD5VerifyData, scratch_size) == 0x10, "MD5VerifyData.scratch_size");
+static_assert(offsetof(MD5VerifyData, scratch) == 0x18, "MD5VerifyData.scratch");
+static_assert(offsetof(MD5VerifyData, request_data) == 0x20, "MD5VerifyData.request_data");
+static_assert(offsetof(MD5VerifyData, request_size) == 0x28, "MD5VerifyData.request_size");
+static_assert(offsetof(MD5VerifyData, chunk_size) == 0x2C, "MD5VerifyData.chunk_size");
+static_assert(offsetof(MD5VerifyData, data_size) == 0x30, "MD5VerifyData.data_size");
+static_assert(offsetof(MD5VerifyData, chunk_count) == 0x38, "MD5VerifyData.chunk_count");
+static_assert(offsetof(MD5VerifyData, _pad_3C) == 0x3C, "MD5VerifyData._pad_3C");
+static_assert(offsetof(MD5VerifyData, file_offset) == 0x40, "MD5VerifyData.file_offset");
+static_assert(offsetof(MD5VerifyData, starts_inside) == 0x48, "MD5VerifyData.starts_inside");
+static_assert(offsetof(MD5VerifyData, ends_inside) == 0x49, "MD5VerifyData.ends_inside");
+static_assert(offsetof(MD5VerifyData, in_last_chunk) == 0x4A, "MD5VerifyData.in_last_chunk");
+static_assert(offsetof(MD5VerifyData, _pad_4B) == 0x4B, "MD5VerifyData._pad_4B");
+static_assert(offsetof(MD5VerifyData, file) == 0x50, "MD5VerifyData.file");
+static_assert(offsetof(MD5VerifyData, for_writing) == 0x58, "MD5VerifyData.for_writing");
+static_assert(offsetof(MD5VerifyData, _pad_59) == 0x59, "MD5VerifyData._pad_59");
+static_assert(offsetof(MD5VerifyData, written_size) == 0x60, "MD5VerifyData.written_size");
+
+// domain: content
 struct SFileMpqEnum {  // 112 bytes (0x70)
     uint8_t object_header[8];  // object header
     ArchiveHandle * archive;
@@ -2402,7 +2601,7 @@ struct SFileMpqEnum {  // 112 bytes (0x70)
     uint64_t prefix_len;  // cut from every name returned
     uint64_t prefix_cap_flags;
     char prefix_inline[16];  // inferred from the gap
-    uint8_t list_loaded;  // result of loading the archive's name list
+    uint8_t names_complete;  // 1 if every file of the archive has a name in the list; result of loading the name list
     uint8_t _pad_41[7];
     void * cursor;  // current 16-byte name entry
     uint64_t dir_bucket_count;  // set of folders
@@ -2419,7 +2618,7 @@ static_assert(offsetof(SFileMpqEnum, prefix) == 0x18, "SFileMpqEnum.prefix");
 static_assert(offsetof(SFileMpqEnum, prefix_len) == 0x20, "SFileMpqEnum.prefix_len");
 static_assert(offsetof(SFileMpqEnum, prefix_cap_flags) == 0x28, "SFileMpqEnum.prefix_cap_flags");
 static_assert(offsetof(SFileMpqEnum, prefix_inline) == 0x30, "SFileMpqEnum.prefix_inline");
-static_assert(offsetof(SFileMpqEnum, list_loaded) == 0x40, "SFileMpqEnum.list_loaded");
+static_assert(offsetof(SFileMpqEnum, names_complete) == 0x40, "SFileMpqEnum.names_complete");
 static_assert(offsetof(SFileMpqEnum, _pad_41) == 0x41, "SFileMpqEnum._pad_41");
 static_assert(offsetof(SFileMpqEnum, cursor) == 0x48, "SFileMpqEnum.cursor");
 static_assert(offsetof(SFileMpqEnum, dir_bucket_count) == 0x50, "SFileMpqEnum.dir_bucket_count");
@@ -2441,6 +2640,86 @@ static_assert(offsetof(SFileMpqSortedEnum, entries) == 0x70, "SFileMpqSortedEnum
 static_assert(offsetof(SFileMpqSortedEnum, entry_count) == 0x78, "SFileMpqSortedEnum.entry_count");
 static_assert(offsetof(SFileMpqSortedEnum, entry_cap_flags) == 0x80, "SFileMpqSortedEnum.entry_cap_flags");
 static_assert(offsetof(SFileMpqSortedEnum, entry_cursor) == 0x88, "SFileMpqSortedEnum.entry_cursor");
+
+// domain: content
+struct SFileNameList {  // 32 bytes (0x20)
+    char ** names;
+    uint64_t name_count;
+    uint64_t name_cap_flags;
+    void * text_buffers;  // linked list of the texts that the names point into
+};
+static_assert(sizeof(SFileNameList) == 32, "SFileNameList");
+static_assert(offsetof(SFileNameList, names) == 0x0, "SFileNameList.names");
+static_assert(offsetof(SFileNameList, name_count) == 0x8, "SFileNameList.name_count");
+static_assert(offsetof(SFileNameList, name_cap_flags) == 0x10, "SFileNameList.name_cap_flags");
+static_assert(offsetof(SFileNameList, text_buffers) == 0x18, "SFileNameList.text_buffers");
+
+// domain: content
+struct SFileSearchResult {  // 32 bytes (0x20)
+    uint8_t disk_checked;  // 1 = the name was already looked for on disk
+    uint8_t _pad_1[7];
+    ArchiveHandle * archive;  // where the file was found
+    int32_t file_index;  // -1 = none
+    uint32_t _pad_14;
+    char * out_path;  // receives the path of a file on disk; may be null
+};
+static_assert(sizeof(SFileSearchResult) == 32, "SFileSearchResult");
+static_assert(offsetof(SFileSearchResult, disk_checked) == 0x0, "SFileSearchResult.disk_checked");
+static_assert(offsetof(SFileSearchResult, _pad_1) == 0x1, "SFileSearchResult._pad_1");
+static_assert(offsetof(SFileSearchResult, archive) == 0x8, "SFileSearchResult.archive");
+static_assert(offsetof(SFileSearchResult, file_index) == 0x10, "SFileSearchResult.file_index");
+static_assert(offsetof(SFileSearchResult, _pad_14) == 0x14, "SFileSearchResult._pad_14");
+static_assert(offsetof(SFileSearchResult, out_path) == 0x18, "SFileSearchResult.out_path");
+
+// domain: content
+struct SFileSectorRange {  // 8 bytes (0x8)
+    uint32_t offset;  // in the unpacked file, on a sector border
+    uint32_t size;
+};
+static_assert(sizeof(SFileSectorRange) == 8, "SFileSectorRange");
+static_assert(offsetof(SFileSectorRange, offset) == 0x0, "SFileSectorRange.offset");
+static_assert(offsetof(SFileSectorRange, size) == 0x4, "SFileSectorRange.size");
+
+// domain: content
+struct SectorReadHandler {  // 144 bytes (0x90)
+    uint8_t object_header[8];  // object header
+    void * file;  // open file; it starts with its SFileFileEntry
+    void * stream;  // archive file
+    int64_t data_offset;  // offset of the stored file from the archive header
+    uint32_t sector_size;  // for a single-unit file: the file size
+    uint32_t file_key;  // 0 if not encrypted
+    uint32_t * sector_table;  // offsets of the sectors in the stored file
+    uint32_t * checksums;  // one per sector, or null
+    uint32_t first_sector;  // of the current read
+    uint32_t last_sector;
+    uint32_t sector_count;
+    uint32_t _pad_44;
+    void * sector_cache;  // one unpacked sector and its index, for reads inside a sector
+    void * transform;  // sector function: with or without decryption and checksum
+    void * decode;  // codec function: SComp or implode
+    int32_t table_state;  // 1 = to be allocated, 0 = allocated, 2 = memory of the caller
+    uint32_t _pad_64;
+    uint8_t lock[40];
+};
+static_assert(sizeof(SectorReadHandler) == 144, "SectorReadHandler");
+static_assert(offsetof(SectorReadHandler, object_header) == 0x0, "SectorReadHandler.object_header");
+static_assert(offsetof(SectorReadHandler, file) == 0x8, "SectorReadHandler.file");
+static_assert(offsetof(SectorReadHandler, stream) == 0x10, "SectorReadHandler.stream");
+static_assert(offsetof(SectorReadHandler, data_offset) == 0x18, "SectorReadHandler.data_offset");
+static_assert(offsetof(SectorReadHandler, sector_size) == 0x20, "SectorReadHandler.sector_size");
+static_assert(offsetof(SectorReadHandler, file_key) == 0x24, "SectorReadHandler.file_key");
+static_assert(offsetof(SectorReadHandler, sector_table) == 0x28, "SectorReadHandler.sector_table");
+static_assert(offsetof(SectorReadHandler, checksums) == 0x30, "SectorReadHandler.checksums");
+static_assert(offsetof(SectorReadHandler, first_sector) == 0x38, "SectorReadHandler.first_sector");
+static_assert(offsetof(SectorReadHandler, last_sector) == 0x3C, "SectorReadHandler.last_sector");
+static_assert(offsetof(SectorReadHandler, sector_count) == 0x40, "SectorReadHandler.sector_count");
+static_assert(offsetof(SectorReadHandler, _pad_44) == 0x44, "SectorReadHandler._pad_44");
+static_assert(offsetof(SectorReadHandler, sector_cache) == 0x48, "SectorReadHandler.sector_cache");
+static_assert(offsetof(SectorReadHandler, transform) == 0x50, "SectorReadHandler.transform");
+static_assert(offsetof(SectorReadHandler, decode) == 0x58, "SectorReadHandler.decode");
+static_assert(offsetof(SectorReadHandler, table_state) == 0x60, "SectorReadHandler.table_state");
+static_assert(offsetof(SectorReadHandler, _pad_64) == 0x64, "SectorReadHandler._pad_64");
+static_assert(offsetof(SectorReadHandler, lock) == 0x68, "SectorReadHandler.lock");
 
 // domain: content
 struct Sha256Ctx {  // 104 bytes (0x68)
@@ -4014,6 +4293,21 @@ uint64_t NNGDP_GetContentSize(const uint8_t * content_key);
 /** Appends the name of a sub-archive for a tier and a type, with the locale and an optional four-character tag filled in. */
 void PathRoot_BuildArchiveNameFromTemplate(SSOStringHeader * out, int32_t tier, int32_t type, const uint32_t * variant_tag);
 
+/** Tries a list of codecs, keeps the smallest result and puts its codec byte in front; LZMA cannot be written. */
+bool SComp_Compress(void * out, uint32_t * io_size, bool * out_needs_checksum, const void * in, uint32_t size, uint32_t codec_count, const uint8_t * codecs);
+
+/** Unpacks a block: the first byte names the codec. A block of full size is copied as it is. */
+bool SComp_Decompress(void * out, uint32_t * io_size, const void * in, uint32_t size);
+
+/** Unpacks a sector of a file with block flag 0x100 (PKWARE implode): no codec byte, a sector of full size is copied. */
+bool SComp_DecompressImplode(void * out, uint32_t * io_size, const void * in, uint32_t size);
+
+/** Unpacks the sparse codec: runs of zeros and copied bytes, after a big-endian size. */
+bool SComp_DecompressSparse(void * out, uint32_t * out_size, const uint8_t * in, uint32_t size);
+
+/** Loads the name list of an archive from `(listfile)` and gives every name its file index; false if the archive has files without a name. */
+bool SFile_AcquireNameList(ArchiveHandle * archive);
+
 /** Closes an archive handle; the archive is freed when the last reference is gone. */
 bool SFile_CloseArchive(uint64_t archive);
 
@@ -4032,23 +4326,77 @@ bool SFile_CreateFile(uint64_t archive, const char * name, uint32_t size, uint32
 /** Next entry of a listing of a folder; reads a folder on disk when the queue of files is empty. */
 int32_t SFileDirEnum_GetNext(SFileDirEnum * self, char * out_name, uint64_t out_size);
 
+/** Decrypts whole 32-bit words in place; one to three bytes at the end stay as they are. */
+void SFile_DecryptBlock(void * data, uint32_t size, uint32_t key);
+
 /** Short form of the file search: says whether and in which archive a file exists. */
 int32_t SFile_FindFile(uint64_t archive, const char * name, uint32_t flags, uint64_t * out_archive);
 
-/** The file search across archives: in one archive, in every open archive, or in the archives after a given one. */
-int32_t SFile_FindFileEntry(uint64_t archive, const char * name, const void * unknown_a3, uint32_t flags, uint64_t * out_archive, ArchiveHandle ** out_handle, int32_t * file_index, char * out_path, int64_t unknown_a9);
+/** The file search across archives: in one archive, in every open archive, or in the archives after a given one. A file only counts if it has the required MD5 (zeros = any) and the required compressed size (-1 = any). */
+int32_t SFile_FindFileEntry(uint64_t archive, const char * name, const uint8_t * required_md5, uint32_t flags, uint64_t * out_archive, ArchiveHandle ** out_handle, int32_t * file_index, char * out_path, int64_t required_compressed_size);
+
+/** The search in one archive or folder: 0 = not found, 1 = in the archive, 2 = in the folder on disk, 3 = on disk instead of the archive, 4 = the entry is a delete marker. */
+int32_t SFile_FindFileInArchive(ArchiveHandle * archive, const char * name, const uint64_t * name_hash, const uint8_t * required_md5, int32_t unused_index, int64_t required_compressed_size, char flags, SFileSearchResult * result);
+
+/** Searches the classic hash table for a name with the locale and platform of the archive; returns the hash table index or -1. */
+int32_t SFile_FindHashEntry(ArchiveHandle * archive, const char * name, bool allow_neutral);
+
+/** Searches the HET table for a 64-bit name hash and confirms the hit with the rest of the hash in the BET table; returns the file index or -1. */
+int32_t SFile_FindHetEntry(const SFileHetTable * het, const uint64_t * name_hash, const SFileBetTable * bet);
 
 /** Writes `path`, or `path#view` for a view, into a buffer. */
 bool SFile_GetArchiveName(uint64_t archive, char * out_name, uint32_t out_size);
 
+/** Turns a handle value into the archive object; null if the handle is stale. */
+ArchiveHandle * SFile_GetArchivePtr(uint64_t archive, bool add_reference);
+
+/** Copies a file entry out of the block table, or puts it together from the bit fields of the BET table. */
+SFileFileEntry * SFile_GetFileEntry(ArchiveHandle * archive, SFileFileEntry * out, uint32_t file_index);
+
+/** Size of an open file, or -1. */
+int64_t SFile_GetFileSize(void ** file);
+
+/** Both stored name hashes as one 64-bit value: hash A low, hash B high. */
+uint64_t SFile_HashName(const char * name);
+
+/** 64-bit name hash of the HET and BET tables: the name in lower case with backslashes, then Jenkins lookup3 (hashlittle2) with the start values 1 and 2. */
+uint64_t SFile_HashName64(const char * name);
+
+/** Classic name hash. `type`: 0 = position in the hash table, 1 and 2 = the two stored hashes, 3 = key. */
+uint32_t SFile_HashString(const char * name, int32_t type);
+
 /** Tells a packed archive (1) from a folder opened as an archive (0). Always returns true. */
 bool SFile_IsArchiveMPQ(uint64_t archive, bool * out_is_mpq);
+
+/** Lists all open archives in search order: descending handle value, that is by priority, then the one opened later. */
+int64_t SFile_ListArchives(uint64_t * out_archives, int64_t max_count);
+
+/** Reads the file `(attributes)` and copies CRC32, time, MD5 and delta bits into the file entries. A missing file is a success. */
+bool SFile_LoadAttributes(ArchiveHandle * archive);
+
+/** Loads HET and BET, or the hash, block and extended block tables, and then the attributes. */
+bool SFile_LoadTables(ArchiveHandle * archive);
+
+/** Checks one chunk against its digest; the last chunk of a file may be shorter. */
+bool MD5VerifyData_ValidateBlock(MD5VerifyData * self, const void * data, int32_t chunk, uint32_t size, bool * out_repaired);
+
+/** Checks several whole chunks against their digests. */
+bool MD5VerifyData_ValidateBlocks(MD5VerifyData * self, const void * data, int64_t offset, int64_t size);
+
+/** Checks a finished read against the raw chunk digests; reads the digests on first use from behind the stored file. */
+bool MD5VerifyData_ValidateRead(MD5VerifyData * self, int32_t read_kind, int64_t offset);
 
 /** Next entry of a plain listing of a packed archive, taken from the archive's name list, not from the hash table. */
 int32_t SFileMpqEnum_GetNext(SFileMpqEnum * self, char * out_name, uint64_t out_size);
 
 /** Next entry of a sorted listing of a packed archive, from the enumerator's own sorted copy of the name list. */
 int32_t SFileMpqSortedEnum_GetNext(SFileMpqSortedEnum * self, char * out_name, uint64_t out_size);
+
+/** Looks up every name of `(listfile)` in the classic hash table and notes whether all entries got a name. */
+void SFile_MatchNamesToEntries(ArchiveHandle * archive);
+
+/** MD5 of a buffer, used for the header, the tables and the raw chunks. */
+uint8_t * SFile_Md5(uint8_t * out_md5, const void * data, uint32_t size);
 
 /** Opens an MPQ file, or a folder as an archive, from disk; returns an archive handle value. */
 bool SFile_OpenArchive(const char * path, int32_t priority, uint32_t flags, uint64_t * out_archive);
@@ -4065,11 +4413,71 @@ bool SFile_OpenArchiveView(uint64_t parent_archive, const char * sub_path, int32
 /** Header search: steps through the file in 512-byte steps, skips a user-data block, checks the version 3 header digest, copies the header and, if asked, loads the tables. */
 bool SFile_OpenArchiveBody(ArchiveHandle * archive, uint32_t flags, uint64_t * out_archive);
 
+/** Builds the open file for an entry; adds the check of the raw chunk digests when the archive has them. */
+void SFile_OpenArchivedFile(const char * name, uint64_t archive, ArchiveHandle * archive_ptr, const SFileFileEntry * entry, int32_t file_index, uint32_t flags, void ** out_file);
+
+/** Opens a file by name; short form without conditions. */
+int32_t SFile_OpenFile(uint64_t archive, const char * name, uint32_t flags, void ** out_file);
+
+/** Finds a file and opens it: 1 = in an archive, 2 = on disk, 0 = failed. */
+int32_t SFile_OpenFileEx(uint64_t archive, const char * name, const uint8_t * required_md5, uint32_t flags, void ** out_file, int32_t * file_index, int64_t required_compressed_size);
+
+/** Splits the text of `(listfile)` into lines. CR, LF and CR LF end a line; a last line without an end is lost. */
+void SFile_ParseNameList(SFileNameList * list, char * text, int64_t size);
+
+/** Copies a bit field to whole bytes; the lowest bit comes first. Bytes of the output beyond the field are not touched. */
+void SFile_ReadBits(const SFileBitArray * array, uint32_t bit_offset, uint32_t bit_count, void * out, uint32_t out_size);
+
+/** Reads a stored table and compares its MD5, as stored in the file; without a raw chunk size nothing is compared. */
+bool SFile_ReadChecked(ArchiveHandle * archive, void * out, int64_t offset, uint32_t size, const uint8_t * md5);
+
+/** Reads the hash or block table: checks the digest, decrypts, and unpacks if the stored size differs from the real size. */
+bool SFile_ReadEncryptedTable(ArchiveHandle * archive, void * out, void * scratch, uint32_t stored_size, uint32_t size, int64_t offset, uint32_t key, const uint8_t * md5);
+
+/** Reads from the current position of an open file and moves it; sets error 38 at the end of the file. */
+bool SFile_ReadFile(void ** file, void * buffer, uint32_t size, uint32_t * out_read);
+
 /** Reads raw bytes of the archive file at a position; used by the header search. No table, key or codec is involved. */
 bool SFile_ReadStream(void ** stream, void * buffer, int64_t offset, uint32_t size, uint32_t * out_read);
 
+/** Takes a free slot of the 1024-entry handle table and makes the handle value from slot, serial number and priority. */
+bool SFile_RegisterArchive(void * handle_table, ArchiveHandle * archive, int32_t * out_slot);
+
+/** Prepares reading of a compressed file: sector size, file key, codec, and a one-sector table for a single-unit file. */
+SectorReadHandler * SectorReadHandler_Ctor(SectorReadHandler * self, void ** file, uint32_t * sector_table, bool allocate_table);
+
+/** Sector function with checksums: decrypts, compares the checksum, then unpacks; a stored checksum of 0 means none. */
+bool SectorReadHandler_DecryptCheckedSector(SectorReadHandler * self, void * stored, void * out, uint32_t stored_size, uint32_t size, uint32_t sector);
+
+/** Sector function without checksums: decrypts a sector with the file key plus its number, then unpacks it. */
+bool SectorReadHandler_DecryptSector(SectorReadHandler * self, void * stored, void * out, uint32_t stored_size, uint32_t size, uint32_t sector);
+
+/** Reads and unpacks the sector checksums if the sector table has room for one more offset; true if there are none. */
+bool SectorReadHandler_InitChecksumTable(SectorReadHandler * self);
+
+/** Reads the sector offset table, decrypts it with the file key minus 1 and checks that the offsets rise and stay inside the stored file. */
+bool SectorReadHandler_InitSectorTable(SectorReadHandler * self);
+
+/** Reads any range of the unpacked file; whole sectors go straight to the buffer, the rest through a one-sector cache. */
+bool SectorReadHandler_ReadData(SectorReadHandler * self, void * out, int64_t offset, const uint32_t * size);
+
+/** Reads whole sectors in one piece to the end of the buffer and unpacks them one by one to its start. */
+bool SectorReadHandler_ReadSectors(SectorReadHandler * self, void * out, const SFileSectorRange * range);
+
+/** Moves the position of an open file: method 0 from the start, 1 from the position, 2 from the end; returns the new position. */
+int64_t SFile_SetFilePointer(void ** file, int64_t distance, int32_t method);
+
 /** Checks magic, header size per version and the order of the tables; turns version 2 into 1 and fills in the table sizes for versions 0 and 1. */
 bool SFile_ValidateArchiveHeader(ArchiveHandle * archive, int64_t max_offset);
+
+/** Writes the file `(attributes)`, version 100, with the parts that at least one file uses. */
+bool SFile_WriteAttributes(ArchiveHandle * archive, bool ok_so_far);
+
+/** Writes the BET table: header, flag list, entries, name hashes; then packed, encrypted and followed by its chunk digests. */
+bool SFile_WriteBetTable(ArchiveHandle * archive);
+
+/** Writes the HET table: header, name hash array, file index array; then as for the BET table. */
+bool SFile_WriteHetTable(ArchiveHandle * archive);
 
 /** Closes the reader in a slot and opens a new one: an NGDP reader if the path is in the content index, otherwise an MPQ / folder reader. */
 int32_t ArchiveManager_OpenReader(ReaderSlot * slot, PathView * path, const int32_t * flags, int32_t priority, ReaderSlot * parent);

@@ -2,7 +2,7 @@
 // Reference type declarations for StarCraft II build 96921 (generated; do not edit).
 // Layouts are exact: packed, gaps spelled out, every size and member offset checked by static_assert.
 // Pointers and handles are 64-bit; this header describes the x86-64 client.
-// Domain: engine (47 definitions).
+// Domain: engine (51 definitions).
 #pragma once
 #include "base.h"
 #include "content.h"
@@ -46,6 +46,58 @@ static_assert(offsetof(LocalHeader, hash) == 0x16, "LocalHeader.hash");
 static_assert(offsetof(LocalHeader, fold) == 0x1A, "LocalHeader.fold");
 
 // domain: engine
+struct MPQAttributesHeader {  // 8 bytes (0x8)
+    uint32_t version;  // written as 100; not checked on load
+    uint32_t flags;  // 1 CRC32, 2 file time, 4 MD5, 8 delta bits
+};
+static_assert(sizeof(MPQAttributesHeader) == 8, "MPQAttributesHeader");
+static_assert(offsetof(MPQAttributesHeader, version) == 0x0, "MPQAttributesHeader.version");
+static_assert(offsetof(MPQAttributesHeader, flags) == 0x4, "MPQAttributesHeader.flags");
+
+// domain: engine
+struct MPQBetHeader {  // 76 bytes (0x4C)
+    uint32_t table_size;  // size of the BET data with this header
+    uint32_t entry_count;
+    uint32_t writer_flags;  // open flags of the archive that wrote the table; not used on load
+    uint32_t entry_bits;  // size of one entry in bits
+    uint32_t offset_pos;  // bit position of the file offset in an entry
+    uint32_t file_size_pos;
+    uint32_t compressed_size_pos;
+    uint32_t flag_index_pos;
+    uint32_t unused_pos;
+    uint32_t offset_bits;  // width of the file offset in bits
+    uint32_t file_size_bits;
+    uint32_t compressed_size_bits;
+    uint32_t flag_index_bits;  // 0 when all files have the same flags
+    uint32_t unused_bits;  // 0
+    uint32_t name_hash_bits_total;  // distance between two name hashes, in bits
+    uint32_t name_hash_bits_extra;  // 0
+    uint32_t name_hash_bits;  // bits of one name hash
+    uint32_t name_hash_array_size;  // size of the name hash array in bytes
+    uint32_t flag_count;  // number of different block flags in the flag list
+};
+static_assert(sizeof(MPQBetHeader) == 76, "MPQBetHeader");
+static_assert(offsetof(MPQBetHeader, table_size) == 0x0, "MPQBetHeader.table_size");
+static_assert(offsetof(MPQBetHeader, entry_count) == 0x4, "MPQBetHeader.entry_count");
+static_assert(offsetof(MPQBetHeader, writer_flags) == 0x8, "MPQBetHeader.writer_flags");
+static_assert(offsetof(MPQBetHeader, entry_bits) == 0xC, "MPQBetHeader.entry_bits");
+static_assert(offsetof(MPQBetHeader, offset_pos) == 0x10, "MPQBetHeader.offset_pos");
+static_assert(offsetof(MPQBetHeader, file_size_pos) == 0x14, "MPQBetHeader.file_size_pos");
+static_assert(offsetof(MPQBetHeader, compressed_size_pos) == 0x18, "MPQBetHeader.compressed_size_pos");
+static_assert(offsetof(MPQBetHeader, flag_index_pos) == 0x1C, "MPQBetHeader.flag_index_pos");
+static_assert(offsetof(MPQBetHeader, unused_pos) == 0x20, "MPQBetHeader.unused_pos");
+static_assert(offsetof(MPQBetHeader, offset_bits) == 0x24, "MPQBetHeader.offset_bits");
+static_assert(offsetof(MPQBetHeader, file_size_bits) == 0x28, "MPQBetHeader.file_size_bits");
+static_assert(offsetof(MPQBetHeader, compressed_size_bits) == 0x2C, "MPQBetHeader.compressed_size_bits");
+static_assert(offsetof(MPQBetHeader, flag_index_bits) == 0x30, "MPQBetHeader.flag_index_bits");
+static_assert(offsetof(MPQBetHeader, unused_bits) == 0x34, "MPQBetHeader.unused_bits");
+static_assert(offsetof(MPQBetHeader, name_hash_bits_total) == 0x38, "MPQBetHeader.name_hash_bits_total");
+static_assert(offsetof(MPQBetHeader, name_hash_bits_extra) == 0x3C, "MPQBetHeader.name_hash_bits_extra");
+static_assert(offsetof(MPQBetHeader, name_hash_bits) == 0x40, "MPQBetHeader.name_hash_bits");
+static_assert(offsetof(MPQBetHeader, name_hash_array_size) == 0x44, "MPQBetHeader.name_hash_array_size");
+static_assert(offsetof(MPQBetHeader, flag_count) == 0x48, "MPQBetHeader.flag_count");
+
+// domain: engine
 struct MPQBlockEntry {  // 16 bytes (0x10)
     uint32_t file_offset;  // offset of the file in the archive, low 32 bits
     uint32_t compressed_size;
@@ -57,6 +109,17 @@ static_assert(offsetof(MPQBlockEntry, file_offset) == 0x0, "MPQBlockEntry.file_o
 static_assert(offsetof(MPQBlockEntry, compressed_size) == 0x4, "MPQBlockEntry.compressed_size");
 static_assert(offsetof(MPQBlockEntry, file_size) == 0x8, "MPQBlockEntry.file_size");
 static_assert(offsetof(MPQBlockEntry, flags) == 0xC, "MPQBlockEntry.flags");
+
+// domain: engine
+struct MPQExtTableHeader {  // 12 bytes (0xC)
+    uint32_t magic;  // 0x1A544542 ("BET\x1A") or 0x1A544548 ("HET\x1A")
+    uint32_t version;  // written as 1; not checked on load
+    uint32_t data_size;  // size of the table data after decompression, without this header
+};
+static_assert(sizeof(MPQExtTableHeader) == 12, "MPQExtTableHeader");
+static_assert(offsetof(MPQExtTableHeader, magic) == 0x0, "MPQExtTableHeader.magic");
+static_assert(offsetof(MPQExtTableHeader, version) == 0x4, "MPQExtTableHeader.version");
+static_assert(offsetof(MPQExtTableHeader, data_size) == 0x8, "MPQExtTableHeader.data_size");
 
 // domain: engine
 struct MPQHashEntry {  // 16 bytes (0x10)
@@ -156,6 +219,27 @@ static_assert(offsetof(MPQHeaderV4, md5_hi_block_table) == 0x90, "MPQHeaderV4.md
 static_assert(offsetof(MPQHeaderV4, md5_bet_table) == 0xA0, "MPQHeaderV4.md5_bet_table");
 static_assert(offsetof(MPQHeaderV4, md5_het_table) == 0xB0, "MPQHeaderV4.md5_het_table");
 static_assert(offsetof(MPQHeaderV4, md5_header) == 0xC0, "MPQHeaderV4.md5_header");
+
+// domain: engine
+struct MPQHetHeader {  // 32 bytes (0x20)
+    uint32_t table_size;  // size of the HET data with this header
+    uint32_t entry_count;  // number of files the table was made for
+    uint32_t slot_count;  // number of slots; also the size of the name hash array in bytes
+    uint32_t hash_bits;  // number of bits kept of the 64-bit name hash
+    uint32_t index_bits_total;  // distance between two entries of the file index array, in bits
+    uint32_t index_bits_extra;  // 0
+    uint32_t index_bits;  // bits of one file index
+    uint32_t index_array_size;  // size of the file index array in bytes
+};
+static_assert(sizeof(MPQHetHeader) == 32, "MPQHetHeader");
+static_assert(offsetof(MPQHetHeader, table_size) == 0x0, "MPQHetHeader.table_size");
+static_assert(offsetof(MPQHetHeader, entry_count) == 0x4, "MPQHetHeader.entry_count");
+static_assert(offsetof(MPQHetHeader, slot_count) == 0x8, "MPQHetHeader.slot_count");
+static_assert(offsetof(MPQHetHeader, hash_bits) == 0xC, "MPQHetHeader.hash_bits");
+static_assert(offsetof(MPQHetHeader, index_bits_total) == 0x10, "MPQHetHeader.index_bits_total");
+static_assert(offsetof(MPQHetHeader, index_bits_extra) == 0x14, "MPQHetHeader.index_bits_extra");
+static_assert(offsetof(MPQHetHeader, index_bits) == 0x18, "MPQHetHeader.index_bits");
+static_assert(offsetof(MPQHetHeader, index_array_size) == 0x1C, "MPQHetHeader.index_array_size");
 
 // domain: engine
 struct MPQUserDataHeader {  // 12 bytes (0xC)
