@@ -14,6 +14,8 @@ struct S2gs {
     remarks irregular;  // values that were kept although they are not as described
 };
 
+// instances: as stored. A handle can repeat: as a continuation in files of 2012 and 2013, or because the result is there twice; lists after an
+// empty list are such a second copy (s2gs.md, "Repeated handles").
 // data: the unpacked bytes. A .s2gs file is compressed; unpack() in inflate.hpp takes the container off.
 // Data that was cut between two of the last roots reads as a shorter file; the size in the container rules that out.
 inline result<S2gs> read_s2gs(std::span<const std::byte> data, const options& o = {}) {

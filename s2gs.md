@@ -120,12 +120,15 @@ files.
 - **Repeated handles in the file.** The client merges nothing when it reads a summary either. The decoder passes every
   instance through the same insert, so a later instance with the same handle replaces the earlier one (last wins)
   before the score-screen list is built (section 4).
-  - Current summaries hold each handle once, because the client dedupes before sending: 0 repeats in the 390 summaries above and in 5,913 of
-    5,916 more from 2026.
-  - **The other three hold the result twice.** All are 2v2 games of December 2026. After an empty instance list the lists start again from the first handle, in the same
-    order: all 108 handles in one file, the first 60 of 134 and 70 of 151 in the others. 225 of the 238 repeated instances are identical; the
-    others differ. So a repeat is not always a continuation, and appending would double the build order. The cause is
-    not known.
+  - Current summaries hold each handle once, because the client dedupes before sending: 0 repeats in the 390 summaries above and in 16,685 of
+    16,689 more from November and December 2026.
+  - **The other four hold the result twice.** An empty instance list ends a result; in these four, more instance lists follow it and start again from the first
+    handle. Two second copies are complete (108 and 151 handles), two stop early (60 of 134, 70 of 151). None of the other files has anything after an
+    empty list. Three are 2v2 games, one is 3v3.
+    - The copies are two snapshots of one game (inferred): `EVENT` instances are identical, a few `VALUE` instances differ, with slightly higher totals
+      or graphs that start one sample later in the second copy. What sends the second one is not known.
+    - So a repeat is not always a continuation: joining these copies doubles the build order (128 entries instead of 64). Split the lists at the empty one
+      first; within one copy no handle repeats.
   - **Era.** The five sc2reader fixtures (ggtracker/sc2reader@382b19359d9031ffbc1efe3cda211c8a91fabd09 `test_s2gs/`) and
     the summaries above:
 
