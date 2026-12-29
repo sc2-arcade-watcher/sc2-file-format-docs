@@ -71,52 +71,47 @@ leaf classes known to layout schemas are not registered by the game client).
 
 ## 3. Properties
 
-Each class registers its own properties and inherits the rest. Across the 871 classes **3243 own
-properties** are registered in 579 classes; the other 292 classes add none and only inherit.
+Each class registers its own properties and inherits the rest. Across the 871 classes **1904 own
+properties** are registered in 374 classes; the other 497 classes add none and only inherit.
 
-- The client registers about 1426 more own properties than published layout schemas list. These are
-  mostly internal or engine-level (for example `CDesignRect`, `CRect`, `Layer`, `SUISoundId`) and not
-  meant for layout authors.
+- Corrected on 2026-12-29: this page and the data file listed 3243. About 1250 of those belong to a
+  parent class, about 140 were names of value types (such as `SUISoundId` and `CRect`), and 50 properties were missing.
+- 49 of the properties are not in published layout schemas; 30 of them belong to the two player items of the
+  multiplayer loading screen. 11 properties of these schemas are not registered by this build.
+- 19 base classes without a frame type register 59 further properties; the data file has them under
+  `abstract_class_properties`.
+- A few classes register a property again that an ancestor already has (31 in all, 23 of them in
+  `CMultiplayerLoadingTandemPlayerTileListItem`).
 - A property's `readonly` flag means the class registered no write path. Published schemas over-mark
   `readonly`; for example `ABChoice` is read-only while `NumABChoices` and `CTileListItem::Selected`
   are writable. For child-frame ("hookup") properties the flag means "no scalar setter", not "not
   settable from XML".
-- 60 schema properties on 12 classes are registered through a second per-class mechanism rather than
-  the normal property list; they are real. The largest sets are on `CUserProfileLadderDivisionFrame`
-  (19), `CScreenScore` (17), `CScreenUserProfile` (9), `CBattleMapFrame` (3), plus 8 classes with 1
-  to 3 each.
 - The class of the `PortraitTimeOfDay` type, `CPortraitTimeOfDayFrame`, is listed in schemas under a
   different name (`CPortraitTimeOfDay`).
 
 ### 3.1 Value types
 
-3223 of the 3243 properties (99.4%) have a known value type. Their distribution:
+1899 of the 1904 properties (99.7%) have a known value type; 99 of these types come from a layout schema. Their distribution:
 
 <!-- generated: table:ui_value_types -->
 | Type | Properties |
 |---|---|
-| Boolean | 1042 |
-| Uint32 | 491 |
-| String | 258 |
-| Real32 | 205 |
-| Uint32Pair | 114 |
-| Color | 104 |
-| Identifier | 95 |
-| Int32 | 91 |
-| Sound | 88 |
-| CDesignRect | 76 |
-| Uint64 | 74 |
-| DescInternal:CImage | 65 |
-| CRect | 42 |
-| Text | 40 |
-| Image | 36 |
-| GameContent | 35 |
-| Uint16 | 35 |
-| Uint8 | 28 |
-| 78 further types | 304 |
+| Boolean | 508 |
+| Uint32 | 403 |
+| String | 247 |
+| Identifier | 87 |
+| Real32 | 74 |
+| Int32 | 72 |
+| Uint64 | 63 |
+| Uint32Pair | 54 |
+| Color | 40 |
+| Text | 36 |
+| GameContent | 28 |
+| Image | 27 |
+| 84 further types | 260 |
 <!-- /generated: table:ui_value_types -->
 
-Boolean, Uint32 and String make up about 55% of the typed properties. The tail (`Color`, `Image`, `Sound`,
+Boolean, Uint32 and String make up about 61% of the typed properties. The tail (`Color`, `Image`, `Sound`,
 `GameContent`, `DataLink.Commander`, `DescInternal:CImage`) is where the SC2Layout type system
 carries domain meaning beyond primitives. The `DescInternal:*` types are child-frame slots, see
 [ui-frame-type-catalog.md](ui-frame-type-catalog.md).
