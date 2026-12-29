@@ -73,7 +73,13 @@ install(FILES
   "${CMAKE_CURRENT_BINARY_DIR}/sc2_sdkConfigVersion.cmake"
   DESTINATION "${sc2_sdk_cmake_dir}")
 
-install(FILES LICENSE-MIT DESTINATION "${CMAKE_INSTALL_DOCDIR}")
+# This file is used in two repositories. sc2-sdk has the MIT text in LICENSE; in sc2-file-format-docs LICENSE is CC BY 4.0 (the pages)
+# and the MIT text is in LICENSE-MIT. So LICENSE-MIT wins where it exists.
+set(sc2_sdk_license LICENSE)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE-MIT")
+  set(sc2_sdk_license LICENSE-MIT)
+endif()
+install(FILES "${sc2_sdk_license}" DESTINATION "${CMAKE_INSTALL_DOCDIR}")
 
 # Optional parts. An option that is on for a folder that is not there is an error, not a silent skip.
 # https://cmake.org/cmake/help/latest/command/add_subdirectory.html
