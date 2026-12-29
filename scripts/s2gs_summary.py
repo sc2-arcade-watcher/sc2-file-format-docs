@@ -28,8 +28,10 @@ first: date, type (`gameFilterId`), result, point / MMR deltas, map title, playe
 whose summary is not local are still listed from the record alone (add --fetch to download them).
 
 Repeated statistic handles: a later instance with the same handle replaces the earlier one, as the 96921 client does
-(s2gs.md section 1). `--flag-repeats` lists such handles with the samples per slot of each stored instance; it restores
-nothing.
+(s2gs.md section 1). `--join-repeats` instead appends the samples of a repeated EVENT handle per slot in file order, if
+the order number (high u16 of `m_maxValue`) rises strictly over every joined list; otherwise, and for any other form,
+the last instance is kept and a warning goes to stderr. `--flag-repeats` lists repeated handles with the samples per
+slot of each stored instance (with `--join-repeats`: also whether each one was joined); on its own it restores nothing.
 
 Score-value labels (`--gamedata`): every built-in definition may carry `m_uniqueTag`, the FourCC `UniqueTag` of a
 `CScoreValue*` entry in the game data (`ScoreValueData.xml`), named by GameStrings `ScoreValue/Name/<id>`. Co-op rows
@@ -47,7 +49,7 @@ usage:
   python s2gs_summary.py SRC [...] [--view summary|score|build|all] [--stats N] [--json]
                                  [--cache DIR ...] [--fetch] [--region CN] [--locale enUS,zhCN] [--maps FILE]
                                  [--gamedata DIR]
-                                 [--timeline OUT.csv] [--plot OUT.png] [--flag-repeats]
+                                 [--timeline OUT.csv] [--plot OUT.png] [--flag-repeats] [--join-repeats]
   python s2gs_summary.py --history REC.bin [...] [--fetch] [--view ...] [--json]
   python s2gs_summary.py --selftest
 examples:
@@ -280,9 +282,34 @@ def map_label(a):
     return (a["map"] or "(map title not in summary)") + tag
 
 
-def analyze(roots, strings):
+def join_instances(form, instances):
+    """The {slot: samples} of every instance of one handle, appended per slot in file order -> (values, None), or
+    (None, reason) when the handle is not an EVENT stat or an order number does not rise strictly."""
+    if form != "EVENT":
+        return None, "form is %s, not EVENT" % (form or "unknown")
+    joined = collections.defaultdict(list)
+    for values in instances:
+        for s, v in values.items():
+            joined[s] += v
+    for s, v in sorted(joined.items()):
+        packed = [(x or {}).get("m_maxValue") for x in v]
+        if not all(isinstance(m, int) for m in packed):
+            return None, "slot %d has a sample without an order number" % s
+        if any(p >> 16 >= q >> 16 for p, q in zip(packed, packed[1:])):
+            return None, "order number does not rise strictly in slot %d" % s
+    return dict(sorted(joined.items())), None
+
+
+def repeat_warnings(name, a):
+    """One line per repeated handle that --join-repeats refused."""
+    return ["%s: repeated handle %d/%d not joined: %s; last instance kept" % ((name,) + tuple(r["handle"]) + (r["reason"],))
+            for r in a["repeatedHandles"] if "reason" in r]
+
+
+def analyze(roots, strings, join_repeats=False):
     """Decoded $roots -> {header, players, defs, children, values} (the data every view uses). A repeated statistic
-    handle keeps its last instance (the client's rule); "repeatedHandles" records every instance's sample counts."""
+    handle keeps its last instance (the client's rule) unless join_repeats joins it (join_instances);
+    "repeatedHandles" records every instance's sample counts and, with join_repeats, "joined" / "reason"."""
     data = roots[0]["value"]
     ws = data.get("m_workingSet") or {}
     end = data.get("m_endTime")
@@ -307,7 +334,7 @@ def analyze(roots, strings):
                                "commander": game.get("m_commander"),
                                "result": RESULT.get(rc, rc) if part else next(iter(role), None)})
     defs, children, values = {}, collections.defaultdict(list), {}
-    stored = collections.defaultdict(list)       # handle -> one {slot: sample count} per instance, in file order
+    stored = collections.defaultdict(list)       # handle -> one {slot: samples} per instance, in file order
     for r in roots[1:]:
         if r["$type"].endswith("DefinitionListContainer"):
             for de in r["value"].get("m_definitionList") or []:
@@ -320,7 +347,7 @@ def analyze(roots, strings):
             for inst in r["value"].get("m_instanceList") or []:
                 k = _key(inst["m_handle"])
                 values[k] = {s: v for s, v in enumerate(inst.get("m_values") or []) if v}    # last wins
-                stored[k].append({s: len(v) for s, v in values[k].items()})
+                stored[k].append(values[k])
     for k, nm in STATIC_ROW_NAMES.items():
         if k in defs and not defs[k]["name"] and not defs[k]["tag"]:
             defs[k]["name"], defs[k]["labelFrom"] = nm, "layout"
@@ -333,8 +360,20 @@ def analyze(roots, strings):
         out["titleFallbackSlot"] = i - 1
     out["defs"], out["values"] = defs, values
     out["undefinedValueKeys"] = sorted(list(k) for k in values if k not in defs)
-    out["repeatedHandles"] = [{"handle": list(k), "name": defs.get(k, {}).get("name"), "samples": n}
-                              for k, n in sorted(stored.items()) if len(n) > 1]
+    out["repeatedHandles"] = []
+    for k, instances in sorted(stored.items()):
+        if len(instances) < 2:
+            continue
+        r = {"handle": list(k), "name": defs.get(k, {}).get("name"),
+             "samples": [{s: len(v) for s, v in x.items()} for x in instances]}
+        if join_repeats:
+            joined, why = join_instances(defs.get(k, {}).get("form"), instances)
+            r["joined"] = why is None
+            if why is None:
+                values[k] = joined
+            else:
+                r["reason"] = why
+        out["repeatedHandles"].append(r)
     out["children"] = {k: [c for _, c in sorted(v)] for k, v in children.items()}
     return out
 
@@ -527,9 +566,12 @@ def text_report(name, a, views, n, flag_repeats=False):
         if a.get("undefinedValueKeys") else ""))
     if flag_repeats:
         for r in a["repeatedHandles"]:
-            print("  repeated handle %d/%d (%s): %d instances, samples per slot %s; only the last is kept" % (
+            kept = "only the last is kept"
+            if "joined" in r:
+                kept = "joined in file order" if r["joined"] else "not joined (%s), %s" % (r["reason"], kept)
+            print("  repeated handle %d/%d (%s): %d instances, samples per slot %s; %s" % (
                 tuple(r["handle"]) + (r["name"] or "?", len(r["samples"]),
-                                      " then ".join(fmt(x) or "none" for x in r["samples"]))))
+                                      " then ".join(fmt(x) or "none" for x in r["samples"]), kept)))
 
 
 def selftest():
@@ -641,12 +683,47 @@ def selftest():
     assert len(twice["values"][(999, 500)][0]) == 1 and len(view_build(twice)[0]) == 1
     assert twice["repeatedHandles"] == [{"handle": [999, 500], "name": "Marine", "samples": [{0: 32}, {0: 1}]}]
     assert a["repeatedHandles"] == []
+    # --join-repeats (s2gs.md section 1): samples of a repeated EVENT handle are appended per slot in file order, but only
+    # if the order number (m_maxValue >> 16) rises strictly over every joined list
+    smp = lambda o: {"m_value": o, "m_maxValue": (o << 16) | 15, "m_time": o * 4096}  # noqa: E731
+    part = lambda i, *slots: {"$type": "Battlenet::Result::InstanceListContainer", "value": {"m_instanceList": [  # noqa: E731
+        {"m_handle": {"m_nameSpace": 999, "m_id": i}, "m_values": [[smp(o) for o in s] for s in slots]}]}}
+    rep = lambda *parts, **kw: analyze([roots[0], roots[1], *parts], st, **kw)  # noqa: E731
+    orders = lambda an, i: {s: [x["m_value"] for x in v] for s, v in an["values"][(999, i)].items()}  # noqa: E731
+    split = (part(500, (1, 2), ()), part(500, (3,), (1,)))
+    j = rep(*split, join_repeats=True)
+    assert orders(j, 500) == {0: [1, 2, 3], 1: [1]} and [e["order"] for e in view_build(j)[0]] == [1, 2, 3], j["values"]
+    assert j["repeatedHandles"] == [{"handle": [999, 500], "name": "Marine", "samples": [{0: 2}, {0: 1, 1: 1}],
+                                     "joined": True}], j["repeatedHandles"]
+    assert repeat_warnings("f", j) == []
+    d = rep(*split)                                      # default: last wins, no join fields
+    assert orders(d, 500) == {0: [3], 1: [1]} and "joined" not in d["repeatedHandles"][0] and repeat_warnings("f", d) == []
+    # refused because of order (equal, falling, in one slot only): the whole handle keeps its last instance
+    for first, second, slot in ((((1, 2),), ((2,),), 0), (((3, 4),), ((1,),), 0), (((1,), (5,)), ((2,), (4,)), 1)):
+        r = rep(part(500, *first), part(500, *second), join_repeats=True)
+        assert orders(r, 500) == {s: list(v) for s, v in enumerate(second)}, r["values"]
+        why = "order number does not rise strictly in slot %d" % slot
+        assert r["repeatedHandles"][0]["joined"] is False and r["repeatedHandles"][0]["reason"] == why
+        assert repeat_warnings("f", r) == ["f: repeated handle 999/500 not joined: %s; last instance kept" % why]
+    bare = {"$type": "Battlenet::Result::InstanceListContainer", "value": {"m_instanceList": [
+        {"m_handle": {"m_nameSpace": 999, "m_id": 500}, "m_values": [[{"m_value": 7}]]}]}}
+    r = rep(part(500, (1,)), bare, join_repeats=True)
+    assert r["repeatedHandles"][0]["reason"] == "slot 0 has a sample without an order number", r["repeatedHandles"]
+    for i, form in ((21, "VALUE"), (777, "unknown")):    # refused because of form, even though the order rises
+        r = rep(part(i, (1,)), part(i, (2,)), join_repeats=True)
+        assert orders(r, i) == {0: [2]} and r["repeatedHandles"][0]["reason"] == "form is %s, not EVENT" % form
     import contextlib, io  # noqa: E401
     for flag in (False, True):
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             text_report("twice", twice, {"build"}, 10, flag_repeats=flag)
         assert ("repeated handle 999/500 (Marine)" in buf.getvalue()) is flag, buf.getvalue()
+    for an, tail in ((twice, "; only the last is kept"), (j, "; joined in file order"),
+                     (r, "; not joined (form is unknown, not EVENT), only the last is kept")):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            text_report("twice", an, {"build"}, 10, flag_repeats=True)
+        assert buf.getvalue().rstrip("\n").endswith(tail), buf.getvalue()
     print("selftest: OK")
     return 0
 
@@ -742,6 +819,8 @@ def main(argv):
     ap.add_argument("--all-records", action="store_true", help="--history: also list records whose games repeat an earlier record")
     ap.add_argument("--no-decode-cache", action="store_true", help="do not read / write the decode cache (default ~/.cache/sc2-s2gs-decoded, or $SC2_S2GS_DECODE_CACHE)")
     ap.add_argument("--flag-repeats", action="store_true", help="list statistic handles stored more than once")
+    ap.add_argument("--join-repeats", action="store_true",
+                    help="append the samples of a repeated EVENT handle in file order (default: the last instance wins)")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args(argv)
     if a.selftest:
@@ -753,8 +832,8 @@ def main(argv):
     views = set(VIEWS) if a.view == "all" else set(a.view.split(","))
     if views - set(VIEWS):
         ap.error("--view: unknown %s (use %s or all)" % (",".join(sorted(views - set(VIEWS))), ",".join(VIEWS)))
-    if a.history and (a.timeline or a.plot or a.flag_repeats):
-        ap.error("--timeline / --plot / --flag-repeats work on SRC files, not with --history")
+    if a.history and (a.timeline or a.plot or a.flag_repeats or a.join_repeats):
+        ap.error("--timeline / --plot / --flag-repeats / --join-repeats work on SRC files, not with --history")
     if a.gamedata and not gamedata_root(a.gamedata) == a.gamedata:
         print("--gamedata %s: no mods/liberty.sc2mod there; using %s" % (a.gamedata, gamedata_root(a.gamedata) or "none"),
               file=sys.stderr)
@@ -791,7 +870,9 @@ def main(argv):
             rc = 1
             continue
         strings = Strings((roots[0]["value"].get("m_workingSet") or {}).get("m_locales"), store, tuple(a.locale.split(",")))
-        an = analyze(roots, strings)
+        an = analyze(roots, strings, join_repeats=a.join_repeats)
+        for line in repeat_warnings(src, an):
+            print(line, file=sys.stderr)
         apply_score_labels(an, a.labels)
         try:
             region = bnet_cache.parse_handle(os.path.basename(src))[1] or a.region

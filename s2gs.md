@@ -120,7 +120,12 @@ files.
 - **Repeated handles in the file.** The client merges nothing when it reads a summary either. The decoder passes every
   instance through the same insert, so a later instance with the same handle replaces the earlier one (last wins)
   before the score-screen list is built (section 4).
-  - Current summaries never repeat a handle (0 of 390), because the client dedupes before sending.
+  - Current summaries hold each handle once, because the client dedupes before sending: 0 repeats in the 390 summaries above and in 5,913 of
+    5,916 more from 2026.
+  - **The other three hold the result twice.** All are 2v2 games of December 2026. After an empty instance list the lists start again from the first handle, in the same
+    order: all 108 handles in one file, the first 60 of 134 and 70 of 151 in the others. 225 of the 238 repeated instances are identical; the
+    others differ. So a repeat is not always a continuation, and appending would double the build order. The cause is
+    not known.
   - **Era.** The five sc2reader fixtures (ggtracker/sc2reader@382b19359d9031ffbc1efe3cda211c8a91fabd09 `test_s2gs/`) and
     the summaries above:
 
@@ -138,8 +143,13 @@ files.
       No 2013–2019 summaries were available to narrow that window.
   - `s2gs1.s2gs` (issue #7) has `{999, 16777328}` twice, with 32 samples and then 1. This is the same chunk cut,
     kept unmerged. From reading its code, the 96921 client would show 1 entry for that unit (not yet checked
-    in-game). `scripts/s2gs_summary.py` replaces in the same way, so it matches what the client shows, not the build
+    in-game). `scripts/s2gs_summary.py` by default replaces in the same way, so it matches what the client shows, not the build
     that was played. `--flag-repeats` lists such handles (section 2).
+  - **The stored instances join back (measured on the five fixtures above).** All five repeated handles are `EVENT`
+    stats. In each case the second instance is the first entry of the next instance list after the one that holds the
+    first instance. Joined in file order, the order number (`m_maxValue >> 16`) rises strictly and `m_time` never
+    falls. Every player list in these files then has 64 entries with 64 different order numbers (with last-wins the
+    affected lists have 32). `s2gs_summary.py --join-repeats` joins them (section 2); this is not what the client shows.
 - **Event keys:** `{999, 0x01000000 | unit catalog index}` and `{999, 0x02000000 | upgrade catalog index}`. Every
   EVENT definition in the corpus has one of these two prefixes (148,537 unit + 101,427 upgrade definitions over 352
   summaries).
@@ -166,7 +176,7 @@ files.
 python scripts/s2gs_summary.py SRC [...] [--view summary|score|build|all] [--stats N] [--json]
                                [--cache DIR ...] [--no-default-caches] [--fetch] [--store DIR] [--region CN]
                                [--locale enUS,zhCN] [--maps FILE] [--gamedata DIR]
-                               [--timeline OUT.csv] [--plot OUT.png] [--flag-repeats]
+                               [--timeline OUT.csv] [--plot OUT.png] [--flag-repeats] [--join-repeats]
 python scripts/s2gs_summary.py --history REC.bin [...] [--all-records] [--view ...] [--json] [--fetch]
 ```
 
@@ -175,8 +185,8 @@ directories, `os.pathsep`-separated), `$SC2_BNET_STORE` (fetch store, default `.
 title table, default `./map_titles.json`). `--history` needs a profile-record decoder that is not part of this repository.
 
 Bad input exits with a one-line error and rc 1 (a SRC that is neither a file, a handle nor a SHA; a file that is not a
-summary; an unreadable record); an unknown `--view` and `--timeline` / `--plot` / `--flag-repeats` with `--history`
-are usage errors.
+summary; an unreadable record); an unknown `--view` and `--timeline` / `--plot` / `--flag-repeats` / `--join-repeats`
+with `--history` are usage errors.
 
 - **SRC:** a `.s2gs` path, a summary Cache::Handle (80 hex chars), or a bare SHA-256 (with `--region`, default CN).
 - **Views:**
@@ -191,7 +201,13 @@ are usage errors.
 - **`--plot`:** a PNG with one panel per graph stat (matplotlib; with several files the name gets an `_<i>` suffix).
   Set `MPLCONFIGDIR` to a writable directory when running in a sandbox.
 - **`--flag-repeats`:** lists statistic handles stored more than once, with the samples per slot of each stored
-  instance (`--json`: `repeatedHandles`). Only the last instance is kept; the option restores nothing.
+  instance (`--json`: `repeatedHandles`). Only the last instance is kept, unless `--join-repeats` joins the handle; on
+  its own the option restores nothing.
+- **`--join-repeats`:** appends the samples of a repeated `EVENT` handle per slot in file order (section 1, "Repeated
+  handles"). A handle is joined only if the order number rises strictly over the whole joined list of every slot. If
+  not, or if the handle is not an `EVENT`, the last instance is kept, as by default, and a warning on stderr names the
+  handle and the reason. With `--flag-repeats`, each listed handle also says whether it was joined (`--json`:
+  `joined`, and `reason` when it was not).
 - **Resolving files:** the resolver (`Store` in `bnet_cache.py`) searches the `--cache` directories, the installed
   client's cache when present, and a local download store (client cache layout; `--store`). `bnet_cache.py find`
   searches the same places. Only with `--fetch` does it download missing summaries and string files, SHA-256
