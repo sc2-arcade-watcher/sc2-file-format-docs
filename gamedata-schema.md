@@ -71,14 +71,15 @@ This matches the entry of the Marine:
 
 An entry is an element with the name of its class. `id`, `parent` and `default` are attributes of the entry and not fields. A field is a child
 element with its value in `value`, or an attribute of its owner, as in `<LayoutButtons Face="Move" Type="AbilCmd" Row="0" Column="0"/>`. An element
-of an array can also have `removed`; its effect was not examined. Three rules are easy to miss. Without them a check reports thousands of false
+of a dynamic array can also have `removed="1"`, which takes that element out of the array. Three rules are easy to miss. Without them a check reports thousands of false
 errors.
 
 1. **Parameters.** An entry can have attributes of its own invention, used in its values as `##name##`. Most are declared with
    `<?token id="name"?>`, some are only used. `##id##` is the id of the entry.
 2. **Defaults of a struct.** A struct element directly below the root, such as `<SCost>`, sets the defaults of that struct for all its uses.
 3. **Other names for enum members.** `<const path="CUnit.Collide.index" id="RoachBurrow" value="Land7"/>` makes `RoachBurrow` another name for the
-   member `Land7` in that place. The declaration can be in another file than its use.
+   member `Land7` in that place. The declaration can be in another file than its use. Only `id` is required: without `path` the name holds everywhere,
+   and `type` limits it to values of one type. The client replaces the name in `index` and `value` before it converts or checks the text.
 
 Two smaller ones:
 
@@ -88,6 +89,22 @@ Two smaller ones:
 
 The game's own data sets further defaults: an entry with `default="1"`, such as `<CUnit default="1">`, changes the start values of its class.
 They come on top of the defaults in this file.
+
+## What the client does with wrong data
+
+Read from the client's code. In all these cases it records an error and goes on with the next element. What later happens to the recorded errors
+was not examined.
+
+| In the XML | Effect |
+|---|---|
+| Unknown class, field or index name | the element is skipped |
+| Unknown enum member | the old value stays. Names are case-sensitive, and a number is not accepted instead of a name |
+| Number below `min` or above `max` | the value is set to the limit |
+| Text after a number | the old value stays |
+| Attribute that a field without fields of its own does not know | **the whole element is skipped**, also its correct `value` |
+| `parent` that does not exist | an error |
+
+An unknown attribute of an entry is not an error, because it can be a parameter (rule 1).
 
 ## What the data confirms
 
