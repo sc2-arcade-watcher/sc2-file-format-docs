@@ -49,8 +49,8 @@ enum class errc : std::uint8_t {
     truncated,       // the data ends before the field does, or a count needs more bytes than are left
     bad_magic,
     bad_version,
-    bad_value,       // a value outside its range, or a count that is negative or cannot be computed
-    limit_exceeded,  // a count or string longer than the format allows
+    bad_value,       // a value or count outside the range that the format allows, or a count that cannot be computed
+    limit_exceeded,  // a string longer than its buffer, or more data than a limit allows
     trailing_bytes,  // read() only: data after the end of the format
     not_found,       // sc2/source.hpp only: there is no file with this path
     read_failed,     // sc2/source.hpp only: the file is there but cannot be read

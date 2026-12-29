@@ -4,6 +4,7 @@
 #pragma once
 #include <sc2/format/document_header.hpp>
 #include <sc2/format/map_info.hpp>
+#include <algorithm>
 #include <bit>
 #include <charconv>
 #include <optional>
@@ -25,12 +26,21 @@ struct Dependency {
 };
 
 // One or two parts separated by a comma, each "bnet:<name>/<major>.<minor>/<id>" or "file:<path>". Empty when the text has another form:
-// the client drops such entries. A reference needs exactly two slashes here; the client also checks the path.
+// the client drops such entries. As in the client, a reference without exactly two slashes loses its first piece, a missing version is 0.0
+// and a missing ID 999. The client also checks the path; this function does not.
 inline std::optional<Dependency> parse_dependency(std::string_view s) {
     Dependency d;
     const auto number = [](std::string_view t, auto& out) {
         const auto r = std::from_chars(t.data(), t.data() + t.size(), out);
         return r.ec == std::errc{} && r.ptr == t.data() + t.size();
+    };
+    // The piece before the next separator, which is removed from rest with it. Empty optional at the end of the text.
+    const auto next = [](std::string_view& rest, char separator) -> std::optional<std::string_view> {
+        if (rest.empty()) return std::nullopt;
+        const auto end = rest.find(separator);
+        const std::string_view piece = rest.substr(0, end);
+        rest = end == rest.npos ? std::string_view{} : rest.substr(end + 1);
+        return piece;
     };
     const auto part = [&](std::string_view t) {
         if (t.starts_with("file:")) {
@@ -39,15 +49,22 @@ inline std::optional<Dependency> parse_dependency(std::string_view s) {
         }
         if (!t.starts_with("bnet:")) return false;
         t.remove_prefix(5);
-        const auto a = t.find('/'), b = a == t.npos ? a : t.find('/', a + 1);
-        if (b == t.npos || t.find('/', b + 1) != t.npos) return false;
-        d.name = t.substr(0, a);
-        const std::string_view version = t.substr(a + 1, b - a - 1);
-        const auto dot = version.find('.');
-        return dot != version.npos && number(version.substr(0, dot), d.major) && number(version.substr(dot + 1), d.minor) && number(t.substr(b + 1), d.id);
+        if (std::count(t.begin(), t.end(), '/') != 2) next(t, '/');
+        const auto name = next(t, '/');
+        if (!name) return false;
+        d.name = *name;
+        d.id = 999;
+        auto version = next(t, '/');
+        if (!version) return true;
+        const auto major = next(*version, '.'), minor = next(*version, '.');
+        if (!major || !minor || !number(*major, d.major) || !number(*minor, d.minor)) return false;
+        const auto id = next(t, '/');
+        return !id || number(*id, d.id);
     };
-    const auto comma = s.find(',');
-    if (!part(s.substr(0, comma)) || (comma != s.npos && !part(s.substr(comma + 1)))) return std::nullopt;
+    const auto first = next(s, ',');
+    if (!first || !part(*first)) return std::nullopt;
+    const auto second = next(s, ',');
+    if (second && (!part(*second) || !s.empty())) return std::nullopt;
     return d;
 }
 

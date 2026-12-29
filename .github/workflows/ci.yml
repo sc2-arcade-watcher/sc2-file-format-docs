@@ -39,6 +39,11 @@ jobs:
           cmake -S cmake/consumer-test -B build-consumer -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/sc2-sdk"
           cmake --build build-consumer --parallel 4
           ctest --test-dir build-consumer --output-on-failure
+      - name: Reader tests
+        run: |
+          cmake -S cmake/reader-test -B build-readers -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/sc2-sdk"
+          cmake --build build-readers --parallel 4
+          ctest --test-dir build-readers --output-on-failure
       - name: Examples
         # https://docs.github.com/en/actions/reference/workflows-and-actions/expressions#hashfiles
         if: hashFiles('examples/sc2-inspect/CMakeLists.txt') != ''
@@ -72,6 +77,11 @@ jobs:
           cmake -S cmake/consumer-test -B build-consumer -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/sc2-sdk"
           cmake --build build-consumer --parallel 4
           ctest --test-dir build-consumer --output-on-failure
+      - name: Reader tests
+        run: |
+          cmake -S cmake/reader-test -B build-readers -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/sc2-sdk"
+          cmake --build build-readers --parallel 4
+          ctest --test-dir build-readers --output-on-failure
 
   msvc:
     name: MSVC x64
@@ -94,6 +104,11 @@ jobs:
           cmake -S cmake/consumer-test -B build-consumer -A x64 "-DCMAKE_PREFIX_PATH=${{ runner.temp }}/sc2-sdk"
           cmake --build build-consumer --config Release --parallel 4
           ctest --test-dir build-consumer -C Release --output-on-failure
+      - name: Reader tests
+        run: |
+          cmake -S cmake/reader-test -B build-readers -A x64 "-DCMAKE_PREFIX_PATH=${{ runner.temp }}/sc2-sdk"
+          cmake --build build-readers --config Release --parallel 4
+          ctest --test-dir build-readers -C Release --output-on-failure
       - name: Examples
         if: hashFiles('examples/sc2-inspect/CMakeLists.txt') != ''
         run: |
