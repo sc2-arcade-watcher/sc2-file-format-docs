@@ -4,7 +4,7 @@ File format specifications for files stored inside StarCraft II archives (SC2Map
 
 A partial research publication: findings from reverse engineering of the SC2 client, edited for portability (tooling-specific details such as addresses and internal symbol names are removed). Coverage is selective and grows with interest and available time; no support or release schedule is implied.
 
-> Source: sc2-ida-mcp-setup @ `38477c38ac9b9a3cacd2e34c82c22db2a0b1037b` (private), commit 2531 of 2026-12-29
+> Source: sc2-ida-mcp-setup @ `4c691d391390fd8573b10aba02533642f26ddabf` (private), commit 2538 of 2026-12-29
 
 ---
 
@@ -157,7 +157,7 @@ This information is shared discreetly and in good faith with the StarCraft II mo
 | [include/sc2/frame.hpp](include/sc2/frame.hpp) | Generated frame lanes, guarded phases and fixed-point clock constants as C++17 data (MIT) |
 | [include/sc2/lifecycle.hpp](include/sc2/lifecycle.hpp) | The lifecycle tables as `constexpr` C++17 data, ordering guarantees as `static_assert`s (MIT) |
 | [binary-map.md](binary-map.md) | What the client executable consists of: sections, entropy, share per subsystem, built-in libraries with the kind of evidence, and what is still unknown |
-| [include/sc2/](include/sc2/) | Reference type layouts, one header per domain plus `base.h` and the umbrella `sc2.h`; every size and offset `static_assert`-ed (MIT) |
+| [include/sc2/](include/sc2/) | Reference type layouts, one header per domain plus `base.h` and the umbrella `sc2.h`; every size and offset `static_assert`-ed (MIT). The function prototypes in them are documentation: they name functions inside the game client and cannot be called |
 | [data/domain-graph-96921.json](data/domain-graph-96921.json) | Domain-to-domain call counts and label precision |
 
 ## C++ Readers
@@ -202,7 +202,18 @@ Versions that no real file covers follow the client's reader only.
 | | [ui-animations-96921.json](data/ui-animations-96921.json) | animation classes with their parents | [ui-animation-layer.md](ui-animation-layer.md) |
 | | [ui-text-tags-96921.json](data/ui-text-tags-96921.json) | inline text tags, data reference words, style flags, measured examples | [ui-text-tags.md](ui-text-tags.md) |
 
-**Use with CMake:** `add_subdirectory` or FetchContent, or install it and call `find_package(sc2_sdk)`; then link `sc2::sdk`. [ci.yml](.github/workflows/ci.yml) builds the headers with GCC, Clang, MSVC and for 32 bit.
+**Use with CMake:** `add_subdirectory` or FetchContent, or install it and call `find_package(sc2_sdk)`; then link `sc2::sdk` (C++20). There is no tagged release yet, so pin a commit:
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(sc2_sdk
+  GIT_REPOSITORY https://github.com/sc2-arcade-watcher/sc2-file-format-docs
+  GIT_TAG <full commit hash>)
+FetchContent_MakeAvailable(sc2_sdk)
+target_link_libraries(your_tool PRIVATE sc2::sdk)
+```
+
+[ci.yml](.github/workflows/ci.yml) builds the headers with GCC, Clang, MSVC and for 32 bit.
 
 | Part | What it is |
 |------|------------|
@@ -232,7 +243,7 @@ All scripts are MIT-licensed, standard-library Python unless noted.
 | [scripts/bsn_versioned.py](scripts/bsn_versioned.py) | Versioned codec decode/encode with the bundled schema `data/bsn-versioned-schema-96921.json` |
 | [scripts/sc2_shader_cache_parse.py](scripts/sc2_shader_cache_parse.py) | Shader cache parser and validator |
 | [data/battlelobby/](data/battlelobby/) | `battlelobby_types.py` and per-build JSON schemas (94137, 96883) |
-| [bindings/](bindings/) | Generated Python, Rust and TypeScript decoders for the MNDX root, ENCODING and BLTE record layouts (build 96921); generated from the layout data above, do not edit (MIT) |
+| [bindings/](bindings/) | Generated Python, Rust and TypeScript decoders for the MNDX root, ENCODING and BLTE record layouts (build 96921); from the layout data above, last generated on 2026-12-15 and no longer updated (MIT) |
 
 
 ---
