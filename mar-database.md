@@ -369,7 +369,8 @@ root, I = marisa's builder, not read from the client.
 - **Minimal fixture**: one level (`num_tries` 1), text tail, no next trie, label or weight order, cache of 256 meets every rule
   above. An independent builder rebuilt the whole 98745 root this way (md5 `7e94e3ebe586620d787e904793074bfb`, 22 534 496 B):
   `mar_stream.py` exact, `mar_index_check.py` equal, `mar_ref.py` 0 lookup mismatches and record / name sets equal to the
-  original (D). Still open: the client loading it. `scripts/mar_fixture_gen.py` generates synthetic multi-level fixtures.
+  original (D). The client loads roots with one-level tries built by WhiteoutLib (live, 2026-12-29, S2C 98370 and
+  Global 98745, [mndx-root.md](mndx-root.md)); this exact root has not been tried. `scripts/mar_fixture_gen.py` generates synthetic multi-level fixtures.
 
 ## Functions (5.0.15.96921)
 

@@ -115,6 +115,10 @@ The MAR table and the record table are then read at their absolute offsets, so h
   original record plus a new mod package and the header version and build ids copied from the original, **boots** the pristine
   client offline: the build-parity check passes, the new package loads, and a game created through the local SC2 API uses its unit
   type. A v1 root still fails the check (above).
+- **Live-confirmed (2026-12-29, S2C 98370 and Global 98745):** a root rebuilt the same way, with five files repointed to
+  new content and three files added, boots the unmodified client, which uses the new content. In 98745 the added files were a new mod;
+  in 98370 they were textures in the existing package `mods/core.sc2mod/base.sc2assets`, named by a changed layout and recorded only
+  there, as Blizzard's own files are ([Nested packages](#measured-98745-d)).
 - CascLib (`CascRootFile_MNDX.cpp`) never checks `header_version`. It requires `format_version` 1..2 and reads build ids only
   when `header_version` == 2. So it parses a header version of 3 or more as a 40-B header and rejects a `format_version` above
   2; the client does the reverse on both.
@@ -341,7 +345,11 @@ struct MndxSearcherLease {              // 16 bytes (0x10)
 
 Package names were joined from a third-party extractor's file listing by CKey: 99.63 % of records carry their index's winning package; 11 indexes tie.
 **Nested packages (D, 98745).** Packages nest (a `.sc2map` package contains `enus.sc2data` packages, a campaign's `base.sc2maps`
-contains maps), and a file is recorded once per enclosing package: the 676 007 records give 666 850 distinct case-insensitive full
+contains maps). **Only map containers repeat the files of the packages inside them:** a file in a package below a `.sc2map` or
+`.sc2maps` package is recorded in that package too, under the longer relative path (all files of all 3 057 such package pairs, 11 835
+pairs of records). A file in a package below a `.sc2mod` or `.sc2campaign` has no second record there: `mods/core.sc2mod` holds no
+record at all, and the files of `mods/core.sc2mod/base.sc2assets` are recorded only in that package. 98370 gives the same counts.
+The 676 007 records of 98745 give 666 850 distinct case-insensitive full
 names (`package/path`): 660 371 once, 3 801 twice, 2 678 three times (9 157 surplus records). Every repeated name has one CKey and
 size, and its package paths are prefixes of each other. MAR2 holds exactly one original-case name per distinct full name, so a
 reader attaches case by looking up the lowercased full name in MAR2; CascLib lists MAR2, which is why its listing has 666 850

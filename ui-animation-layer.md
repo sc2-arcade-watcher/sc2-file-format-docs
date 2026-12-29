@@ -26,7 +26,8 @@ keys such as `UI/DescError/MissingName`, `InvalidName`, `InvalidParent`, `ChildA
 `TemplateNotFound`, `TemplateNotCompatible`, `TemplateIdentical`, `MissingAttribute`,
 `AttributeParseError`, `UI/Error/FrameNotFound`, `UI/Error/IncorrectKeyType`,
 `UI/Error/KeyTimeNotZero`). The message includes file, line, column and the offending attribute.
-Check this log first when a custom layout misbehaves.
+Check this log first when a custom layout misbehaves, but a missing `UI.txt` does not prove that
+the layout is correct ([log-files.md](log-files.md#1-log-channels)).
 
 ## 2. `<Animation>`
 

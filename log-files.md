@@ -32,6 +32,8 @@ The defaults and descriptions of the variables are in the [CVar list](cvariable-
 
 **For authors:** layout errors are in `UI.txt`, data and layout XML that does not parse in `XMLAlerts.txt`, script errors in `ScriptError.txt`, missing or broken text in `Text.txt`.
 
+A missing `UI.txt` does not prove that a layout is correct: S2C 98370 wrote none for a login-screen layout with four planted errors (unknown frame type, unknown property, anchor to a missing frame, missing texture). The cause is not known.
+
 `LocalityFail.txt` lists files that the game wanted while their data was not on the computer yet; see [texture-resolution.md](texture-resolution.md#2-lookup-result).
 
 ## 2. Trigger debug output

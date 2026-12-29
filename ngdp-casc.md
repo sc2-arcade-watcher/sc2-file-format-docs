@@ -325,8 +325,8 @@ manifest group): packages under `Campaigns\` or `Mods\` are required (state 2) w
 or mod extension (the mod-root package), or its stem starts with `Base` or `Teen` (unconditional), or equals the text or asset locale;
 `Battle.net\` packages are classified separately (none in the sampled build); everything else is not required. The `Versions.WinArchive`
 folder list is skipped in this mode. No CVar narrows the set beyond the two locales (the `localeiddata` / `localeidassets` CVars): a
-different locale than the previous run requires a different set. In 98370 (D) the stock mod-root packages hold no records and so pass
-trivially.
+different locale than the previous run requires a different set. In 98370 and 98745 (D), 19 of the 276 mod-root
+packages (Core, Liberty, Swarm and Void among them) and all 6 campaign roots hold no records and so pass trivially.
 
 For each required package the check walks **every file** (files under the `Versions` and shader sub-folders of a base-data package are
 skipped) and asks "is this key local" by the root record's content key, with no tier test (a request type that returns no data). It stops
@@ -654,7 +654,8 @@ measured on a client-built store; 2026-12-20). Layouts: [casc-local-store.md](ca
   correctly and none had moved. The client opened the store again and removed the generation 1 files.
 - **Two builds in one store (D, one run):** a full enUS store reduced to 98311 booted offline with the 98311 client; after four blobs
   (60 596 891 bytes) were appended, the 98370 client booted offline from it (first screen after 61 s and 56 s). All 189 781 blobs read back
-  correctly.
+  correctly. A store updated from S2C 98370 to Global 98745 (2026-12-29) ran the 98745 client to the login screen and through a match,
+  with the CDN unreachable. Afterwards no 98370 game data was missing, and the 98370 client started again.
 - **An interrupted build can be resumed (D, 98370):** a store written by WhiteoutLib's `RawStoreWriter`, killed while it wrote the 14th segment
   and then finished, was byte-identical to an uninterrupted build (199 files), and the client booted it offline.
 - **Replacing the content of a shipped file (D, 98370):** a root rebuilt so that the one record of `Mods\Liberty.SC2Mod\Base.SC2Data\GameData\UnitData.xml`
