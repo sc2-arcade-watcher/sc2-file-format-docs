@@ -26,6 +26,13 @@ cmake -S . -B build -DSC2_SDK_WITH_WHITEOUT=ON -DCMAKE_PREFIX_PATH=<prefix>
 
 A project that already builds WhiteoutLib itself needs no installation: the adapter uses its target `whiteout_mpq`. Tested with WhiteoutLib 1.0.0, FernandoS27/WhiteoutLib@19201a76c17533f5b52da3e374eacfad38f8898d.
 
+The test in `test/` writes small archives with WhiteoutLib and reads them back:
+
+```sh
+cmake -S adapters/whiteout/test -B build-whiteout -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=<prefix>
+cmake --build build-whiteout && ctest --test-dir build-whiteout --output-on-failure
+```
+
 ## Licence
 
 This folder is under the [BSD 3-Clause licence](LICENSE) of WhiteoutLib, not under the MIT licence of the SDK: it was written with an AI tool against WhiteoutLib's headers, and WhiteoutLib's `LICENSE-AI.md` counts such code as a derivative work. A program that links it also contains WhiteoutLib and has to reproduce the same notice.

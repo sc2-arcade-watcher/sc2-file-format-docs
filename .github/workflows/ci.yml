@@ -111,3 +111,35 @@ jobs:
       - name: Report the windows.h result
         if: steps.windows_h.outcome == 'failure'
         run: echo "::warning title=windows.h::Some headers do not compile after windows.h without NOMINMAX; see the step 'Headers after windows.h'."
+
+  whiteout:
+    name: WhiteoutLib adapter
+    runs-on: ubuntu-24.04
+    # https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idtimeout-minutes
+    timeout-minutes: 10
+    env:
+      CC: gcc-14
+      CXX: g++-14
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The commit named in adapters/whiteout/README.md. No submodules: the only one, zlib-ng, is used with WHITEOUT_USE_ZLIBNG=ON.
+      # https://github.com/actions/checkout#checkout-multiple-repos-side-by-side
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: FernandoS27/WhiteoutLib
+          ref: 19201a76c17533f5b52da3e374eacfad38f8898d
+          path: WhiteoutLib
+          persist-credentials: false
+      - name: Build and install WhiteoutLib (MPQ only)
+        run: |
+          cmake -S WhiteoutLib -B wbuild -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/whiteout" -DWHITEOUT_ENABLE_MPQ=ON \
+            -DWHITEOUT_ENABLE_CASC=OFF -DWHITEOUT_ENABLE_MODELS=OFF -DWHITEOUT_WEM_CONVERT=OFF -DWHITEOUT_ENABLE_TEXTURES=OFF -DWHITEOUT_TEXTURES_D4=OFF
+          cmake --build wbuild --parallel 4
+          cmake --install wbuild
+      - name: Adapter test
+        run: |
+          cmake -S adapters/whiteout/test -B build-whiteout -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/whiteout"
+          cmake --build build-whiteout --parallel 4
+          ctest --test-dir build-whiteout --output-on-failure
