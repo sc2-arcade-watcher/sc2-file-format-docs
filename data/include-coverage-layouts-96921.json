@@ -342,5 +342,5 @@
    ]
   }
  },
- "note": "Fixed-size on-disk record layouts of the CASC content-lookup formats (MNDX root, ENCODING, BLTE), build 96921. Integers: le_uint is little-endian, be_uint is big-endian, bytes is a raw run. The files under bindings/ are generated from this file."
+ "note": "Fixed-size on-disk record layouts of the CASC content-lookup formats (MNDX root, ENCODING, BLTE), build 96921. Integers: le_uint is little-endian, be_uint is big-endian, bytes is a raw run."
 }
