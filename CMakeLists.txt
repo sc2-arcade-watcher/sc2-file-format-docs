@@ -6,8 +6,28 @@
 #
 # https://cmake.org/cmake/help/latest/command/cmake_minimum_required.html
 cmake_minimum_required(VERSION 3.16...4.1)
+
+# The version is written in one place, include/sc2/version.hpp, and read from there.
+set(sc2_sdk_version_header "${CMAKE_CURRENT_SOURCE_DIR}/include/sc2/version.hpp")
+if(NOT EXISTS "${sc2_sdk_version_header}")
+  message(FATAL_ERROR "sc2_sdk: ${sc2_sdk_version_header} not found; the version is read from it")
+endif()
+foreach(part IN ITEMS MAJOR MINOR PATCH)
+  set(sc2_sdk_define "^#define SC2_SDK_VERSION_${part}[ \t]+([0-9]+)([ \t]|$)")
+  # https://cmake.org/cmake/help/latest/command/file.html#strings
+  file(STRINGS "${sc2_sdk_version_header}" sc2_sdk_line REGEX "${sc2_sdk_define}")
+  # https://cmake.org/cmake/help/latest/command/if.html#matches
+  if(NOT sc2_sdk_line MATCHES "${sc2_sdk_define}")
+    message(FATAL_ERROR "sc2_sdk: no line '#define SC2_SDK_VERSION_${part} <number>' in ${sc2_sdk_version_header}")
+  endif()
+  set(sc2_sdk_version_${part} "${CMAKE_MATCH_1}")
+endforeach()
+# Configure again when the header changes.
+# https://cmake.org/cmake/help/latest/prop_dir/CMAKE_CONFIGURE_DEPENDS.html
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${sc2_sdk_version_header}")
+
 # https://cmake.org/cmake/help/latest/command/project.html
-project(sc2_sdk VERSION 0.1.0 LANGUAGES CXX)
+project(sc2_sdk VERSION ${sc2_sdk_version_MAJOR}.${sc2_sdk_version_MINOR}.${sc2_sdk_version_PATCH} LANGUAGES CXX)
 
 # https://cmake.org/cmake/help/latest/command/option.html
 option(SC2_SDK_BUILD_EXAMPLES "Build the programs in examples/" OFF)

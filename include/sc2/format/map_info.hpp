@@ -63,7 +63,7 @@ struct MapInfoCore {
     std::string loading_music_path;
 };
 template <> inline constexpr std::array<field_info, 46> fields<MapInfoCore>{{
-    {"integrity", 0, 8, "u64", 24, last_version, "check value, see the page"},
+    {"integrity", 0, 8, "u64", 24, last_version, "check value, see https://github.com/sc2-arcade-watcher/sc2-file-format-docs/blob/main/mapinfo.md"},
     {"map_width", no_offset, 4, "u32", 0, last_version, "cells"},
     {"map_height", no_offset, 4, "u32", 0, last_version, "cells"},
     {"small_preview_type", no_offset, 4, "u32", 0, last_version, "2 = the path follows"},
@@ -77,7 +77,7 @@ template <> inline constexpr std::array<field_info, 46> fields<MapInfoCore>{{
     {"fog_mask_style", no_offset, 0, "strz", 0, last_version, ""},
     {"tile_set", no_offset, 0, "strz", 0, last_version, "ID of the terrain tile set"},
     {"", no_offset, 0, "strz", 0, 4, ""},
-    {"bounds_left", no_offset, 4, "i32", 8, 11, "as stored; the client then adds the margins of the default tile set, see the page"},
+    {"bounds_left", no_offset, 4, "i32", 8, 11, "as stored; the client then adds the margins of the default tile set, see https://github.com/sc2-arcade-watcher/sc2-file-format-docs/blob/main/mapinfo.md"},
     {"bounds_bottom", no_offset, 4, "i32", 8, 11, ""},
     {"bounds_right", no_offset, 4, "i32", 8, 11, ""},
     {"bounds_top", no_offset, 4, "i32", 8, 11, ""},
