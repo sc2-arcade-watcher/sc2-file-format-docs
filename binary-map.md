@@ -54,6 +54,7 @@ unknown, so this table and the library table overlap. Writable variables count o
 | Script engine (Galaxy) | 2.4 MB | 3.5% | 5.0% |
 | Game simulation | 1.2 MB | 1.8% | 2.7% |
 | Files, archives and content delivery | 1.2 MB | 1.7% | 2.4% |
+| Fill between functions | 1.0 MB | 1.5% | 2.3% |
 | Game data catalogs and settings | 0.6 MB | 0.9% | 1.3% |
 | Compiler runtime | 0.5 MB | 0.8% | 0.9% |
 | Engine core | 0.5 MB | 0.7% | 1.0% |
@@ -64,7 +65,7 @@ unknown, so this table and the library table overlap. Writable variables count o
 | Input | 0.2 MB | 0.3% | 0.5% |
 | Editor, launcher and external interfaces | 0.2 MB | 0.3% | 0.4% |
 | Audio | 77.8 KB | 0.1% | 0.2% |
-| Unknown | 30.0 MB | 43.5% | 54.8% |
+| Unknown | 29.0 MB | 42.0% | 52.5% |
 | Not described | 7.7 MB | 11.2% | 0.2% |
 | Whole file | 69.0 MB | 100.0% | 100.0% |
 <!-- binmap:end subsystems -->
@@ -134,14 +135,15 @@ Loaded from separate files rather than built in: Direct3D helper libraries, ICU,
 ## What is unknown
 
 <!-- binmap:begin unknown -->
-- Program code: 24.5 MB unknown, 54.8% of that section.
+- Program code: 23.5 MB unknown, 52.5% of that section.
 - Constants: 3.0 MB unknown, 17.0% of that section.
 - Stored variables: 2.3 MB unknown, 90.8% of that section.
-- 15.3% of the unknown program code lies inside the likely range of a listed library.
-- Unexplained stretches over 64 KB in code: 11.1 MB together, the largest 0.5 MB.
+- Unexplained stretches over 64 KB in code (fill included): 11.1 MB together, the largest 0.5 MB.
 - Unexplained stretches over 64 KB in constants: 1.0 MB together, the largest 0.3 MB.
 - Unexplained stretches over 64 KB in variables: 48.3 MB together, the largest 8.4 MB.
 - At start the program reserves a further 67.3 MB of zero-filled memory that the file does not store; most of the unexplained variable space is there.
+
+**Likely library, which is not an ownership assignment:** of the unknown program code, counted here together with the fill that follows it, 15.3% lies inside the likely range of a listed library.
 <!-- binmap:end unknown -->
 
 ## How the numbers were made
