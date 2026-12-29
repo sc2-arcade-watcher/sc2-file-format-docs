@@ -1,6 +1,7 @@
 # Game Data Schema
 
-Observed on S2C 5.0.15.96921 (`SC2.5.0.c`). Counts are for that build.
+Observed on S2C 5.0.15.96921 (`SC2.5.0.c`). Six other S2C clients from 5.0.15.95033 to 5.0.17.98370 have the same schema (95033, 95385, 95556,
+96238, 97426, 98370). Global clients were not examined.
 
 The files `GameData/*.xml` of a map or mod hold the game data: units, abilities, effects and the other **catalogs**. This page describes
 [gamedata-schema-96921.json](data/gamedata-schema-96921.json), a list of everything that the game client accepts there: classes, fields, types,
@@ -121,10 +122,17 @@ The same check finds all of 100 errors that were planted in these files on purpo
 
 Not confirmed by data:
 
-- **Unused parts.** These files use 567 of the 642 classes and 3,844 of the 6,318 fields. For the others there is only the client's word.
-- **Defaults.** No file states them.
+- **Unused parts.** These files use 567 of the 642 classes and 3,844 of the 6,318 fields. The map editor's text files have a label for all 642
+  classes and for 6,310 of the fields, so nearly all unused names have a second source. Their types and limits do not.
+- **Defaults.** No file states them. The map editor of the same version is a separate program and sets the same 5,213 defaults, but it shares its
+  source code with the client.
 - **Text.** The syntax inside text values (filters, terms, expressions) and the targets of links are neither described nor checked.
 - **Meaning.** The file has names and types. What a field does in the game is not part of it.
+
+## Labels and hints
+
+The map editor shows a label for most fields. The texts are in `LocalizedData/Editor/EditorCatalogStrings.txt` of `core.sc2mod`:
+`EDSTR_FIELDNAME_CUnit_LifeMax` is the label of `LifeMax` in `CUnit`, `EDSTR_FIELDHINT_...` a description, which 2,529 fields have.
 
 ## Differences to an XML schema
 
