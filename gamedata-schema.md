@@ -1,0 +1,121 @@
+# Game Data Schema
+
+Observed on S2C 5.0.15.96921 (`SC2.5.0.c`). Counts are for that build.
+
+The files `GameData/*.xml` of a map or mod hold the game data: units, abilities, effects and the other **catalogs**. This page describes
+[gamedata-schema-96921.json](data/gamedata-schema-96921.json), a list of everything that the game client accepts there: classes, fields, types,
+enums, limits and defaults. It comes from the client itself, not from the XML files, so it also has the fields that no Blizzard file uses.
+
+| Content | Count |
+|---|---|
+| Catalogs (`Unit`, `Abil`, ...) | 107 |
+| Classes (`CUnit`, `CAbilMorph`, ...) | 642 |
+| Structs (`SCost`, `SUnitAbilData`, ...) | 786 |
+| Fields | 6,318 |
+| Value types | 971 |
+| Enums, with their members | 700, 7,949 |
+
+## Reading the file
+
+There is one line per field, enum and type. Classes, structs, enums and types are sorted by name, fields keep the client's order.
+
+| List | One item |
+|---|---|
+| `classes` | `name`, `catalog`, `base` (if any) and `fields`. A class is the element of an entry: `<CUnit id="Marine">` |
+| `structs` | the same without `catalog`. A struct is the content of a field |
+| `enums` | `name` and `members` with their numbers. `Unknown` is -1 |
+| `types` | `name` and `kind`: `struct`, `enum`, `flags`, `bool`, `signed`, `unsigned`, `fixed`, `real`, `text`, `fourcc`, `link`, `other` |
+
+Fields of a base class are not repeated: the fields of `CAbilArmMagazine` are its own, those of `CAbilQueueable`, and so on up the chain.
+
+| Key of a field | Meaning |
+|---|---|
+| `type` | a name in `types`; for the kinds `enum` and `struct` also in `enums` and `structs` |
+| `array` | absent: one value. `dynamic`: any number. `fixed`: at most `count`. `enum`: one element per member of the enum in `index`. `flags`: one bit per member of `index` |
+| `index` | the enum whose names stand in `index="..."`. A few arrays give `count` as well, because it differs from the enum |
+| `min`, `max` | limits as text. A few are names of constants instead of numbers |
+| `default` | the value of a new entry before any XML is read, as text; a list for flags. One text for an array holds for every element |
+
+`default` is `null` if it is not known (47 fields). It is absent for a struct, whose own fields have the defaults, and for a dynamic array, which
+starts empty.
+
+## Example
+
+Two fields of `CUnit`:
+
+```json
+{"name": "LifeMax", "type": "CFixed", "min": "1", "max": "500000", "default": "0"}
+{"name": "CostResource", "type": "int32", "array": "enum", "index": "EResourceType", "default": "0"}
+```
+
+and the enum of the second one:
+
+```json
+{"name": "EResourceType", "members": {"Unknown": -1, "Minerals": 0, "Vespene": 1, "Terrazine": 2, "Custom": 3}}
+```
+
+This matches the entry of the Marine:
+
+```xml
+<CUnit id="Marine">
+    <LifeMax value="45"/>
+    <CostResource index="Minerals" value="50"/>
+</CUnit>
+```
+
+- `LifeMax` is one fixed-point number from 1 to 500000. Its default 0 is below the minimum. That is common: the limits are for values in the
+  XML, not for the default.
+- `CostResource` has four numbers. `index` takes a name of `EResourceType` or its number, so `index="0"` is the same element.
+
+## Rules of the XML
+
+An entry is an element with the name of its class. `id`, `parent` and `default` are attributes of the entry and not fields. A field is a child
+element with its value in `value`, or an attribute of its owner, as in `<LayoutButtons Face="Move" Type="AbilCmd" Row="0" Column="0"/>`. An element
+of an array can also have `removed`; its effect was not examined. Three rules are easy to miss. Without them a check reports thousands of false
+errors.
+
+1. **Parameters.** An entry can have attributes of its own invention, used in its values as `##name##`. Most are declared with
+   `<?token id="name"?>`, some are only used. `##id##` is the id of the entry.
+2. **Defaults of a struct.** A struct element directly below the root, such as `<SCost>`, sets the defaults of that struct for all its uses.
+3. **Other names for enum members.** `<const path="CUnit.Collide.index" id="RoachBurrow" value="Land7"/>` makes `RoachBurrow` another name for the
+   member `Land7` in that place. The declaration can be in another file than its use.
+
+Two smaller ones:
+
+- Structs whose name starts with `SAccumulated` hold a number of their own, so they take `value` next to their fields. No other struct does. `min`,
+  `max` and `default` of such a field are for that number.
+- An array of enum values without `index` takes the names of its own type as index. The only case is `PlayerIdObserverColorMap` in `CGameUI`.
+
+The game's own data sets further defaults: an entry with `default="1"`, such as `<CUnit default="1">`, changes the start values of its class.
+They come on top of the defaults in this file.
+
+## What the data confirms
+
+The schema was compared with the XML of 16 mods that ship with the game (1,315 files).
+
+| Checked | Uses | Not in the schema |
+|---|---|---|
+| Names of classes, fields and attributes | 742,764 | 0 |
+| Enum values | 32,937 | 0 |
+| Index names | 80,244 | 1 (`Flying2` for `CUnit.Collide`) |
+| Numbers against `min`, `max` and array size | 106,350 | 0 |
+
+The same check finds all of 100 errors that were planted in these files on purpose.
+
+Not confirmed by data:
+
+- **Unused parts.** These files use 567 of the 642 classes and 3,844 of the 6,318 fields. For the others there is only the client's word.
+- **Defaults.** No file states them.
+- **Text.** The syntax inside text values (filters, terms, expressions) and the targets of links are neither described nor checked.
+- **Meaning.** The file has names and types. What a field does in the game is not part of it.
+
+## Differences to an XML schema
+
+[Catalog.xsd](https://github.com/sc2-arcade-watcher/sc2-xsd) describes the same files for XML editors. The JSON is a different kind of schema:
+
+- An XSD cannot express the rules above: parameters, other names for enum members, and values with `##name##`.
+- The JSON has limits, defaults and the catalog of each class; the XSD has none of them.
+- Elements may come in any order, and an array element is one more element with the same name and another `index`.
+- Compared by content, 1,320 of the 1,428 classes and structs are in both; most of the 108 others are actor messages. Of 14,236 common fields
+  (with inherited ones) 44 have another type; 35 of these are requirement links and 6 only spelled differently. In 194 places the XSD accepts any index name where the client has an enum.
+  Descriptions of fields are only in the XSD.

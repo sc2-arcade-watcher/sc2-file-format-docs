@@ -126,6 +126,7 @@ This information is shared discreetly and in good faith with the StarCraft II mo
 | File | Covers |
 |------|--------|
 | [galaxy-native-catalog.md](galaxy-native-catalog.md) | Galaxy native functions: count, type-signature alphabet, arity/return distributions, categories |
+| [gamedata-schema.md](gamedata-schema.md) | Game data (`GameData/*.xml`): how to read the schema of all catalog classes, rules of the XML, what is confirmed |
 | [ui-text-tags.md](ui-text-tags.md) | Inline text markup (`<c>`, `<s>`, `<d/>`, `<img/>`, `<n/>`, `<k/>`, `<lang>` …): attributes, evaluation, behaviour ledger |
 | [ui-animation-layer.md](ui-animation-layer.md) | SC2Layout `<Animation>` / `<StateGroup>`: elements, controllers, keys, events, state conditions and actions |
 | [ui-desc-tree-architecture.md](ui-desc-tree-architecture.md) | DescTree: layout path resolution, templates, overrides |
@@ -201,6 +202,7 @@ Versions that no real file covers follow the client's reader only.
 | | [ui-frames-96921.json](data/ui-frames-96921.json) | 869 layout frame types: class, parent, properties, child frames, whether only Blizzard layouts may use them | [classes](ui-frame-class-catalog.md), [types](ui-frame-type-catalog.md) |
 | | [ui-animations-96921.json](data/ui-animations-96921.json) | animation classes with their parents | [ui-animation-layer.md](ui-animation-layer.md) |
 | | [ui-text-tags-96921.json](data/ui-text-tags-96921.json) | inline text tags, data reference words, style flags, measured examples | [ui-text-tags.md](ui-text-tags.md) |
+| | [gamedata-schema-96921.json](data/gamedata-schema-96921.json) | game data: 642 classes, 786 structs, 6,318 fields with type, limits and default, 700 enums | [gamedata-schema.md](gamedata-schema.md) |
 
 **Use with CMake:** `add_subdirectory` or FetchContent, or install it and call `find_package(sc2_sdk)`; then link `sc2::sdk` (C++20). There is no tagged release yet, so pin a commit:
 
