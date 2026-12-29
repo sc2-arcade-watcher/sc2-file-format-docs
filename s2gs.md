@@ -120,13 +120,20 @@ files.
 - **Repeated handles in the file.** The client merges nothing when it reads a summary either. The decoder passes every
   instance through the same insert, so a later instance with the same handle replaces the earlier one (last wins)
   before the score-screen list is built (section 4).
+  - **How the client sends a result (CONFIRMED in client code).** It sends the instances in messages of at most 10, and then always one more message with an empty instance
+    list, which carries the player results and the game time. Battle.net stores one list per message (inferred), so an empty list closes a result:
+    all 17,255 results in 17,379 summaries are lists of 10 and a rest; 17,211 are closed by an empty list, also when the count is a multiple of 10
+    (1,773 files), and 44 lack it. The client does not treat the empty list specially when it reads a summary; it reads every list to the end.
   - Current summaries hold each handle once, because the client dedupes before sending: 0 repeats in the 390 summaries above and in 17,274 of
     17,278 more from November and December 2026.
-  - **The other four hold the result twice.** An empty instance list ends a result; in these four, more instance lists follow it and start again from the first
+  - **The other four hold the result twice.** More instance lists follow the empty one and start again from the first
     handle. Two second copies are complete (108 and 151 handles), two stop early (60 of 134, 70 of 151). None of the other files has anything after an
     empty list. Three are 2v2 games, one is 3v3.
-    - The copies are two snapshots of one game (inferred): repeated `EVENT` instances are identical, a few `VALUE` instances differ, with slightly higher totals
-      or graphs that start one sample later in the second copy. What sends the second one is not known.
+    - The second copy is the same game, sent again after one more end-of-game pass. Each pass (CONFIRMED in client code) takes one more graph sample and
+      then thins every player's graph to 32 samples by merging neighbours. The files show exactly that: in the three games with full graphs, every changed
+      graph row lacks just the second sample time and has one more sample at the end. Repeated `EVENT` instances are identical.
+    - Every client sends its own copy, once, when the result of its own player is final (CONFIRMED in client code). Which client sent the second copy, and why Battle.net
+      kept both in these four games, is not known. The client has no code that cuts a copy short.
     - So a repeat is not always a continuation. Appending every instance gives a player up to 128 build-order entries instead of 64.
   - **Reading rule:** take the instance lists up to the first empty one, and join what repeats there in file order. In all nine test files this gives the
     full build order without duplicates. The last instance of a handle, as the client takes it, gives the same count in the doubled files but loses
