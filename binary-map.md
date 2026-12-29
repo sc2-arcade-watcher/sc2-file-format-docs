@@ -48,13 +48,13 @@ unknown, so this table and the library table overlap. Writable variables count o
 <!-- binmap:begin subsystems -->
 | Subsystem | Size | Share of file | Share of the program code |
 | --- | ---: | ---: | ---: |
+| Online services (Battle.net) | 8.0 MB | 11.5% | 15.0% |
 | Tables, headers and resources of the executable format | 7.8 MB | 11.4% | - |
-| Online services (Battle.net) | 7.6 MB | 11.0% | 14.3% |
-| User interface | 7.3 MB | 10.5% | 13.5% |
+| User interface | 7.4 MB | 10.7% | 13.8% |
 | Script engine (Galaxy) | 2.4 MB | 3.5% | 5.0% |
 | Game simulation | 1.2 MB | 1.8% | 2.7% |
-| Files, archives and content delivery | 1.2 MB | 1.7% | 2.4% |
-| Fill between functions | 1.0 MB | 1.5% | 2.3% |
+| Files, archives and content delivery | 1.2 MB | 1.8% | 2.5% |
+| Fill between functions | 0.9 MB | 1.3% | 2.0% |
 | Game data catalogs and settings | 0.6 MB | 0.9% | 1.3% |
 | Compiler runtime | 0.5 MB | 0.8% | 0.9% |
 | Engine core | 0.5 MB | 0.7% | 1.0% |
@@ -64,8 +64,8 @@ unknown, so this table and the library table overlap. Writable variables count o
 | Data shared between subsystems | 0.2 MB | 0.3% | - |
 | Input | 0.2 MB | 0.3% | 0.5% |
 | Editor, launcher and external interfaces | 0.2 MB | 0.3% | 0.4% |
-| Audio | 77.8 KB | 0.1% | 0.2% |
-| Unknown | 29.0 MB | 42.0% | 52.5% |
+| Audio | 77.9 KB | 0.1% | 0.2% |
+| Unknown | 28.6 MB | 41.4% | 51.6% |
 | Not described | 7.7 MB | 11.2% | 0.2% |
 | Whole file | 69.0 MB | 100.0% | 100.0% |
 <!-- binmap:end subsystems -->
@@ -135,15 +135,15 @@ Loaded from separate files rather than built in: Direct3D helper libraries, ICU,
 ## What is unknown
 
 <!-- binmap:begin unknown -->
-- Program code: 23.5 MB unknown, 52.5% of that section.
+- Program code: 23.1 MB unknown, 51.6% of that section.
 - Constants: 3.0 MB unknown, 17.0% of that section.
 - Stored variables: 2.3 MB unknown, 90.8% of that section.
-- Unexplained stretches over 64 KB in code (fill included): 11.1 MB together, the largest 0.5 MB.
+- Unexplained stretches over 64 KB in code (fill included): 10.5 MB together, the largest 0.5 MB.
 - Unexplained stretches over 64 KB in constants: 1.0 MB together, the largest 0.3 MB.
 - Unexplained stretches over 64 KB in variables: 48.3 MB together, the largest 8.4 MB.
 - At start the program reserves a further 67.3 MB of zero-filled memory that the file does not store; most of the unexplained variable space is there.
 
-**Likely library, which is not an ownership assignment:** of the unknown program code, counted here together with the fill that follows it, 15.3% lies inside the likely range of a listed library.
+**Likely library, which is not an ownership assignment:** of the unknown program code, counted here together with the fill that follows it, 15.5% lies inside the likely range of a listed library.
 <!-- binmap:end unknown -->
 
 ## How the numbers were made

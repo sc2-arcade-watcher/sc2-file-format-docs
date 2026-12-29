@@ -1,7 +1,7 @@
 {
  "build": "S2C 5.0.15.96921",
  "license": "CC-BY-4.0",
- "note": "Direct calls from functions of one engine domain into another (caller -> callee), counted over the functions that could be assigned a domain; the runtime library and unassigned functions are left out.",
+ "note": "Direct calls from functions of one engine domain into another (caller -> callee), counted over the functions that could be assigned a domain; the runtime library, unassigned functions and compiler-made cleanup code are left out.",
  "domains": [
   "engine",
   "content",
@@ -21,12 +21,12 @@
   [
    "battlenet",
    "engine",
-   10870
+   11026
   ],
   [
    "ui",
    "engine",
-   10548
+   10549
   ],
   [
    "galaxy",
@@ -36,12 +36,12 @@
   [
    "content",
    "engine",
-   2037
+   2039
   ],
   [
    "ui",
    "battlenet",
-   1858
+   1859
   ],
   [
    "galaxy",
@@ -51,17 +51,17 @@
   [
    "simulation",
    "engine",
-   1537
+   1538
   ],
   [
    "battlenet",
    "content",
-   1291
+   1399
   ],
   [
    "thirdparty",
    "battlenet",
-   1202
+   1229
   ],
   [
    "battlenet",
@@ -69,14 +69,14 @@
    1177
   ],
   [
+   "simulation",
+   "battlenet",
+   928
+  ],
+  [
    "data",
    "engine",
    883
-  ],
-  [
-   "simulation",
-   "battlenet",
-   877
   ],
   [
    "ui",
@@ -96,7 +96,7 @@
   [
    "engine",
    "battlenet",
-   612
+   647
   ],
   [
    "simulation",
@@ -111,7 +111,7 @@
   [
    "content",
    "battlenet",
-   517
+   520
   ],
   [
    "terrain",
@@ -121,7 +121,7 @@
   [
    "battlenet",
    "ui",
-   477
+   478
   ],
   [
    "ui",
@@ -131,7 +131,7 @@
   [
    "thirdparty",
    "engine",
-   456
+   451
   ],
   [
    "input",
@@ -141,7 +141,7 @@
   [
    "editor_ipc",
    "engine",
-   330
+   331
   ],
   [
    "ui",
@@ -164,14 +164,14 @@
    284
   ],
   [
+   "battlenet",
+   "simulation",
+   259
+  ],
+  [
    "data",
    "galaxy",
    257
-  ],
-  [
-   "battlenet",
-   "simulation",
-   256
   ],
   [
    "galaxy",
@@ -195,13 +195,13 @@
   ],
   [
    "editor_ipc",
-   "battlenet",
-   160
+   "content",
+   161
   ],
   [
    "editor_ipc",
-   "content",
-   158
+   "battlenet",
+   161
   ],
   [
    "input",
@@ -214,6 +214,11 @@
    152
   ],
   [
+   "data",
+   "battlenet",
+   146
+  ],
+  [
    "graphics",
    "content",
    140
@@ -222,11 +227,6 @@
    "battlenet",
    "data",
    124
-  ],
-  [
-   "data",
-   "battlenet",
-   120
   ],
   [
    "ui",
@@ -269,13 +269,13 @@
    78
   ],
   [
-   "graphics",
-   "data",
-   75
-  ],
-  [
    "editor_ipc",
    "ui",
+   76
+  ],
+  [
+   "graphics",
+   "data",
    75
   ],
   [
@@ -660,14 +660,14 @@
   ]
  ],
  "label_precision": {
-  "coverage_percent": 35.0,
-  "high_confidence_coverage_percent": 32.6,
+  "coverage_percent": 44.1,
+  "high_confidence_coverage_percent": 41.5,
   "functions": 229476,
   "single_function_holdout_percent": {
    "address_locality": 99.0,
    "data_reference": 96.7,
    "class_table": 95.7,
-   "callers": 87.8
+   "callers": 88.4
   },
   "block_holdout_percent": {
    "locality_dataref_class_table": 94.8,

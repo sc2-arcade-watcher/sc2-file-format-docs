@@ -37,15 +37,16 @@ The C runtime and compiler support code, Windows types, and the client's protect
 ## How functions were assigned to domains
 
 Each function gets a domain from evidence, strongest first: its own name scope, a source-file path it references, the
-runtime-library signature, the class of every virtual-method table it sits in, the named table that refers to it, its
+runtime-library signature, the function it belongs to (exception handlers and cleanup code that the compiler splits off),
+the class of every virtual-method table it sits in, the named table that refers to it, its
 neighbours in the binary (the linker keeps each object file contiguous, so a function between two agreeing neighbours
 inherits their domain), and its callers. Functions without reliable evidence stay unassigned instead of guessed.
 
 | Measure | Result |
 |---|---|
 | Functions | 229,476 |
-| Assigned | 35.0 % (32.6 % from the strongest signals alone) |
-| Single-function holdout (hide one known label, predict it) | neighbours 99.0 %, referring table 96.7 %, class table 95.7 %, callers 87.8 % |
+| Assigned | 44.1 % (41.5 % from the strongest signals alone) |
+| Single-function holdout (hide one known label, predict it) | neighbours 99.0 %, referring table 96.7 %, class table 95.7 %, callers 88.4 % |
 | Block holdout (120 runs of 200 consecutive functions hidden, full multi-pass fill, ten samples pooled) | without callers 94.8 %, with callers 92.1 % |
 
 The block holdout is the realistic test for unnamed regions of the binary. A wider neighbour window looked good one
@@ -53,26 +54,27 @@ function at a time but fell to about 72 % on blocks, so it is not used.
 
 ## Dependencies between domains
 
-Direct calls from one domain into another (caller → callee), counted over assigned functions; the heaviest edges:
+Direct calls from one domain into another (caller → callee), counted over assigned functions and without
+compiler-made cleanup code; the heaviest edges:
 
 ```mermaid
 flowchart LR
-  battlenet -->|10870| engine
-  ui -->|10548| engine
+  battlenet -->|11026| engine
+  ui -->|10549| engine
   galaxy -->|7312| engine
-  content -->|2037| engine
-  ui -->|1858| battlenet
+  content -->|2039| engine
+  ui -->|1859| battlenet
   galaxy -->|1677| simulation
-  simulation -->|1537| engine
-  battlenet -->|1291| content
-  thirdparty -->|1202| battlenet
+  simulation -->|1538| engine
+  battlenet -->|1399| content
+  thirdparty -->|1229| battlenet
   battlenet -->|1177| thirdparty
+  simulation -->|928| battlenet
   data -->|883| engine
-  simulation -->|877| battlenet
   ui -->|788| simulation
   graphics -->|771| engine
   galaxy -->|659| ui
-  engine -->|612| battlenet
+  engine -->|647| battlenet
 ```
 
 `engine` is the sink of every subsystem. `battlenet ↔ thirdparty` is the bundled Battle.net SDK. The full matrix is in
