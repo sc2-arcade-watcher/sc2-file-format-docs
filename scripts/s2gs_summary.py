@@ -27,6 +27,10 @@ player's recent games; each game is joined with its summary (`Game.summary` = th
 first: date, type (`gameFilterId`), result, point / MMR deltas, map title, players. Games
 whose summary is not local are still listed from the record alone (add --fetch to download them).
 
+Repeated statistic handles: a later instance with the same handle replaces the earlier one, as the 96921 client does
+(s2gs.md section 1). `--flag-repeats` lists such handles with the samples per slot of each stored instance; it restores
+nothing.
+
 Score-value labels (`--gamedata`): every built-in definition may carry `m_uniqueTag`, the FourCC `UniqueTag` of a
 `CScoreValue*` entry in the game data (`ScoreValueData.xml`), named by GameStrings `ScoreValue/Name/<id>`. Co-op rows
 have no usable text of their own (ALLIED COMMANDERS rows all resolve to the tab title; the commander-stat template has
@@ -43,7 +47,7 @@ usage:
   python s2gs_summary.py SRC [...] [--view summary|score|build|all] [--stats N] [--json]
                                  [--cache DIR ...] [--fetch] [--region CN] [--locale enUS,zhCN] [--maps FILE]
                                  [--gamedata DIR]
-                                 [--timeline OUT.csv] [--plot OUT.png]
+                                 [--timeline OUT.csv] [--plot OUT.png] [--flag-repeats]
   python s2gs_summary.py --history REC.bin [...] [--fetch] [--view ...] [--json]
   python s2gs_summary.py --selftest
 examples:
@@ -277,7 +281,8 @@ def map_label(a):
 
 
 def analyze(roots, strings):
-    """Decoded $roots -> {header, players, defs, children, values} (the data every view uses)."""
+    """Decoded $roots -> {header, players, defs, children, values} (the data every view uses). A repeated statistic
+    handle keeps its last instance (the client's rule); "repeatedHandles" records every instance's sample counts."""
     data = roots[0]["value"]
     ws = data.get("m_workingSet") or {}
     end = data.get("m_endTime")
@@ -302,6 +307,7 @@ def analyze(roots, strings):
                                "commander": game.get("m_commander"),
                                "result": RESULT.get(rc, rc) if part else next(iter(role), None)})
     defs, children, values = {}, collections.defaultdict(list), {}
+    stored = collections.defaultdict(list)       # handle -> one {slot: sample count} per instance, in file order
     for r in roots[1:]:
         if r["$type"].endswith("DefinitionListContainer"):
             for de in r["value"].get("m_definitionList") or []:
@@ -312,7 +318,9 @@ def analyze(roots, strings):
                     children[_key(c["m_handle"])].append((c.get("m_orderHint") or 0, k))
         elif r["$type"].endswith("InstanceListContainer"):
             for inst in r["value"].get("m_instanceList") or []:
-                values[_key(inst["m_handle"])] = {s: v for s, v in enumerate(inst.get("m_values") or []) if v}
+                k = _key(inst["m_handle"])
+                values[k] = {s: v for s, v in enumerate(inst.get("m_values") or []) if v}    # last wins
+                stored[k].append({s: len(v) for s, v in values[k].items()})
     for k, nm in STATIC_ROW_NAMES.items():
         if k in defs and not defs[k]["name"] and not defs[k]["tag"]:
             defs[k]["name"], defs[k]["labelFrom"] = nm, "layout"
@@ -325,6 +333,8 @@ def analyze(roots, strings):
         out["titleFallbackSlot"] = i - 1
     out["defs"], out["values"] = defs, values
     out["undefinedValueKeys"] = sorted(list(k) for k in values if k not in defs)
+    out["repeatedHandles"] = [{"handle": list(k), "name": defs.get(k, {}).get("name"), "samples": n}
+                              for k, n in sorted(stored.items()) if len(n) > 1]
     out["children"] = {k: [c for _, c in sorted(v)] for k, v in children.items()}
     return out
 
@@ -489,7 +499,7 @@ def decode_summary(path):
     return roots
 
 
-def text_report(name, a, views, n):
+def text_report(name, a, views, n, flag_repeats=False):
     print("%s  %s  %s  speed %s  simulationTime %s s" % (name, a["endTimeUtc"], map_label(a), a["speed"], a["simulationTime"]))
     for p in a["players"]:
         print("  slot %-2d %-8s %-18s %-5s %-9s%s" % (p["slot"], p["kind"], p["toon"] or "-", p["race"] or "-", p["result"],
@@ -515,6 +525,11 @@ def text_report(name, a, views, n):
         len(a["defs"]), named, sum(1 for d in a["defs"].values() if d["custom"]),
         "; values without a definition: %s" % " ".join("%d/%d" % tuple(k) for k in a["undefinedValueKeys"])
         if a.get("undefinedValueKeys") else ""))
+    if flag_repeats:
+        for r in a["repeatedHandles"]:
+            print("  repeated handle %d/%d (%s): %d instances, samples per slot %s; only the last is kept" % (
+                tuple(r["handle"]) + (r["name"] or "?", len(r["samples"]),
+                                      " then ".join(fmt(x) or "none" for x in r["samples"]))))
 
 
 def selftest():
@@ -619,6 +634,19 @@ def selftest():
         d(999, 43, "VALUE", None)]}}], st)
     assert xp["defs"][(999, 43)]["name"] == "Main Objective XP"
     assert _int(-12.0) == -12 and _int(None) is None and _int(2.5) == 2.5
+    # a handle stored twice (32 samples, then 1; the 2012 chunk cut, s2gs.md section 1): the last instance replaces the first
+    inst = lambda n: {"m_handle": {"m_nameSpace": 999, "m_id": 500}, "m_values": [[{"m_value": n, "m_time": i} for i in range(n)]]}  # noqa: E731
+    twice = analyze([roots[0], roots[1], {"$type": "Battlenet::Result::InstanceListContainer",
+                                          "value": {"m_instanceList": [inst(32), inst(1)]}}], st)
+    assert len(twice["values"][(999, 500)][0]) == 1 and len(view_build(twice)[0]) == 1
+    assert twice["repeatedHandles"] == [{"handle": [999, 500], "name": "Marine", "samples": [{0: 32}, {0: 1}]}]
+    assert a["repeatedHandles"] == []
+    import contextlib, io  # noqa: E401
+    for flag in (False, True):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            text_report("twice", twice, {"build"}, 10, flag_repeats=flag)
+        assert ("repeated handle 999/500 (Marine)" in buf.getvalue()) is flag, buf.getvalue()
     print("selftest: OK")
     return 0
 
@@ -713,6 +741,7 @@ def main(argv):
     ap.add_argument("--history", nargs="+", metavar="REC", help="GameHistory record files (1049): list their games")
     ap.add_argument("--all-records", action="store_true", help="--history: also list records whose games repeat an earlier record")
     ap.add_argument("--no-decode-cache", action="store_true", help="do not read / write the decode cache (default ~/.cache/sc2-s2gs-decoded, or $SC2_S2GS_DECODE_CACHE)")
+    ap.add_argument("--flag-repeats", action="store_true", help="list statistic handles stored more than once")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args(argv)
     if a.selftest:
@@ -724,8 +753,8 @@ def main(argv):
     views = set(VIEWS) if a.view == "all" else set(a.view.split(","))
     if views - set(VIEWS):
         ap.error("--view: unknown %s (use %s or all)" % (",".join(sorted(views - set(VIEWS))), ",".join(VIEWS)))
-    if a.history and (a.timeline or a.plot):
-        ap.error("--timeline / --plot work on SRC files, not with --history")
+    if a.history and (a.timeline or a.plot or a.flag_repeats):
+        ap.error("--timeline / --plot / --flag-repeats work on SRC files, not with --history")
     if a.gamedata and not gamedata_root(a.gamedata) == a.gamedata:
         print("--gamedata %s: no mods/liberty.sc2mod there; using %s" % (a.gamedata, gamedata_root(a.gamedata) or "none"),
               file=sys.stderr)
@@ -784,9 +813,11 @@ def main(argv):
                                                                    "simulationTime", "players", "undefinedValueKeys")},
                               "top": view_top(an, a.stats), "score": view_score(an),
                               "build": view_build(an), "graphs": {k: {s: v for s, v in p.items()} for k, p in graphs.items()},
-                              "unresolvedStringFiles": len(strings.missing)}, ensure_ascii=False, default=str))
+                              "unresolvedStringFiles": len(strings.missing),
+                              **({"repeatedHandles": an["repeatedHandles"]} if a.flag_repeats else {})},
+                             ensure_ascii=False, default=str))
         else:
-            text_report(name, an, views, a.stats)
+            text_report(name, an, views, a.stats, a.flag_repeats)
             if strings.missing:
                 print("  %d string file(s) not available%s" % (len(strings.missing), "" if a.fetch else " (add --fetch)"))
     if store.fetched:

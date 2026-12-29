@@ -139,7 +139,7 @@ files.
   - `s2gs1.s2gs` (issue #7) has `{999, 16777328}` twice, with 32 samples and then 1. This is the same chunk cut,
     kept unmerged. From reading its code, the 96921 client would show 1 entry for that unit (not yet checked
     in-game). `scripts/s2gs_summary.py` replaces in the same way, so it matches what the client shows, not the build
-    that was played.
+    that was played. `--flag-repeats` lists such handles (section 2).
 - **Event keys:** `{999, 0x01000000 | unit catalog index}` and `{999, 0x02000000 | upgrade catalog index}`. Every
   EVENT definition in the corpus has one of these two prefixes (148,537 unit + 101,427 upgrade definitions over 352
   summaries).
@@ -166,7 +166,7 @@ files.
 python scripts/s2gs_summary.py SRC [...] [--view summary|score|build|all] [--stats N] [--json]
                                [--cache DIR ...] [--no-default-caches] [--fetch] [--store DIR] [--region CN]
                                [--locale enUS,zhCN] [--maps FILE] [--gamedata DIR]
-                               [--timeline OUT.csv] [--plot OUT.png]
+                               [--timeline OUT.csv] [--plot OUT.png] [--flag-repeats]
 python scripts/s2gs_summary.py --history REC.bin [...] [--all-records] [--view ...] [--json] [--fetch]
 ```
 
@@ -175,7 +175,8 @@ directories, `os.pathsep`-separated), `$SC2_BNET_STORE` (fetch store, default `.
 title table, default `./map_titles.json`). `--history` needs a profile-record decoder that is not part of this repository.
 
 Bad input exits with a one-line error and rc 1 (a SRC that is neither a file, a handle nor a SHA; a file that is not a
-summary; an unreadable record); an unknown `--view` and `--timeline` / `--plot` with `--history` are usage errors.
+summary; an unreadable record); an unknown `--view` and `--timeline` / `--plot` / `--flag-repeats` with `--history`
+are usage errors.
 
 - **SRC:** a `.s2gs` path, a summary Cache::Handle (80 hex chars), or a bare SHA-256 (with `--region`, default CN).
 - **Views:**
@@ -189,6 +190,8 @@ summary; an unreadable record); an unknown `--view` and `--timeline` / `--plot` 
 - **`--timeline`:** the graph series as CSV (`file,stat,slot,time,value`).
 - **`--plot`:** a PNG with one panel per graph stat (matplotlib; with several files the name gets an `_<i>` suffix).
   Set `MPLCONFIGDIR` to a writable directory when running in a sandbox.
+- **`--flag-repeats`:** lists statistic handles stored more than once, with the samples per slot of each stored
+  instance (`--json`: `repeatedHandles`). Only the last instance is kept; the option restores nothing.
 - **Resolving files:** the resolver (`Store` in `bnet_cache.py`) searches the `--cache` directories, the installed
   client's cache when present, and a local download store (client cache layout; `--store`). `bnet_cache.py find`
   searches the same places. Only with `--fetch` does it download missing summaries and string files, SHA-256
