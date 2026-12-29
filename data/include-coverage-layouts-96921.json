@@ -176,6 +176,578 @@
     }
    ]
   },
+  "LocalHeader": {
+   "size": 30,
+   "fields": [
+    {
+     "name": "ekey_reversed",
+     "off": 0,
+     "size": 16,
+     "kind": "bytes"
+    },
+    {
+     "name": "size",
+     "off": 16,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "flags",
+     "off": 20,
+     "size": 1,
+     "kind": "le_uint"
+    },
+    {
+     "name": "zero",
+     "off": 21,
+     "size": 1,
+     "kind": "le_uint"
+    },
+    {
+     "name": "hash",
+     "off": 22,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "fold",
+     "off": 26,
+     "size": 4,
+     "kind": "bytes"
+    }
+   ]
+  },
+  "MPQAttributesHeader": {
+   "size": 8,
+   "fields": [
+    {
+     "name": "version",
+     "off": 0,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "flags",
+     "off": 4,
+     "size": 4,
+     "kind": "le_uint"
+    }
+   ]
+  },
+  "MPQBetHeader": {
+   "size": 76,
+   "fields": [
+    {
+     "name": "table_size",
+     "off": 0,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "entry_count",
+     "off": 4,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "writer_flags",
+     "off": 8,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "entry_bits",
+     "off": 12,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "offset_pos",
+     "off": 16,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "file_size_pos",
+     "off": 20,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "compressed_size_pos",
+     "off": 24,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "flag_index_pos",
+     "off": 28,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "unused_pos",
+     "off": 32,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "offset_bits",
+     "off": 36,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "file_size_bits",
+     "off": 40,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "compressed_size_bits",
+     "off": 44,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "flag_index_bits",
+     "off": 48,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "unused_bits",
+     "off": 52,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "name_hash_bits_total",
+     "off": 56,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "name_hash_bits_extra",
+     "off": 60,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "name_hash_bits",
+     "off": 64,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "name_hash_array_size",
+     "off": 68,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "flag_count",
+     "off": 72,
+     "size": 4,
+     "kind": "le_uint"
+    }
+   ]
+  },
+  "MPQBlockEntry": {
+   "size": 16,
+   "fields": [
+    {
+     "name": "file_offset",
+     "off": 0,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "compressed_size",
+     "off": 4,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "file_size",
+     "off": 8,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "flags",
+     "off": 12,
+     "size": 4,
+     "kind": "le_uint"
+    }
+   ]
+  },
+  "MPQExtTableHeader": {
+   "size": 12,
+   "fields": [
+    {
+     "name": "magic",
+     "off": 0,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "version",
+     "off": 4,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "data_size",
+     "off": 8,
+     "size": 4,
+     "kind": "le_uint"
+    }
+   ]
+  },
+  "MPQHashEntry": {
+   "size": 16,
+   "fields": [
+    {
+     "name": "name_hash_a",
+     "off": 0,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "name_hash_b",
+     "off": 4,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "locale",
+     "off": 8,
+     "size": 2,
+     "kind": "le_uint"
+    },
+    {
+     "name": "platform",
+     "off": 10,
+     "size": 1,
+     "kind": "le_uint"
+    },
+    {
+     "name": "flags",
+     "off": 11,
+     "size": 1,
+     "kind": "le_uint"
+    },
+    {
+     "name": "block_index",
+     "off": 12,
+     "size": 4,
+     "kind": "le_uint"
+    }
+   ]
+  },
+  "MPQHeader": {
+   "size": 32,
+   "fields": [
+    {
+     "name": "magic",
+     "off": 0,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "header_size",
+     "off": 4,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "archive_size",
+     "off": 8,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "format_version",
+     "off": 12,
+     "size": 2,
+     "kind": "le_uint"
+    },
+    {
+     "name": "sector_size_shift",
+     "off": 14,
+     "size": 2,
+     "kind": "le_uint"
+    },
+    {
+     "name": "hash_table_offset",
+     "off": 16,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "block_table_offset",
+     "off": 20,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "hash_table_count",
+     "off": 24,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "block_table_count",
+     "off": 28,
+     "size": 4,
+     "kind": "le_uint"
+    }
+   ]
+  },
+  "MPQHeaderV4": {
+   "size": 208,
+   "fields": [
+    {
+     "name": "magic",
+     "off": 0,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "header_size",
+     "off": 4,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "archive_size",
+     "off": 8,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "format_version",
+     "off": 12,
+     "size": 2,
+     "kind": "le_uint"
+    },
+    {
+     "name": "sector_size_shift",
+     "off": 14,
+     "size": 2,
+     "kind": "le_uint"
+    },
+    {
+     "name": "hash_table_offset",
+     "off": 16,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "block_table_offset",
+     "off": 20,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "hash_table_count",
+     "off": 24,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "block_table_count",
+     "off": 28,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "hi_block_table_offset",
+     "off": 32,
+     "size": 8,
+     "kind": "le_uint"
+    },
+    {
+     "name": "hash_table_offset_hi",
+     "off": 40,
+     "size": 2,
+     "kind": "le_uint"
+    },
+    {
+     "name": "block_table_offset_hi",
+     "off": 42,
+     "size": 2,
+     "kind": "le_uint"
+    },
+    {
+     "name": "archive_size64",
+     "off": 44,
+     "size": 8,
+     "kind": "le_uint"
+    },
+    {
+     "name": "bet_table_offset",
+     "off": 52,
+     "size": 8,
+     "kind": "le_uint"
+    },
+    {
+     "name": "het_table_offset",
+     "off": 60,
+     "size": 8,
+     "kind": "le_uint"
+    },
+    {
+     "name": "hash_table_size",
+     "off": 68,
+     "size": 8,
+     "kind": "le_uint"
+    },
+    {
+     "name": "block_table_size",
+     "off": 76,
+     "size": 8,
+     "kind": "le_uint"
+    },
+    {
+     "name": "hi_block_table_size",
+     "off": 84,
+     "size": 8,
+     "kind": "le_uint"
+    },
+    {
+     "name": "het_table_size",
+     "off": 92,
+     "size": 8,
+     "kind": "le_uint"
+    },
+    {
+     "name": "bet_table_size",
+     "off": 100,
+     "size": 8,
+     "kind": "le_uint"
+    },
+    {
+     "name": "raw_chunk_size",
+     "off": 108,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "md5_block_table",
+     "off": 112,
+     "size": 16,
+     "kind": "bytes"
+    },
+    {
+     "name": "md5_hash_table",
+     "off": 128,
+     "size": 16,
+     "kind": "bytes"
+    },
+    {
+     "name": "md5_hi_block_table",
+     "off": 144,
+     "size": 16,
+     "kind": "bytes"
+    },
+    {
+     "name": "md5_bet_table",
+     "off": 160,
+     "size": 16,
+     "kind": "bytes"
+    },
+    {
+     "name": "md5_het_table",
+     "off": 176,
+     "size": 16,
+     "kind": "bytes"
+    },
+    {
+     "name": "md5_header",
+     "off": 192,
+     "size": 16,
+     "kind": "bytes"
+    }
+   ]
+  },
+  "MPQHetHeader": {
+   "size": 32,
+   "fields": [
+    {
+     "name": "table_size",
+     "off": 0,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "entry_count",
+     "off": 4,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "slot_count",
+     "off": 8,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "hash_bits",
+     "off": 12,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "index_bits_total",
+     "off": 16,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "index_bits_extra",
+     "off": 20,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "index_bits",
+     "off": 24,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "index_array_size",
+     "off": 28,
+     "size": 4,
+     "kind": "le_uint"
+    }
+   ]
+  },
+  "MPQUserDataHeader": {
+   "size": 12,
+   "fields": [
+    {
+     "name": "magic",
+     "off": 0,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "user_data_size",
+     "off": 4,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "header_offset",
+     "off": 8,
+     "size": 4,
+     "kind": "le_uint"
+    }
+   ]
+  },
   "MndxHeader": {
    "size": 48,
    "fields": [
@@ -340,7 +912,146 @@
      "kind": "le_uint"
     }
    ]
+  },
+  "PaintedLayerHeader": {
+   "size": 16,
+   "fields": [
+    {
+     "name": "bounds_min_x",
+     "off": 0,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "bounds_min_y",
+     "off": 4,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "bounds_max_x",
+     "off": 8,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "bounds_max_y",
+     "off": 12,
+     "size": 4,
+     "kind": "le_uint"
+    }
+   ]
+  },
+  "ZpmC_Header": {
+   "size": 16,
+   "fields": [
+    {
+     "name": "magic",
+     "off": 0,
+     "size": 4,
+     "kind": "bytes"
+    },
+    {
+     "name": "version",
+     "off": 4,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "uncompressedSize",
+     "off": 8,
+     "size": 8,
+     "kind": "le_uint"
+    }
+   ]
+  },
+  "t3FluffDoodadHeader": {
+   "size": 24,
+   "fields": [
+    {
+     "name": "magic",
+     "off": 0,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "version",
+     "off": 4,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "padding",
+     "off": 8,
+     "size": 16,
+     "kind": "bytes"
+    }
+   ]
+  },
+  "t3HardTileHeader": {
+   "size": 24,
+   "fields": [
+    {
+     "name": "magic",
+     "off": 0,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "version",
+     "off": 4,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "padding",
+     "off": 8,
+     "size": 16,
+     "kind": "bytes"
+    }
+   ]
+  },
+  "t3TextureMasksHeader": {
+   "size": 64,
+   "fields": [
+    {
+     "name": "magic",
+     "off": 0,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "version",
+     "off": 4,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "reserved",
+     "off": 8,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "width",
+     "off": 12,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "height",
+     "off": 16,
+     "size": 4,
+     "kind": "le_uint"
+    },
+    {
+     "name": "padding",
+     "off": 20,
+     "size": 44,
+     "kind": "bytes"
+    }
+   ]
   }
  },
- "note": "Fixed-size on-disk record layouts of the CASC content-lookup formats (MNDX root, ENCODING, BLTE), build 96921. Integers: le_uint is little-endian, be_uint is big-endian, bytes is a raw run."
+ "note": "Fixed-size on-disk record layouts of the CASC content-lookup formats (MNDX root, ENCODING, BLTE, local store), MPQ archives, versioned containers and some terrain file headers, build 96921. Integers: le_uint is little-endian, be_uint is big-endian, bytes is a raw run."
 }

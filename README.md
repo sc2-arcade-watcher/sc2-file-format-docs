@@ -35,7 +35,7 @@ This information is shared discreetly and in good faith with the StarCraft II mo
 | [mndx-root.md](mndx-root.md) | MNDX root (the SC2 / Heroes CASC root manifest): header, MAR table, 24 B records (package index, **6-bit download tier**, last-in-group), groups, nested packages, game path normalization (260 B truncation, one trailing separator), package-list order, function catalog and in-memory root / iterator types, measured counts |
 | [mar-database.md](mar-database.md) | MAR name databases: **marisa-trie 0.2 `LoudsTrie` serializations with a `MAR\0` header** (verified with the stock library), stream grammar, marisa / CascLib name crosswalk, exact lookup and reversed next-trie matching, rank / select, rules for building a MAR, function catalog and in-memory database / searcher types |
 | [mndx-evidence.md](mndx-evidence.md) | Historic test matrix: every MNDX root found (388: SC2 root builds 38215–98745, Heroes 39153–89754), checked by an independent reader, a sample by the spec-only readers and stock marisa-trie; links to copies of roots the CDN no longer serves |
-| [data/include-coverage-layouts-96921.json](data/include-coverage-layouts-96921.json) | Fixed-size on-disk record layouts of the MNDX root, ENCODING and BLTE formats (build 96921): struct names, field offsets, sizes and kinds |
+| [data/include-coverage-layouts-96921.json](data/include-coverage-layouts-96921.json) | Fixed-size on-disk record layouts of the MNDX root, ENCODING, BLTE and local store formats, MPQ archives, versioned containers and some terrain file headers (build 96921): struct names, field offsets, sizes and kinds |
 
 ## Product & Dependency
 
