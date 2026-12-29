@@ -39,6 +39,11 @@ jobs:
           cmake -S cmake/consumer-test -B build-consumer -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/sc2-sdk"
           cmake --build build-consumer --parallel 4
           ctest --test-dir build-consumer --output-on-failure
+      - name: Battle.net file readers
+        run: |
+          cmake -S cmake/bsn-test -B build-bsn -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/sc2-sdk"
+          cmake --build build-bsn --parallel 2
+          ctest --test-dir build-bsn --output-on-failure
       - name: Reader tests
         run: |
           cmake -S cmake/reader-test -B build-readers -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/sc2-sdk"
@@ -66,7 +71,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y g++-multilib
-      - name: Every header of include/sc2/format on its own
+      - name: Every header of include/sc2/format and include/sc2/bsn on its own
         run: |
           cmake -S cmake/header-check -B build-headers
           cmake --build build-headers --parallel 4
@@ -77,6 +82,11 @@ jobs:
           cmake -S cmake/consumer-test -B build-consumer -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/sc2-sdk"
           cmake --build build-consumer --parallel 4
           ctest --test-dir build-consumer --output-on-failure
+      - name: Battle.net file readers
+        run: |
+          cmake -S cmake/bsn-test -B build-bsn -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/sc2-sdk"
+          cmake --build build-bsn --parallel 2
+          ctest --test-dir build-bsn --output-on-failure
       - name: Reader tests
         run: |
           cmake -S cmake/reader-test -B build-readers -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/sc2-sdk"
@@ -104,6 +114,11 @@ jobs:
           cmake -S cmake/consumer-test -B build-consumer -A x64 "-DCMAKE_PREFIX_PATH=${{ runner.temp }}/sc2-sdk"
           cmake --build build-consumer --config Release --parallel 4
           ctest --test-dir build-consumer -C Release --output-on-failure
+      - name: Battle.net file readers
+        run: |
+          cmake -S cmake/bsn-test -B build-bsn -A x64 "-DCMAKE_PREFIX_PATH=${{ runner.temp }}/sc2-sdk"
+          cmake --build build-bsn --config Release --parallel 2
+          ctest --test-dir build-bsn -C Release --output-on-failure
       - name: Reader tests
         run: |
           cmake -S cmake/reader-test -B build-readers -A x64 "-DCMAKE_PREFIX_PATH=${{ runner.temp }}/sc2-sdk"

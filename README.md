@@ -192,6 +192,39 @@ if (!map) report(map.err().code, map.err().offset, map.err().field);
 
 Versions that no real file covers follow the client's reader only.
 
+### Battle.net files
+
+Readers for the files that Battle.net stores for games, maps and queues, in the encoding of [bsn-versioned.md](bsn-versioned.md). They are generated from the
+[message schema](data/bsn-versioned-schema-96921.json) of client build 96921. [bsn/types.hpp](include/sc2/bsn/types.hpp) has the types of all four, so the readers can be used together.
+
+| File type | Holds | Call | Result | Checked against [bsn_versioned.py](scripts/bsn_versioned.py) |
+|-----------|-------|------|--------|------|
+| `.s2gs` | [summary of a game](s2gs.md): map, players, results, statistics | [read_s2gs](include/sc2/bsn/s2gs.hpp), after `unpack` | `summary`, `definitions`, `players`, `instances` | 2,783 files |
+| `.s2mh` | header of a published map: names, variants, lobby attributes, dependencies | [read_s2mh](include/sc2/bsn/s2mh.hpp) | `header` | 7,507 files |
+| `.s2mi` | short information about a published map | [read_s2mi](include/sc2/bsn/s2mi.hpp) | `info` | 1,309 files |
+| `.s2qh` | header of a matchmaking queue: team size, tags, map pool | [read_s2qh](include/sc2/bsn/s2qh.hpp) | `header` | 236 files |
+
+```cpp
+const auto raw = sc2::bsn::unpack(file);  // <sc2/bsn/inflate.hpp>; file: std::span<const std::byte>
+if (!raw) return;                         // raw.err(): code, offset, field
+const auto game = sc2::bsn::read_s2gs(*raw);  // <sc2/bsn/s2gs.hpp>
+if (!game) return;
+for (const auto& p : *game->summary.player_list) {
+    const auto* part = p.role->as_participant();  // null for an observer
+    if (!part || !p.player_object->player_object_type->as_player() || !p.actual_race || !part->result_code) continue;
+    std::printf("%s %s\n", p.actual_race.get()->str().c_str(), sc2::bsn::enum_name(*part->result_code.get()).data());  // Terr WIN
+}
+```
+
+- **Missing fields.** Older files lack fields. `if (f)` asks for a value; `f.absent()` tells that the file does not hold the field. A number is read with `f.value_or(x)`, `f.get()` or `f == x`,
+  so a missing one is never 0 by accident. Lists, text and records can be used directly (`*f`, `f->`): without a value they are empty.
+- **Unknown fields** are skipped. `unknown` counts them and lists the first 64 with type, tag and offset. The real name of a map's author (`m_authorRealName`) is treated the same way: these readers do not expose it.
+- **Limits.** Values outside the client's limits are an error, as in the client; `{.client_limits = false}` keeps them. `max_memory` (64 MB) bounds the decoded data in any case.
+- What the page leaves open (a flag byte above 1, a handle of another length) is kept and listed in `irregular`.
+- Texts such as the map title are references into string files of the depot; see [bsn-versioned.md](bsn-versioned.md).
+
+### Catalogs and build
+
 **Catalogs:** the same tables for C++ (constant arrays, no start-up cost) and as JSON.
 
 | C++ | JSON | Holds | Page |

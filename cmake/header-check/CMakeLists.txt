@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Compiles every header of include/sc2 on its own: the type headers (*.h) as C++17, the others (*.hpp) as C++20.
 # Then links two files that both include everything, which finds definitions that are not inline.
-# A 32-bit build checks include/sc2/format only: the type headers describe the x86-64 client.
+# A 32-bit build checks include/sc2/format and include/sc2/bsn only: the type headers describe the x86-64 client.
 #
 #     cmake -S cmake/header-check -B build-headers && cmake --build build-headers
 #
@@ -30,7 +30,7 @@ endif()
 file(GLOB_RECURSE headers CONFIGURE_DEPENDS RELATIVE "${SC2_HEADER_ROOT}"
   "${SC2_HEADER_ROOT}/sc2/*.h" "${SC2_HEADER_ROOT}/sc2/*.hpp")
 if(CMAKE_SIZEOF_VOID_P EQUAL 4)
-  list(FILTER headers INCLUDE REGEX "^sc2/format/")
+  list(FILTER headers INCLUDE REGEX "^sc2/(format|bsn)/")
 endif()
 if(NOT headers)
   message(FATAL_ERROR "No headers found under ${SC2_HEADER_ROOT}/sc2")
