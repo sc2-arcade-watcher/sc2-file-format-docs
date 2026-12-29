@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 362" width="760" height="362" role="img" aria-labelledby="t d">
+<title id="t">Build-order entries of one player, read in three ways</title>
+<desc id="d">Only reading up to the empty list with chunks joined is right for all four: s2gs1, 2012 64, 64, 32; 3v3, 2026 64, 128, 64; 2v2, 2026 64, 108, 64; 2v2, 2026 33, 59, 33.</desc>
+<style>
+text{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:12px;fill:#191919}
+.title{font-size:15px;font-weight:600}
+.dim{fill:#5c5c5c}
+.n{font-size:11px;text-anchor:middle}
+.card{fill:#ffffff;stroke:#c2c2c2}
+.first{fill:#cce3fd;stroke:#1b64be}
+.again{fill:#fbd9c6;stroke:#b8470f}
+.empty{fill:none;stroke:#191919;stroke-width:1.5;stroke-dasharray:3 2}
+.b1{fill:#257de0}.b2{fill:#f47230}.b3{fill:#00b894}
+.rule{stroke:#d9d9d9}
+.plate{fill:#ffffff}
+.mark{stroke:#5c5c5c;stroke-dasharray:4 3}
+@media (prefers-color-scheme: dark){
+text{fill:#efefef}
+.dim{fill:#a8a8a8}
+.card{fill:#191919;stroke:#474747}
+.first{fill:#173d66;stroke:#6aabf1}
+.again{fill:#5c2c13;stroke:#ee8a55}
+.empty{stroke:#efefef}
+.b1{fill:#338ced}.b2{fill:#e76624}.b3{fill:#00a888}
+.rule{stroke:#3a3a3a}
+.plate{fill:#191919}
+.mark{stroke:#a8a8a8}
+}
+</style>
+<rect x="0.5" y="0.5" width="759" height="361" rx="6" class="card"/>
+<text x="16" y="26" class="title">Build-order entries of one player, read in three ways</text>
+<rect x="16" y="40" width="12" height="12" rx="2" class="b1"></rect>
+<text x="34" y="50">up to the empty list, chunks joined</text>
+<rect x="272.5" y="40" width="12" height="12" rx="2" class="b2"></rect>
+<text x="290.5" y="50">every instance appended</text>
+<rect x="453.4" y="40" width="12" height="12" rx="2" class="b3"></rect>
+<text x="471.4" y="50">last instance of a handle</text>
+<line x1="444.8" y1="70" x2="444.8" y2="334" class="mark"/>
+<text x="16" y="96">s2gs1, 2012</text>
+<text x="16" y="112" class="dim">chunks</text>
+<rect x="176" y="76" width="268.8" height="15" rx="3" class="b1"><title>up to the empty list, chunks joined: 64 entries</title></rect>
+<rect x="447.8" y="76" width="20" height="15" rx="2" class="plate"></rect>
+<text x="450.8" y="88">64</text>
+<rect x="176" y="93" width="268.8" height="15" rx="3" class="b2"><title>every instance appended: 64 entries</title></rect>
+<rect x="447.8" y="93" width="20" height="15" rx="2" class="plate"></rect>
+<text x="450.8" y="105">64</text>
+<rect x="176" y="110" width="134.4" height="15" rx="3" class="b3"><title>last instance of a handle: 32 entries</title></rect>
+<rect x="313.4" y="110" width="20" height="15" rx="2" class="plate"></rect>
+<text x="316.4" y="122">32</text>
+<text x="16" y="162">3v3, 2026</text>
+<text x="16" y="178" class="dim">stored twice</text>
+<rect x="176" y="142" width="268.8" height="15" rx="3" class="b1"><title>up to the empty list, chunks joined: 64 entries</title></rect>
+<rect x="447.8" y="142" width="20" height="15" rx="2" class="plate"></rect>
+<text x="450.8" y="154">64</text>
+<rect x="176" y="159" width="537.6" height="15" rx="3" class="b2"><title>every instance appended: 128 entries</title></rect>
+<rect x="716.6" y="159" width="27" height="15" rx="2" class="plate"></rect>
+<text x="719.6" y="171">128</text>
+<rect x="176" y="176" width="268.8" height="15" rx="3" class="b3"><title>last instance of a handle: 64 entries</title></rect>
+<rect x="447.8" y="176" width="20" height="15" rx="2" class="plate"></rect>
+<text x="450.8" y="188">64</text>
+<text x="16" y="228">2v2, 2026</text>
+<text x="16" y="244" class="dim">stored twice in part</text>
+<rect x="176" y="208" width="268.8" height="15" rx="3" class="b1"><title>up to the empty list, chunks joined: 64 entries</title></rect>
+<rect x="447.8" y="208" width="20" height="15" rx="2" class="plate"></rect>
+<text x="450.8" y="220">64</text>
+<rect x="176" y="225" width="453.6" height="15" rx="3" class="b2"><title>every instance appended: 108 entries</title></rect>
+<rect x="632.6" y="225" width="27" height="15" rx="2" class="plate"></rect>
+<text x="635.6" y="237">108</text>
+<rect x="176" y="242" width="268.8" height="15" rx="3" class="b3"><title>last instance of a handle: 64 entries</title></rect>
+<rect x="447.8" y="242" width="20" height="15" rx="2" class="plate"></rect>
+<text x="450.8" y="254">64</text>
+<text x="16" y="294">2v2, 2026</text>
+<text x="16" y="310" class="dim">stored twice in part</text>
+<rect x="176" y="274" width="138.6" height="15" rx="3" class="b1"><title>up to the empty list, chunks joined: 33 entries</title></rect>
+<rect x="317.6" y="274" width="20" height="15" rx="2" class="plate"></rect>
+<text x="320.6" y="286">33</text>
+<rect x="176" y="291" width="247.8" height="15" rx="3" class="b2"><title>every instance appended: 59 entries</title></rect>
+<rect x="426.8" y="291" width="20" height="15" rx="2" class="plate"></rect>
+<text x="429.8" y="303">59</text>
+<rect x="176" y="308" width="138.6" height="15" rx="3" class="b3"><title>last instance of a handle: 33 entries</title></rect>
+<rect x="317.6" y="308" width="20" height="15" rx="2" class="plate"></rect>
+<text x="320.6" y="320">33</text>
+<line x1="176" y1="70" x2="176" y2="328" class="rule"/>
+<text x="444.8" y="348" class="dim" text-anchor="middle">64: most entries the client stores per player</text>
+</svg>

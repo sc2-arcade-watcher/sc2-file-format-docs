@@ -1,0 +1,198 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 792 322" width="792" height="322" role="img" aria-labelledby="t d">
+<title id="t">Instance lists of four .s2gs files</title>
+<desc id="d">In the 2012 file one instance is repeated and there is no empty list. In the two files of 2026 an empty list is followed by lists that repeat the handles from the start.</desc>
+<style>
+text{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:12px;fill:#191919}
+.title{font-size:15px;font-weight:600}
+.dim{fill:#5c5c5c}
+.n{font-size:11px;text-anchor:middle}
+.card{fill:#ffffff;stroke:#c2c2c2}
+.first{fill:#cce3fd;stroke:#1b64be}
+.again{fill:#fbd9c6;stroke:#b8470f}
+.empty{fill:none;stroke:#191919;stroke-width:1.5;stroke-dasharray:3 2}
+.b1{fill:#257de0}.b2{fill:#f47230}.b3{fill:#00b894}
+.rule{stroke:#d9d9d9}
+.plate{fill:#ffffff}
+.mark{stroke:#5c5c5c;stroke-dasharray:4 3}
+@media (prefers-color-scheme: dark){
+text{fill:#efefef}
+.dim{fill:#a8a8a8}
+.card{fill:#191919;stroke:#474747}
+.first{fill:#173d66;stroke:#6aabf1}
+.again{fill:#5c2c13;stroke:#ee8a55}
+.empty{stroke:#efefef}
+.b1{fill:#338ced}.b2{fill:#e76624}.b3{fill:#00a888}
+.rule{stroke:#3a3a3a}
+.plate{fill:#191919}
+.mark{stroke:#a8a8a8}
+}
+</style>
+<rect x="0.5" y="0.5" width="791" height="321" rx="6" class="card"/>
+<text x="16" y="26" class="title">Instance lists of four .s2gs files</text>
+<text x="16" y="45" class="dim">One box per instance list, in file order, with its number of instances.</text>
+<rect x="16" y="56" width="16" height="14" rx="2" class="first"></rect>
+<text x="38" y="67">handles not seen before</text>
+<rect x="196" y="56" width="16" height="14" rx="2" class="again"></rect>
+<text x="218" y="67">handles seen before</text>
+<rect x="356" y="56" width="16" height="14" rx="2" class="empty"></rect>
+<text x="378" y="67">empty list</text>
+<text x="16" y="98">s2gs1, 2012: the third list starts by continuing the last instance of the second</text>
+<rect x="16" y="106" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="26.5" y="122" class="n">10</text>
+<rect x="38.6" y="106" width="21" height="24" rx="2" class="first"><title>4 instances, 0 repeated</title></rect>
+<text x="49.1" y="122" class="n">4</text>
+<rect x="61.2" y="106" width="21" height="24" rx="2" class="first"><title>10 instances, 1 repeated</title></rect>
+<rect x="61.2" y="106" width="5" height="24" rx="2" class="again"></rect>
+<text x="73.7" y="122" class="n">10</text>
+<rect x="83.8" y="106" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="94.3" y="122" class="n">10</text>
+<rect x="106.4" y="106" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="116.9" y="122" class="n">10</text>
+<rect x="129" y="106" width="21" height="24" rx="2" class="first"><title>1 instances, 0 repeated</title></rect>
+<text x="139.5" y="122" class="n">1</text>
+<text x="16" y="158">lotv, 2019: every handle once</text>
+<rect x="16" y="166" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="26.5" y="182" class="n">10</text>
+<rect x="38.6" y="166" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="49.1" y="182" class="n">10</text>
+<rect x="61.2" y="166" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="71.7" y="182" class="n">10</text>
+<rect x="83.8" y="166" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="94.3" y="182" class="n">10</text>
+<rect x="106.4" y="166" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="116.9" y="182" class="n">10</text>
+<rect x="129" y="166" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="139.5" y="182" class="n">10</text>
+<rect x="151.6" y="166" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="162.1" y="182" class="n">10</text>
+<rect x="174.2" y="166" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="184.7" y="182" class="n">10</text>
+<rect x="196.8" y="166" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="207.3" y="182" class="n">10</text>
+<rect x="219.4" y="166" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="229.9" y="182" class="n">10</text>
+<rect x="242" y="166" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="252.5" y="182" class="n">10</text>
+<rect x="264.6" y="166" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="275.1" y="182" class="n">10</text>
+<rect x="287.2" y="166" width="21" height="24" rx="2" class="first"><title>8 instances, 0 repeated</title></rect>
+<text x="297.7" y="182" class="n">8</text>
+<rect x="309.8" y="166" width="21" height="24" rx="2" class="empty"><title>0 instances, 0 repeated</title></rect>
+<text x="320.3" y="182" class="n">0</text>
+<text x="16" y="218">3v3, December 2026: complete second copy</text>
+<rect x="16" y="226" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="26.5" y="242" class="n">10</text>
+<rect x="38.6" y="226" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="49.1" y="242" class="n">10</text>
+<rect x="61.2" y="226" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="71.7" y="242" class="n">10</text>
+<rect x="83.8" y="226" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="94.3" y="242" class="n">10</text>
+<rect x="106.4" y="226" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="116.9" y="242" class="n">10</text>
+<rect x="129" y="226" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="139.5" y="242" class="n">10</text>
+<rect x="151.6" y="226" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="162.1" y="242" class="n">10</text>
+<rect x="174.2" y="226" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="184.7" y="242" class="n">10</text>
+<rect x="196.8" y="226" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="207.3" y="242" class="n">10</text>
+<rect x="219.4" y="226" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="229.9" y="242" class="n">10</text>
+<rect x="242" y="226" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="252.5" y="242" class="n">10</text>
+<rect x="264.6" y="226" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="275.1" y="242" class="n">10</text>
+<rect x="287.2" y="226" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="297.7" y="242" class="n">10</text>
+<rect x="309.8" y="226" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="320.3" y="242" class="n">10</text>
+<rect x="332.4" y="226" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="342.9" y="242" class="n">10</text>
+<rect x="355" y="226" width="21" height="24" rx="2" class="first"><title>1 instances, 0 repeated</title></rect>
+<text x="365.5" y="242" class="n">1</text>
+<rect x="377.6" y="226" width="21" height="24" rx="2" class="empty"><title>0 instances, 0 repeated</title></rect>
+<text x="388.1" y="242" class="n">0</text>
+<rect x="400.2" y="226" width="21" height="24" rx="2" class="again"><title>10 instances, 10 repeated</title></rect>
+<text x="410.7" y="242" class="n">10</text>
+<rect x="422.8" y="226" width="21" height="24" rx="2" class="again"><title>10 instances, 10 repeated</title></rect>
+<text x="433.3" y="242" class="n">10</text>
+<rect x="445.4" y="226" width="21" height="24" rx="2" class="again"><title>10 instances, 10 repeated</title></rect>
+<text x="455.9" y="242" class="n">10</text>
+<rect x="468" y="226" width="21" height="24" rx="2" class="again"><title>10 instances, 10 repeated</title></rect>
+<text x="478.5" y="242" class="n">10</text>
+<rect x="490.6" y="226" width="21" height="24" rx="2" class="again"><title>10 instances, 10 repeated</title></rect>
+<text x="501.1" y="242" class="n">10</text>
+<rect x="513.2" y="226" width="21" height="24" rx="2" class="again"><title>10 instances, 10 repeated</title></rect>
+<text x="523.7" y="242" class="n">10</text>
+<rect x="535.8" y="226" width="21" height="24" rx="2" class="again"><title>10 instances, 10 repeated</title></rect>
+<text x="546.3" y="242" class="n">10</text>
+<rect x="558.4" y="226" width="21" height="24" rx="2" class="again"><title>10 instances, 10 repeated</title></rect>
+<text x="568.9" y="242" class="n">10</text>
+<rect x="581" y="226" width="21" height="24" rx="2" class="again"><title>10 instances, 10 repeated</title></rect>
+<text x="591.5" y="242" class="n">10</text>
+<rect x="603.6" y="226" width="21" height="24" rx="2" class="again"><title>10 instances, 10 repeated</title></rect>
+<text x="614.1" y="242" class="n">10</text>
+<rect x="626.2" y="226" width="21" height="24" rx="2" class="again"><title>10 instances, 10 repeated</title></rect>
+<text x="636.7" y="242" class="n">10</text>
+<rect x="648.8" y="226" width="21" height="24" rx="2" class="again"><title>10 instances, 10 repeated</title></rect>
+<text x="659.3" y="242" class="n">10</text>
+<rect x="671.4" y="226" width="21" height="24" rx="2" class="again"><title>10 instances, 10 repeated</title></rect>
+<text x="681.9" y="242" class="n">10</text>
+<rect x="694" y="226" width="21" height="24" rx="2" class="again"><title>10 instances, 10 repeated</title></rect>
+<text x="704.5" y="242" class="n">10</text>
+<rect x="716.6" y="226" width="21" height="24" rx="2" class="again"><title>10 instances, 10 repeated</title></rect>
+<text x="727.1" y="242" class="n">10</text>
+<rect x="739.2" y="226" width="21" height="24" rx="2" class="again"><title>1 instances, 1 repeated</title></rect>
+<text x="749.7" y="242" class="n">1</text>
+<text x="16" y="278">2v2, December 2026: second copy stops early</text>
+<rect x="16" y="286" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="26.5" y="302" class="n">10</text>
+<rect x="38.6" y="286" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="49.1" y="302" class="n">10</text>
+<rect x="61.2" y="286" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="71.7" y="302" class="n">10</text>
+<rect x="83.8" y="286" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="94.3" y="302" class="n">10</text>
+<rect x="106.4" y="286" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="116.9" y="302" class="n">10</text>
+<rect x="129" y="286" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="139.5" y="302" class="n">10</text>
+<rect x="151.6" y="286" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="162.1" y="302" class="n">10</text>
+<rect x="174.2" y="286" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="184.7" y="302" class="n">10</text>
+<rect x="196.8" y="286" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="207.3" y="302" class="n">10</text>
+<rect x="219.4" y="286" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="229.9" y="302" class="n">10</text>
+<rect x="242" y="286" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="252.5" y="302" class="n">10</text>
+<rect x="264.6" y="286" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="275.1" y="302" class="n">10</text>
+<rect x="287.2" y="286" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="297.7" y="302" class="n">10</text>
+<rect x="309.8" y="286" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="320.3" y="302" class="n">10</text>
+<rect x="332.4" y="286" width="21" height="24" rx="2" class="first"><title>10 instances, 0 repeated</title></rect>
+<text x="342.9" y="302" class="n">10</text>
+<rect x="355" y="286" width="21" height="24" rx="2" class="first"><title>1 instances, 0 repeated</title></rect>
+<text x="365.5" y="302" class="n">1</text>
+<rect x="377.6" y="286" width="21" height="24" rx="2" class="empty"><title>0 instances, 0 repeated</title></rect>
+<text x="388.1" y="302" class="n">0</text>
+<rect x="400.2" y="286" width="21" height="24" rx="2" class="again"><title>10 instances, 10 repeated</title></rect>
+<text x="410.7" y="302" class="n">10</text>
+<rect x="422.8" y="286" width="21" height="24" rx="2" class="again"><title>10 instances, 10 repeated</title></rect>
+<text x="433.3" y="302" class="n">10</text>
+<rect x="445.4" y="286" width="21" height="24" rx="2" class="again"><title>10 instances, 10 repeated</title></rect>
+<text x="455.9" y="302" class="n">10</text>
+<rect x="468" y="286" width="21" height="24" rx="2" class="again"><title>10 instances, 10 repeated</title></rect>
+<text x="478.5" y="302" class="n">10</text>
+<rect x="490.6" y="286" width="21" height="24" rx="2" class="again"><title>10 instances, 10 repeated</title></rect>
+<text x="501.1" y="302" class="n">10</text>
+<rect x="513.2" y="286" width="21" height="24" rx="2" class="again"><title>10 instances, 10 repeated</title></rect>
+<text x="523.7" y="302" class="n">10</text>
+<rect x="535.8" y="286" width="21" height="24" rx="2" class="again"><title>10 instances, 10 repeated</title></rect>
+<text x="546.3" y="302" class="n">10</text>
+</svg>

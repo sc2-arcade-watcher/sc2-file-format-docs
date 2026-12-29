@@ -120,15 +120,21 @@ files.
 - **Repeated handles in the file.** The client merges nothing when it reads a summary either. The decoder passes every
   instance through the same insert, so a later instance with the same handle replaces the earlier one (last wins)
   before the score-screen list is built (section 4).
-  - Current summaries hold each handle once, because the client dedupes before sending: 0 repeats in the 390 summaries above and in 16,685 of
-    16,689 more from November and December 2026.
+  - Current summaries hold each handle once, because the client dedupes before sending: 0 repeats in the 390 summaries above and in 17,274 of
+    17,278 more from November and December 2026.
   - **The other four hold the result twice.** An empty instance list ends a result; in these four, more instance lists follow it and start again from the first
     handle. Two second copies are complete (108 and 151 handles), two stop early (60 of 134, 70 of 151). None of the other files has anything after an
     empty list. Three are 2v2 games, one is 3v3.
-    - The copies are two snapshots of one game (inferred): `EVENT` instances are identical, a few `VALUE` instances differ, with slightly higher totals
+    - The copies are two snapshots of one game (inferred): repeated `EVENT` instances are identical, a few `VALUE` instances differ, with slightly higher totals
       or graphs that start one sample later in the second copy. What sends the second one is not known.
-    - So a repeat is not always a continuation: joining these copies doubles the build order (128 entries instead of 64). Split the lists at the empty one
-      first; within one copy no handle repeats.
+    - So a repeat is not always a continuation. Appending every instance gives a player up to 128 build-order entries instead of 64.
+  - **Reading rule:** take the instance lists up to the first empty one, and join what repeats there in file order. In all nine test files this gives the
+    full build order without duplicates. The last instance of a handle, as the client takes it, gives the same count in the doubled files but loses
+    32 or more entries in the files of 2012 and 2013.
+
+    ![Instance lists of four files. In the 2012 file one instance continues the one before it. In the two files of 2026 an empty list is followed by the same handles again.](img/s2gs/repeats-layout.svg)
+
+    ![Build-order entries of one player in four files: up to the empty list with chunks joined 64, 64, 64, 33; every instance appended 64, 128, 108, 59; last instance 32, 64, 64, 33.](img/s2gs/repeats-entries.svg)
   - **Era.** The five sc2reader fixtures (ggtracker/sc2reader@382b19359d9031ffbc1efe3cda211c8a91fabd09 `test_s2gs/`) and
     the summaries above:
 
