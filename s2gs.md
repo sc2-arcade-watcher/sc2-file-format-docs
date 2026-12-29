@@ -130,7 +130,7 @@ files.
     - So a repeat is not always a continuation. Appending every instance gives a player up to 128 build-order entries instead of 64.
   - **Reading rule:** take the instance lists up to the first empty one, and join what repeats there in file order. In all nine test files this gives the
     full build order without duplicates. The last instance of a handle, as the client takes it, gives the same count in the doubled files but loses
-    32 or more entries in the files of 2012 and 2013.
+    32 entries of a player in each file of 2012 and 2013.
 
     ![Instance lists of four files. In the 2012 file one instance continues the one before it. In the two files of 2026 an empty list is followed by the same handles again.](img/s2gs/repeats-layout.svg)
 
