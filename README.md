@@ -127,6 +127,7 @@ This information is shared discreetly and in good faith with the StarCraft II mo
 |------|--------|
 | [galaxy-native-catalog.md](galaxy-native-catalog.md) | Galaxy native functions: count, type-signature alphabet, arity/return distributions, categories |
 | [gamedata-schema.md](gamedata-schema.md) | Game data (`GameData/*.xml`): how to read the schema of all catalog classes, rules of the XML, what is confirmed |
+| [gamedata-check.md](gamedata-check.md) | Checking the game data of a map or mod: use, kinds of findings, false alarms measured on the game's own data, comparison with the XSD |
 | [ui-text-tags.md](ui-text-tags.md) | Inline text markup (`<c>`, `<s>`, `<d/>`, `<img/>`, `<n/>`, `<k/>`, `<lang>` …): attributes, evaluation, behaviour ledger |
 | [ui-animation-layer.md](ui-animation-layer.md) | SC2Layout `<Animation>` / `<StateGroup>`: elements, controllers, keys, events, state conditions and actions |
 | [ui-desc-tree-architecture.md](ui-desc-tree-architecture.md) | DescTree: layout path resolution, templates, overrides |
@@ -266,6 +267,7 @@ All scripts are MIT-licensed, standard-library Python unless noted.
 | [scripts/sc2_editor_ipc.py](scripts/sc2_editor_ipc.py) | Game↔Editor IPC driver (Windows; `selftest` anywhere); mutating commands need `--unsafe` |
 | [scripts/sc2_clientapi.py](scripts/sc2_clientapi.py) | Read-only poller for the `-clientapi` `/game` and `/ui` endpoints |
 | [scripts/s2gs_summary.py](scripts/s2gs_summary.py) | `.s2gs` reader: players, build order, score tabs, graph CSV/PNG (matplotlib optional) |
+| [scripts/gamedata_check.py](scripts/gamedata_check.py) | Game-data validator for map makers: unknown names, wrong values, duplicate ids, broken XML in `GameData/*.xml`, with file, line and suggestion ([page](gamedata-check.md)) |
 | [scripts/mar_stream.py](scripts/mar_stream.py) | MAR stream parser from the grammar alone; requires byte-exact consumption of every MAR in an MNDX root |
 | [scripts/mar_index_check.py](scripts/mar_index_check.py) | Rebuilds every rank / select index of every MAR bit vector and compares with the stored arrays |
 | [scripts/mar_ref.py](scripts/mar_ref.py) | Reference MNDX reader: enumerates every MAR, runs the client's exact lookup on every key, expands records; compares two roots or a listing |

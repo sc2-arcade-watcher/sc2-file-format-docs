@@ -66,21 +66,22 @@ This matches the entry of the Marine:
 
 - `LifeMax` is one fixed-point number from 1 to 500000. Its default 0 is below the minimum. That is common: the limits are for values in the
   XML, not for the default.
-- `CostResource` has four numbers. `index` takes a name of `EResourceType` or its number, so `index="0"` is the same element.
+- `CostResource` has four numbers. `index` takes a name of `EResourceType` or its number (the client tries the name first), so `index="0"` is the same element.
 
 ## Rules of the XML
 
 An entry is an element with the name of its class. `id`, `parent` and `default` are attributes of the entry and not fields. A field is a child
 element with its value in `value`, or an attribute of its owner, as in `<LayoutButtons Face="Move" Type="AbilCmd" Row="0" Column="0"/>`. An element
-of a dynamic array can also have `removed="1"`, which takes that element out of the array. Three rules are easy to miss. Without them a check reports thousands of false
-errors.
+of an array can also have `removed="1"`, which takes that element out of the array. The client allows it for all dynamic arrays and for some fixed ones,
+such as `CUnit.AbilArray`. Three rules are easy to miss. Without them a check reports thousands of false errors.
 
 1. **Parameters.** An entry can have attributes of its own invention, used in its values as `##name##`. Most are declared with
    `<?token id="name"?>`, some are only used. `##id##` is the id of the entry.
 2. **Defaults of a struct.** A struct element directly below the root, such as `<SCost>`, sets the defaults of that struct for all its uses.
-3. **Other names for enum members.** `<const path="CUnit.Collide.index" id="RoachBurrow" value="Land7"/>` makes `RoachBurrow` another name for the
-   member `Land7` in that place. The declaration can be in another file than its use. Only `id` is required: without `path` the name holds everywhere,
-   and `type` limits it to values of one type. The client replaces the name in `index` and `value` before it converts or checks the text.
+3. **Other names.** `<const path="CUnit.Collide.index" id="RoachBurrow" value="Land7"/>` makes `RoachBurrow` another name for the member `Land7` in
+   that place. A path without `.index` does the same for values: `<const path="CModel.SquibTypeDefault" id="Stone" value="Rock"/>`. Only `id` is required:
+   without `path` the name holds everywhere, and `type` limits it to values of one type. The declaration can be in another file than its use. The client
+   replaces the name in `index` and `value` before it converts or checks the text.
 
 Two smaller ones:
 
@@ -118,7 +119,8 @@ The schema was compared with the XML of 16 mods that ship with the game (1,315 f
 | Index names | 80,244 | 1 (`Flying2` for `CUnit.Collide`) |
 | Numbers against `min`, `max` and array size | 106,350 | 0 |
 
-The same check finds all of 100 errors that were planted in these files on purpose.
+The same check finds all of 100 errors that were planted in these files on purpose. [gamedata_check.py](scripts/gamedata_check.py) checks your own map or
+mod in this way, see [gamedata-check.md](gamedata-check.md).
 
 Not confirmed by data:
 
@@ -136,11 +138,10 @@ The map editor shows a label for most fields. The texts are in `LocalizedData/Ed
 
 ## Differences to an XML schema
 
-[Catalog.xsd](https://github.com/sc2-arcade-watcher/sc2-xsd) describes the same files for XML editors. The JSON is a different kind of schema:
+[Catalog.xsd](https://github.com/sc2-arcade-watcher/sc2-xsd) describes the same files for XML editors. In December 2026 it was corrected with this JSON: classes,
+structs, enums, index names and limits now agree. The JSON is a different kind of schema:
 
-- An XSD cannot express the rules above: parameters, other names for enum members, and values with `##name##`.
-- The JSON has limits, defaults and the catalog of each class; the XSD has none of them.
+- An XSD cannot express the rules above completely: it accepts any `##name##`, and it does not know names that a map declares with `<const>`.
+- The JSON has the catalog of each class and the defaults as data; the XSD has defaults and limits as text in its descriptions.
 - Elements may come in any order, and an array element is one more element with the same name and another `index`.
-- Compared by content, 1,320 of the 1,428 classes and structs are in both; most of the 108 others are actor messages. Of 14,236 common fields
-  (with inherited ones) 44 have another type; 35 of these are requirement links and 6 only spelled differently. In 194 places the XSD accepts any index name where the client has an enum.
-  Descriptions of fields are only in the XSD.
+- Descriptions of fields are only in the XSD.
