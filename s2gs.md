@@ -31,12 +31,17 @@ Ten rules for a reader. The details are in the sections named on the right.
 | 7 | Sort a player's entries by the sequence number. It counts over all players, so gaps between one player's numbers are normal. | 1, "Time units" |
 | 8 | Build-order time is `m_time / 4096` seconds; graph samples are in whole seconds. Both use the clock of `m_simulationTime`. | 1, "Time units"; 6 |
 | 9 | An entry marks the **start** of a unit, structure, upgrade or morph. | 1, "What records an entry" |
-| 10 | **A build order can be incomplete.** It has at most the first 64 entries of a player. In current files, if a player has more than 32 entries of one type, the first 32 are lost, and so are the other players' entries of that type. Cancelled orders and units or upgrades without a score result are missing. | 1, "Lost samples", "What records an entry" |
+| 10 | **A build order can be incomplete.** It has at most the first 64 entries of a player. In current files, if a player has more than 32 entries of one type, the first 32 are lost, and so are the other players' entries of that type. Cancelled orders and units or upgrades without a score result are missing. A private game with the privacy setting `NoBO` has none. | 1, "Lost samples", "What records an entry" |
 
 For the other statistics the last sample of a slot is the final value.
 
-Rules 2, 3 and 5 are checked with two independent readers (Python and C++) on ten files, and with the C++ one on all 17,379. [`scripts/s2gs_summary.py`](scripts/s2gs_summary.py)
-follows all ten. The game client does not: it reads every list, keeps the last instance of a handle and shows no entry without a definition (`--as-client`).
+**Basis.** All ten rules were read in the code of client 96921, with two limits. That Battle.net stores one list per message of the client (rule 2) is inferred
+from the files. The client of 2012 was not examined: for rule 3 the current writer explains the cut at 32, and the files show the rest. `NoBO` and the deletion
+of cancelled orders (rule 10) are known from code only. Rules 2, 3 and 5 are also checked with two readers (Python and C++) on ten files, and with the C++
+one on all 17,379.
+
+[`scripts/s2gs_summary.py`](scripts/s2gs_summary.py)
+follows all ten. The game client differs in rules 2 and 3: it reads every list and keeps the last instance of a handle (`--as-client`).
 
 ## 1. Model
 
@@ -123,6 +128,8 @@ files.
       building starts and Zerg egg morphs match on the exact loop ([comparison](https://github.com/ipax77/Sc2Depot.NET/blob/main/docs/VOID_THRASHING.md)). The same game shows **Lost samples** (below): 33 SCVs
       trained, one entry left, and it fits the 33rd. Recomputed from the raw files: the 32 numbers missing in 0 to 121 fit the other 32 SCVs one to one, in
       order. The replay has no cancelled order, so the deletion on a cancel is not yet seen in data.
+    - **No build order at all (CONFIRMED in client code):** the client sends none if attribute 999/4000 (Game Privacy) is `NoBO` and 999/3009
+      (Game Mode) is `Priv`. Not seen in data: all of 864 sampled games have `Norm`.
     - Worker rows (Probe / SCV / Drone) are the ones that pass 32 in the corpus check below.
     - Which `UnitCreate` calls reach the morph path is not traced.
 - **Writer (CONFIRMED in client code).** For one event type it walks 16 per-player record lists and writes, per
@@ -209,8 +216,9 @@ files.
     list is not known.
   - All the others are build-order event keys (prefix `0x01` / `0x02`) with no definition: 126 keys, 1,014 samples,
     every one with the supply / sequence pair, mostly in arcade summaries (`999/16782493`, `999/16782501` in about
-    49). They are units / upgrades the map gives no score definition, so the screen has no label for them;
-    The client leaves them out. They are real entries with sequence numbers of their own, so a
+    49). They are units / upgrades the map gives no score definition, so the file has no label for them.
+    The client shows them all the same (CONFIRMED in client code, corrected 2027-01-01): the score screen takes name and icon from its unit and upgrade
+    catalogs by the low bits of the handle and checks no definition. They are real entries with sequence numbers of their own, so a
     reader that skips them sees false gaps: 2,088 of 17,379 summaries have some, 98,923 of 3,485,500 entries.
 - **External readers agree.** The `sc2reader` Python library (`GameSummary.load_player_stats`) and the
   sc2-arcade-watcher Rust depot crate both skip `83886080` without explaining it ("always bad"). Both read
@@ -248,8 +256,8 @@ with `--history` are usage errors.
 - **`--timeline`:** the graph series as CSV (`file,stat,slot,time,value`).
 - **`--plot`:** a PNG with one panel per graph stat (matplotlib; with several files the name gets an `_<i>` suffix).
   Set `MPLCONFIGDIR` to a writable directory when running in a sandbox.
-- **`--as-client`:** what the client shows instead of the rules of "Reading a file": the last instance of a handle wins, and
-  entries without a definition are left out. This was the default before 2027-01-01.
+- **`--as-client`:** reads as the client does instead of by rules 2 and 3 of "Reading a file": every list, and the last instance of a
+  handle wins. Names still come from the file, so entries without a definition are listed by handle.
 - **`--flag-repeats`:** lists statistic handles stored more than once, with the samples per slot of each stored instance and what was
   done with them (`--json`: `repeatedHandles` with `joined`, `reason`, `secondCopy`). A repeated `EVENT` handle is joined only if the order
   number rises strictly over the joined list of every slot; otherwise, and for other forms, the last instance is kept and a warning on

@@ -31,8 +31,8 @@ Reading rules (s2gs.md, "Reading a file"): an empty instance list ends the resul
 not used. A statistic handle that repeats before it is a continuation (files of 2012 and 2013): the samples of a repeated
 EVENT handle are appended per slot in file order, if the order number (high u16 of `m_maxValue`) rises strictly over every
 joined list; otherwise, and for any other form, the last instance is kept and a warning goes to stderr. Build-order
-entries whose handle has no definition are listed by handle. `--as-client` shows what the 96921 client shows instead: every
-list is read, the last instance of a handle wins, and entries without a definition are left out. `--flag-repeats` lists
+entries whose handle has no definition are listed by handle (the client names them from its game data). `--as-client` reads
+as the 96921 client does instead: every list is read and the last instance of a handle wins. `--flag-repeats` lists
 repeated handles with the samples per slot of each stored instance and what was done with them.
 
 Score-value labels (`--gamedata`): every built-in definition may carry `m_uniqueTag`, the FourCC `UniqueTag` of a
@@ -435,11 +435,11 @@ def view_build(a):
     """Build order per player: every sample of the BUILD ORDER template's EVENT stats, as the client shows it
     (the score screen's build-order tiles): time = m_time >> 12 (whole game seconds), supply =
     m_value / (m_maxValue & 0xFFFF) (cap), and m_maxValue >> 16 = the event's position in the build order (sort key;
-    raw m_time when absent). Entries without a definition have the name None; the client does not show them."""
+    raw m_time when absent). Entries without a definition have the name None; the client takes names from its unit and
+    upgrade catalogs, not from the definitions."""
     bo = [k for k, d in a["defs"].items() if d["form"] == "BUILD_ORDER_TEMPLATE"]
     events = set(c for k in bo for c in a["children"].get(k, [])) or {k for k, d in a["defs"].items() if d["form"] == "EVENT"}
-    if not a["asClient"]:
-        events |= {k for k in a["values"] if k not in a["defs"] and is_event_key(k)}
+    events |= {k for k in a["values"] if k not in a["defs"] and is_event_key(k)}
     per = collections.defaultdict(list)
     for k in events:
         for slot, samples in a["values"].get(k, {}).items():
@@ -760,12 +760,12 @@ def selftest():
     with contextlib.redirect_stdout(buf):
         text_report("copy", r, {"build"}, 10, flag_repeats=True)
     assert buf.getvalue().rstrip("\n").endswith("; joined in file order (the last 2: second copy of the result)"), buf.getvalue()
-    # an entry without a definition is listed, and joined like any other; the client leaves it out. 0x05000000 is no entry
+    # an entry without a definition is listed, and joined like any other; the client keeps the last instance. 0x05000000 is no entry
     unit, upgrade = 0x01000777, 0x02000777
     hidden = (part(500, (1,)), part(unit, (2,)), part(upgrade, (4,)), part(0x05000000, (9,)), part(unit, (3,)))
     r, c = rep(*hidden), rep(*hidden, as_client=True)
     assert [(e["order"], e["defined"]) for e in view_build(r)[0]] == [(1, True), (2, False), (3, False), (4, False)], view_build(r)
-    assert [e["order"] for e in view_build(c)[0]] == [1]
+    assert [e["order"] for e in view_build(c)[0]] == [1, 3, 4]
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         text_report("hidden", r, {"build"}, 10)
@@ -866,7 +866,7 @@ def main(argv):
     ap.add_argument("--no-decode-cache", action="store_true", help="do not read / write the decode cache (default ~/.cache/sc2-s2gs-decoded, or $SC2_S2GS_DECODE_CACHE)")
     ap.add_argument("--flag-repeats", action="store_true", help="list statistic handles stored more than once")
     ap.add_argument("--as-client", action="store_true",
-                    help="what the client shows: the last instance of a handle wins, no entries without a definition")
+                    help="read as the client does: every list, the last instance of a handle wins")
     ap.add_argument("--join-repeats", action="store_true", help=argparse.SUPPRESS)   # the default since 2027-01; still accepted
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args(argv)
