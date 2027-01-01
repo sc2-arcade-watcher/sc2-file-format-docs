@@ -65,8 +65,8 @@ files.
     but is not 0, 1, 2, ... per player (a ranked 1V1: slot 0 has 4, 10, 18, ..., slot 1 has 0, 3, 5, ...). It has
     gaps even across all players (contiguous in 14 of 97 multi-builder games with no capped list), so it also counts
     events that are not stored. Contiguous per player only in single-builder games (7 of 560 lists). The counter
-    advances only when a record is stored (below), so the gaps come from records lost after recording. One cause is
-    the chunk replacement under **Lost samples** below.
+    advances only when a record is stored (below), so the gaps come from records lost after recording: cancelled orders, which are
+    deleted again, and the chunk replacement under **Lost samples** below.
   - The client shows the time truncated: `m_time >> 12`, so 53215 shows as 0:12.
   - Reproduced against the client's own score screen for one vs-A.I. game (0:42 long): build order, Performance,
     Score Summary, Units and the Resource Collection Rate graph all match.
@@ -82,15 +82,20 @@ files.
     | Event | Recorded by |
     |---|---|
     | Structure placed (construction starts) | `COrderBuild` / `COrderBuildItem` |
-    | Unit trained | `COrderTrain`, when the order finishes |
+    | Unit training starts | `COrderTrain` |
     | Unit warped in | `CAbilWarpTrain`, when the warp-in starts |
-    | Morph finished | `COrderMorph`; also reached from the trigger native `UnitCreate` |
+    | Morph starts | `COrderMorph`; also reached from the trigger native `UnitCreate` |
     | Merged unit created | `COrderMerge` |
-    | Magazine item armed | `COrderArmMagazine`, when the order finishes |
-    | Upgrade researched | `COrderResearch`, when the order finishes (the only upgrade source) |
+    | Magazine item starts | `COrderArmMagazine` |
+    | Research starts | `COrderResearch` (the only upgrade source) |
 
-    - A structure is recorded when it is placed and a unit when it finishes. INFERRED, not traced: a structure cancelled
-      after placement stays in the list.
+    - **An entry marks the start, and a cancel deletes it (CONFIRMED in client code; corrected 2027-01-01, this page said "when it finishes" before).** The
+      engine writes the record when it starts the order's timer, before the time runs. If a training, research, magazine or morph order is cancelled
+      after that, its record is deleted. Construction sites have the same delete step; that it runs exactly on a cancel is inferred. A deleted record
+      leaves a gap in the sequence numbers and frees one of the 64 places.
+    - Measured independently by ipax77 with replays: 36 SCV entries lie 271 to 272 game loops before the birth of the SCV, which is its training time, and
+      building starts and Zerg egg morphs match on the exact loop ([comparison](https://github.com/ipax77/Sc2Depot.NET/blob/main/docs/VOID_THRASHING.md)). The same game shows **Lost samples** (below): 33 SCVs
+      trained, one entry left, and it fits the 33rd.
     - Worker rows (Probe / SCV / Drone) are the ones that pass 32 in the corpus check below.
     - Which `UnitCreate` calls reach the morph path is not traced.
 - **Writer (CONFIRMED in client code).** For one event type it walks 16 per-player record lists and writes, per
