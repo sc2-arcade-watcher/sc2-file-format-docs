@@ -16,6 +16,28 @@ Tools: [`scripts/s2gs_summary.py`](scripts/s2gs_summary.py) (this format), [`scr
 Labels: CONFIRMED = checked by value against the client's own score screen or against client code; INFERRED = fits
 the data but is not proven.
 
+## Reading a file
+
+Ten rules for a reader. The details are in the sections named on the right.
+
+| # | Rule | Details |
+|---|---|---|
+| 1 | Inflate the `ZpmC` container and decode the roots in order: summary data, definitions, players, then instance lists up to the end. | top of this page |
+| 2 | **Stop at the first empty instance list.** It ends the result. Lists after it are a second copy of the same game (4 of 17,379 files). 44 stored results have no empty list; then the file ends the result. | 1, "Repeated handles" |
+| 3 | **Join what repeats before it.** In files of 2012 and 2013 a handle can come twice: append the samples of each slot in file order. | 1, "Repeated handles" |
+| 4 | The key of a statistic is the whole handle `{m_nameSpace, m_id}`. The index in `m_values` is the player slot of the summary data. | 1 |
+| 5 | Build-order entries are the samples of `EVENT` definitions **and** of the handles `{999, 0x01......}` (unit) and `{999, 0x02......}` (upgrade) that have no definition. 2,088 of 17,379 files have such entries. | 1, "Value keys with no definition" |
+| 6 | In a build-order sample `m_value` is the supply used. The low 16 bits of `m_maxValue` are the supply cap, the high 16 bits a sequence number. | 1, "Time units" |
+| 7 | Sort a player's entries by the sequence number. It counts over all players, so gaps between one player's numbers are normal. | 1, "Time units" |
+| 8 | Build-order time is `m_time / 4096` seconds; graph samples are in whole seconds. Both use the clock of `m_simulationTime`. | 1, "Time units"; 6 |
+| 9 | An entry marks the **start** of a unit, structure, upgrade or morph. | 1, "What records an entry" |
+| 10 | **A build order can be incomplete.** It has at most the first 64 entries of a player. In current files, if a player has more than 32 entries of one type, the first 32 are lost, and so are the other players' entries of that type. Cancelled orders and units or upgrades without a score result are missing. | 1, "Lost samples", "What records an entry" |
+
+For the other statistics the last sample of a slot is the final value.
+
+Rules 2, 3 and 5 are checked with two independent readers (Python and C++) on ten files, and with the C++ one on all 17,379. [`scripts/s2gs_summary.py`](scripts/s2gs_summary.py)
+follows all ten. The game client does not: it reads every list, keeps the last instance of a handle and shows no entry without a definition (`--as-client`).
+
 ## 1. Model
 
 | Part | Where | Meaning |
@@ -169,13 +191,12 @@ files.
       No 2013–2019 summaries were available to narrow that window.
   - `s2gs1.s2gs` (issue #7) has `{999, 16777328}` twice, with 32 samples and then 1. This is the same chunk cut,
     kept unmerged. From reading its code, the 96921 client would show 1 entry for that unit (not yet checked
-    in-game). `scripts/s2gs_summary.py` by default replaces in the same way, so it matches what the client shows, not the build
-    that was played. `--flag-repeats` lists such handles (section 2).
+    in-game). `scripts/s2gs_summary.py --as-client` replaces in the same way; by default the tool joins them.
   - **The stored instances join back (measured on the five fixtures above).** All five repeated handles are `EVENT`
     stats. In each case the second instance is the first entry of the next instance list after the one that holds the
     first instance. Joined in file order, the order number (`m_maxValue >> 16`) rises strictly and `m_time` never
     falls. Every player list in these files then has 64 entries with 64 different order numbers (with last-wins the
-    affected lists have 32). `s2gs_summary.py --join-repeats` joins them (section 2); this is not what the client shows.
+    affected lists have 32). `s2gs_summary.py` joins them; the client does not.
 - **Event keys:** `{999, 0x01000000 | unit catalog index}` and `{999, 0x02000000 | upgrade catalog index}`. Every
   EVENT definition in the corpus has one of these two prefixes (148,537 unit + 101,427 upgrade definitions over 352
   summaries).
@@ -189,8 +210,8 @@ files.
   - All the others are build-order event keys (prefix `0x01` / `0x02`) with no definition: 126 keys, 1,014 samples,
     every one with the supply / sequence pair, mostly in arcade summaries (`999/16782493`, `999/16782501` in about
     49). They are units / upgrades the map gives no score definition, so the screen has no label for them;
-    `s2gs_summary.py --view build` leaves them out. They are real entries with sequence numbers of their own, so a reader that skips them sees
-    false gaps: 31 of 288 sampled summaries of November and December 2026 have some, 1,795 samples next to 57,313 with a definition.
+    The client leaves them out. They are real entries with sequence numbers of their own, so a
+    reader that skips them sees false gaps: 2,088 of 17,379 summaries have some, 98,923 of 3,485,500 entries.
 - **External readers agree.** The `sc2reader` Python library (`GameSummary.load_player_stats`) and the
   sc2-arcade-watcher Rust depot crate both skip `83886080` without explaining it ("always bad"). Both read
   build-order keys >= 1,000,000 with supply cap = `m_maxValue & 0xFF`, order = `>> 16`, time = `(m_time >> 8) / 16`.
@@ -203,7 +224,7 @@ files.
 python scripts/s2gs_summary.py SRC [...] [--view summary|score|build|all] [--stats N] [--json]
                                [--cache DIR ...] [--no-default-caches] [--fetch] [--store DIR] [--region CN]
                                [--locale enUS,zhCN] [--maps FILE] [--gamedata DIR]
-                               [--timeline OUT.csv] [--plot OUT.png] [--flag-repeats] [--join-repeats]
+                               [--timeline OUT.csv] [--plot OUT.png] [--as-client] [--flag-repeats]
 python scripts/s2gs_summary.py --history REC.bin [...] [--all-records] [--view ...] [--json] [--fetch]
 ```
 
@@ -212,7 +233,7 @@ directories, `os.pathsep`-separated), `$SC2_BNET_STORE` (fetch store, default `.
 title table, default `./map_titles.json`). `--history` needs a profile-record decoder that is not part of this repository.
 
 Bad input exits with a one-line error and rc 1 (a SRC that is neither a file, a handle nor a SHA; a file that is not a
-summary; an unreadable record); an unknown `--view` and `--timeline` / `--plot` / `--flag-repeats` / `--join-repeats`
+summary; an unreadable record); an unknown `--view` and `--timeline` / `--plot` / `--flag-repeats`
 with `--history` are usage errors.
 
 - **SRC:** a `.s2gs` path, a summary Cache::Handle (80 hex chars), or a bare SHA-256 (with `--region`, default CN).
@@ -220,21 +241,19 @@ with `--history` are usage errors.
   - `summary`: header, players and the N (`--stats`) largest named values; unnamed rows (e.g. the co-op FourCC rows)
     appear only in `score`.
   - `score`: every score-screen tab with its non-zero rows per player.
-  - `build`: per player, as the client shows it: `m:ss` (`m_time >> 12`), supply / cap (from `m_maxValue`), item, in
-    build-order position, every entry. Map-defined items are marked `(custom)`.
+  - `build`: per player: `m:ss` (`m_time >> 12`), supply / cap (from `m_maxValue`), item, in build-order position, every entry.
+    Map-defined items are marked `(custom)`, entries without a definition are listed by handle with `(no definition)`.
   - `all`: all three.
 - **`--json`:** one object per file with every view plus the graph series.
 - **`--timeline`:** the graph series as CSV (`file,stat,slot,time,value`).
 - **`--plot`:** a PNG with one panel per graph stat (matplotlib; with several files the name gets an `_<i>` suffix).
   Set `MPLCONFIGDIR` to a writable directory when running in a sandbox.
-- **`--flag-repeats`:** lists statistic handles stored more than once, with the samples per slot of each stored
-  instance (`--json`: `repeatedHandles`). Only the last instance is kept, unless `--join-repeats` joins the handle; on
-  its own the option restores nothing.
-- **`--join-repeats`:** appends the samples of a repeated `EVENT` handle per slot in file order (section 1, "Repeated
-  handles"). A handle is joined only if the order number rises strictly over the whole joined list of every slot. If
-  not, or if the handle is not an `EVENT`, the last instance is kept, as by default, and a warning on stderr names the
-  handle and the reason. With `--flag-repeats`, each listed handle also says whether it was joined (`--json`:
-  `joined`, and `reason` when it was not).
+- **`--as-client`:** what the client shows instead of the rules of "Reading a file": the last instance of a handle wins, and
+  entries without a definition are left out. This was the default before 2027-01-01.
+- **`--flag-repeats`:** lists statistic handles stored more than once, with the samples per slot of each stored instance and what was
+  done with them (`--json`: `repeatedHandles` with `joined`, `reason`, `secondCopy`). A repeated `EVENT` handle is joined only if the order
+  number rises strictly over the joined list of every slot; otherwise, and for other forms, the last instance is kept and a warning on
+  stderr names the handle.
 - **Resolving files:** the resolver (`Store` in `bnet_cache.py`) searches the `--cache` directories, the installed
   client's cache when present, and a local download store (client cache layout; `--store`). `bnet_cache.py find`
   searches the same places. Only with `--fetch` does it download missing summaries and string files, SHA-256

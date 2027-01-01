@@ -27,11 +27,13 @@ player's recent games; each game is joined with its summary (`Game.summary` = th
 first: date, type (`gameFilterId`), result, point / MMR deltas, map title, players. Games
 whose summary is not local are still listed from the record alone (add --fetch to download them).
 
-Repeated statistic handles: a later instance with the same handle replaces the earlier one, as the 96921 client does
-(s2gs.md section 1). `--join-repeats` instead appends the samples of a repeated EVENT handle per slot in file order, if
-the order number (high u16 of `m_maxValue`) rises strictly over every joined list; otherwise, and for any other form,
-the last instance is kept and a warning goes to stderr. `--flag-repeats` lists repeated handles with the samples per
-slot of each stored instance (with `--join-repeats`: also whether each one was joined); on its own it restores nothing.
+Reading rules (s2gs.md, "Reading a file"): an empty instance list ends the result; lists after it are a second copy and are
+not used. A statistic handle that repeats before it is a continuation (files of 2012 and 2013): the samples of a repeated
+EVENT handle are appended per slot in file order, if the order number (high u16 of `m_maxValue`) rises strictly over every
+joined list; otherwise, and for any other form, the last instance is kept and a warning goes to stderr. Build-order
+entries whose handle has no definition are listed by handle. `--as-client` shows what the 96921 client shows instead: every
+list is read, the last instance of a handle wins, and entries without a definition are left out. `--flag-repeats` lists
+repeated handles with the samples per slot of each stored instance and what was done with them.
 
 Score-value labels (`--gamedata`): every built-in definition may carry `m_uniqueTag`, the FourCC `UniqueTag` of a
 `CScoreValue*` entry in the game data (`ScoreValueData.xml`), named by GameStrings `ScoreValue/Name/<id>`. Co-op rows
@@ -49,7 +51,7 @@ usage:
   python s2gs_summary.py SRC [...] [--view summary|score|build|all] [--stats N] [--json]
                                  [--cache DIR ...] [--fetch] [--region CN] [--locale enUS,zhCN] [--maps FILE]
                                  [--gamedata DIR]
-                                 [--timeline OUT.csv] [--plot OUT.png] [--flag-repeats] [--join-repeats]
+                                 [--timeline OUT.csv] [--plot OUT.png] [--as-client] [--flag-repeats]
   python s2gs_summary.py --history REC.bin [...] [--fetch] [--view ...] [--json]
   python s2gs_summary.py --selftest
 examples:
@@ -282,6 +284,11 @@ def map_label(a):
     return (a["map"] or "(map title not in summary)") + tag
 
 
+def is_event_key(k):
+    """Built-in build-order handles: 0x01...... = a unit type, 0x02...... = an upgrade (also when nothing defines them)."""
+    return k[0] == 999 and isinstance(k[1], int) and k[1] >> 24 in (1, 2)
+
+
 def join_instances(form, instances):
     """The {slot: samples} of every instance of one handle, appended per slot in file order -> (values, None), or
     (None, reason) when the handle is not an EVENT stat or an order number does not rise strictly."""
@@ -301,15 +308,15 @@ def join_instances(form, instances):
 
 
 def repeat_warnings(name, a):
-    """One line per repeated handle that --join-repeats refused."""
+    """One line per repeated handle that could not be joined."""
     return ["%s: repeated handle %d/%d not joined: %s; last instance kept" % ((name,) + tuple(r["handle"]) + (r["reason"],))
             for r in a["repeatedHandles"] if "reason" in r]
 
 
-def analyze(roots, strings, join_repeats=False):
-    """Decoded $roots -> {header, players, defs, children, values} (the data every view uses). A repeated statistic
-    handle keeps its last instance (the client's rule) unless join_repeats joins it (join_instances);
-    "repeatedHandles" records every instance's sample counts and, with join_repeats, "joined" / "reason"."""
+def analyze(roots, strings, as_client=False):
+    """Decoded $roots -> {header, players, defs, children, values} (the data every view uses), by the reading rules above;
+    as_client: as the client reads it. "repeatedHandles" records the sample counts of every stored instance, with
+    "secondCopy" = how many of them stand after the empty list and "joined" / "reason" for the others."""
     data = roots[0]["value"]
     ws = data.get("m_workingSet") or {}
     end = data.get("m_endTime")
@@ -318,7 +325,8 @@ def analyze(roots, strings, join_repeats=False):
            "endTimeUtc": datetime.datetime.fromtimestamp(end, datetime.timezone.utc).isoformat()
            if isinstance(end, int) else None,
            "instance": data.get("m_instanceHandle"), "speed": (data.get("m_mapLink") or {}).get("m_speed"),
-           "simulationTime": data.get("m_simulationTime"), "mapHandle": primary_map(data), "players": []}
+           "simulationTime": data.get("m_simulationTime"), "mapHandle": primary_map(data), "players": [],
+           "asClient": as_client}
     for slot, p in enumerate(data.get("m_playerList") or []):
         obj = p.get("m_playerObject") or {}
         kind = next(iter(obj.get("m_playerObjectType") or {}), None)
@@ -335,6 +343,8 @@ def analyze(roots, strings, join_repeats=False):
                                "result": RESULT.get(rc, rc) if part else next(iter(role), None)})
     defs, children, values = {}, collections.defaultdict(list), {}
     stored = collections.defaultdict(list)       # handle -> one {slot: samples} per instance, in file order
+    second = collections.Counter()               # handle -> instances after the empty list that ends the result
+    ended = False
     for r in roots[1:]:
         if r["$type"].endswith("DefinitionListContainer"):
             for de in r["value"].get("m_definitionList") or []:
@@ -344,10 +354,13 @@ def analyze(roots, strings, join_repeats=False):
                 for c in de.get("m_containers") or []:
                     children[_key(c["m_handle"])].append((c.get("m_orderHint") or 0, k))
         elif r["$type"].endswith("InstanceListContainer"):
+            ended = ended or not r["value"].get("m_instanceList")
             for inst in r["value"].get("m_instanceList") or []:
                 k = _key(inst["m_handle"])
-                values[k] = {s: v for s, v in enumerate(inst.get("m_values") or []) if v}    # last wins
-                stored[k].append(values[k])
+                stored[k].append({s: v for s, v in enumerate(inst.get("m_values") or []) if v})
+                second[k] += ended
+                if as_client or not ended:
+                    values[k] = stored[k][-1]    # last wins; continuations are joined below
     for k, nm in STATIC_ROW_NAMES.items():
         if k in defs and not defs[k]["name"] and not defs[k]["tag"]:
             defs[k]["name"], defs[k]["labelFrom"] = nm, "layout"
@@ -366,8 +379,11 @@ def analyze(roots, strings, join_repeats=False):
             continue
         r = {"handle": list(k), "name": defs.get(k, {}).get("name"),
              "samples": [{s: len(v) for s, v in x.items()} for x in instances]}
-        if join_repeats:
-            joined, why = join_instances(defs.get(k, {}).get("form"), instances)
+        if second[k]:
+            r["secondCopy"] = second[k]
+        first = instances[:len(instances) - second[k]]
+        if not as_client and len(first) > 1:
+            joined, why = join_instances(defs[k]["form"] if k in defs else "EVENT" if is_event_key(k) else None, first)
             r["joined"] = why is None
             if why is None:
                 values[k] = joined
@@ -419,9 +435,11 @@ def view_build(a):
     """Build order per player: every sample of the BUILD ORDER template's EVENT stats, as the client shows it
     (the score screen's build-order tiles): time = m_time >> 12 (whole game seconds), supply =
     m_value / (m_maxValue & 0xFFFF) (cap), and m_maxValue >> 16 = the event's position in the build order (sort key;
-    raw m_time when absent)."""
+    raw m_time when absent). Entries without a definition have the name None; the client does not show them."""
     bo = [k for k, d in a["defs"].items() if d["form"] == "BUILD_ORDER_TEMPLATE"]
     events = set(c for k in bo for c in a["children"].get(k, [])) or {k for k, d in a["defs"].items() if d["form"] == "EVENT"}
+    if not a["asClient"]:
+        events |= {k for k in a["values"] if k not in a["defs"] and is_event_key(k)}
     per = collections.defaultdict(list)
     for k in events:
         for slot, samples in a["values"].get(k, {}).items():
@@ -431,7 +449,7 @@ def view_build(a):
                                   "clock": t >> 12 if isinstance(t, int) else None,
                                   "supply": s.get("m_value"), "cap": mx & 0xFFFF if isinstance(mx, int) else None,
                                   "order": mx >> 16 if isinstance(mx, int) else None, "handle": list(k),
-                                  "name": a["defs"].get(k, {}).get("name"), "custom": k[0] != 999})
+                                  "name": a["defs"].get(k, {}).get("name"), "custom": k[0] != 999, "defined": k in a["defs"]})
     key = lambda e: (e["time"] is None, e["order"] if e["order"] is not None else 1 << 20, e["time"] or 0)  # noqa: E731
     return {slot: sorted(v, key=key) for slot, v in sorted(per.items())}
 
@@ -558,7 +576,9 @@ def text_report(name, a, views, n, flag_repeats=False):
             for e in ev:
                 sup = "%s / %s" % (e["supply"], e["cap"]) if e["cap"] is not None else str(e["supply"])
                 print("    %6s  %9s  %s%s" % ("%d:%02d" % divmod(e["clock"], 60) if e["clock"] is not None else "?", sup,
-                                             e["name"] or e["handle"], "  (custom)" if e["custom"] else ""))
+                                             e["name"] or "%s %d/%d" % (("unit" if e["handle"][1] >> 24 == 1 else "upgrade", *e["handle"])
+                                                                        if is_event_key(tuple(e["handle"])) else ("?", *e["handle"])),
+                                             "  (custom)" if e["custom"] else "" if e["defined"] else "  (no definition)"))
     named = sum(1 for d in a["defs"].values() if d["name"])
     print("  definitions %d (%d named, %d custom-namespace)%s" % (
         len(a["defs"]), named, sum(1 for d in a["defs"].values() if d["custom"]),
@@ -569,6 +589,10 @@ def text_report(name, a, views, n, flag_repeats=False):
             kept = "only the last is kept"
             if "joined" in r:
                 kept = "joined in file order" if r["joined"] else "not joined (%s), %s" % (r["reason"], kept)
+            elif "secondCopy" in r and not a["asClient"]:
+                kept = "the first is kept"
+            if "secondCopy" in r:
+                kept += " (the last %d: second copy of the result)" % r["secondCopy"]
             print("  repeated handle %d/%d (%s): %d instances, samples per slot %s; %s" % (
                 tuple(r["handle"]) + (r["name"] or "?", len(r["samples"]),
                                       " then ".join(fmt(x) or "none" for x in r["samples"]), kept)))
@@ -679,11 +703,11 @@ def selftest():
     # a handle stored twice (32 samples, then 1; the 2012 chunk cut, s2gs.md section 1): the last instance replaces the first
     inst = lambda n: {"m_handle": {"m_nameSpace": 999, "m_id": 500}, "m_values": [[{"m_value": n, "m_time": i} for i in range(n)]]}  # noqa: E731
     twice = analyze([roots[0], roots[1], {"$type": "Battlenet::Result::InstanceListContainer",
-                                          "value": {"m_instanceList": [inst(32), inst(1)]}}], st)
+                                          "value": {"m_instanceList": [inst(32), inst(1)]}}], st, as_client=True)
     assert len(twice["values"][(999, 500)][0]) == 1 and len(view_build(twice)[0]) == 1
     assert twice["repeatedHandles"] == [{"handle": [999, 500], "name": "Marine", "samples": [{0: 32}, {0: 1}]}]
     assert a["repeatedHandles"] == []
-    # --join-repeats (s2gs.md section 1): samples of a repeated EVENT handle are appended per slot in file order, but only
+    # continuations (s2gs.md section 1): samples of a repeated EVENT handle are appended per slot in file order, but only
     # if the order number (m_maxValue >> 16) rises strictly over every joined list
     smp = lambda o: {"m_value": o, "m_maxValue": (o << 16) | 15, "m_time": o * 4096}  # noqa: E731
     part = lambda i, *slots: {"$type": "Battlenet::Result::InstanceListContainer", "value": {"m_instanceList": [  # noqa: E731
@@ -691,26 +715,26 @@ def selftest():
     rep = lambda *parts, **kw: analyze([roots[0], roots[1], *parts], st, **kw)  # noqa: E731
     orders = lambda an, i: {s: [x["m_value"] for x in v] for s, v in an["values"][(999, i)].items()}  # noqa: E731
     split = (part(500, (1, 2), ()), part(500, (3,), (1,)))
-    j = rep(*split, join_repeats=True)
+    j = rep(*split)
     assert orders(j, 500) == {0: [1, 2, 3], 1: [1]} and [e["order"] for e in view_build(j)[0]] == [1, 2, 3], j["values"]
     assert j["repeatedHandles"] == [{"handle": [999, 500], "name": "Marine", "samples": [{0: 2}, {0: 1, 1: 1}],
                                      "joined": True}], j["repeatedHandles"]
     assert repeat_warnings("f", j) == []
-    d = rep(*split)                                      # default: last wins, no join fields
+    d = rep(*split, as_client=True)                      # the client: last wins, no join fields
     assert orders(d, 500) == {0: [3], 1: [1]} and "joined" not in d["repeatedHandles"][0] and repeat_warnings("f", d) == []
     # refused because of order (equal, falling, in one slot only): the whole handle keeps its last instance
     for first, second, slot in ((((1, 2),), ((2,),), 0), (((3, 4),), ((1,),), 0), (((1,), (5,)), ((2,), (4,)), 1)):
-        r = rep(part(500, *first), part(500, *second), join_repeats=True)
+        r = rep(part(500, *first), part(500, *second))
         assert orders(r, 500) == {s: list(v) for s, v in enumerate(second)}, r["values"]
         why = "order number does not rise strictly in slot %d" % slot
         assert r["repeatedHandles"][0]["joined"] is False and r["repeatedHandles"][0]["reason"] == why
         assert repeat_warnings("f", r) == ["f: repeated handle 999/500 not joined: %s; last instance kept" % why]
     bare = {"$type": "Battlenet::Result::InstanceListContainer", "value": {"m_instanceList": [
         {"m_handle": {"m_nameSpace": 999, "m_id": 500}, "m_values": [[{"m_value": 7}]]}]}}
-    r = rep(part(500, (1,)), bare, join_repeats=True)
+    r = rep(part(500, (1,)), bare)
     assert r["repeatedHandles"][0]["reason"] == "slot 0 has a sample without an order number", r["repeatedHandles"]
     for i, form in ((21, "VALUE"), (777, "unknown")):    # refused because of form, even though the order rises
-        r = rep(part(i, (1,)), part(i, (2,)), join_repeats=True)
+        r = rep(part(i, (1,)), part(i, (2,)))
         assert orders(r, i) == {0: [2]} and r["repeatedHandles"][0]["reason"] == "form is %s, not EVENT" % form
     import contextlib, io  # noqa: E401
     for flag in (False, True):
@@ -724,14 +748,36 @@ def selftest():
         with contextlib.redirect_stdout(buf):
             text_report("twice", an, {"build"}, 10, flag_repeats=True)
         assert buf.getvalue().rstrip("\n").endswith(tail), buf.getvalue()
+    # an empty list ends the result: what follows is a second copy, used only by the client
+    end = {"$type": "Battlenet::Result::InstanceListContainer", "value": {"m_instanceList": []}}
+    copy = (part(500, (1, 2)), part(21, (5,)), end, part(500, (1, 2)), part(21, (6,)), end)
+    r, c = rep(*copy), rep(*copy, as_client=True)
+    assert orders(r, 500) == {0: [1, 2]} == orders(c, 500) and orders(r, 21) == {0: [5]} and orders(c, 21) == {0: [6]}
+    assert [x.get("secondCopy") for x in r["repeatedHandles"]] == [1, 1] and repeat_warnings("f", r) == []
+    r = rep(part(500, (1, 2)), part(500, (3,)), end, part(500, (1, 2)), part(500, (3,)))    # a continuation, stored twice
+    assert orders(r, 500) == {0: [1, 2, 3]} and r["repeatedHandles"][0]["secondCopy"] == 2 and r["repeatedHandles"][0]["joined"]
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        text_report("copy", r, {"build"}, 10, flag_repeats=True)
+    assert buf.getvalue().rstrip("\n").endswith("; joined in file order (the last 2: second copy of the result)"), buf.getvalue()
+    # an entry without a definition is listed, and joined like any other; the client leaves it out. 0x05000000 is no entry
+    unit, upgrade = 0x01000777, 0x02000777
+    hidden = (part(500, (1,)), part(unit, (2,)), part(upgrade, (4,)), part(0x05000000, (9,)), part(unit, (3,)))
+    r, c = rep(*hidden), rep(*hidden, as_client=True)
+    assert [(e["order"], e["defined"]) for e in view_build(r)[0]] == [(1, True), (2, False), (3, False), (4, False)], view_build(r)
+    assert [e["order"] for e in view_build(c)[0]] == [1]
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        text_report("hidden", r, {"build"}, 10)
+    assert "unit 999/%d  (no definition)" % unit in buf.getvalue() and "upgrade 999/%d  (no definition)" % upgrade in buf.getvalue()
     print("selftest: OK")
     return 0
 
 
-def load_summary(path, store, table, region, locales):
+def load_summary(path, store, table, region, locales, as_client=False):
     roots = decode_summary(path)
     strings = Strings((roots[0]["value"].get("m_workingSet") or {}).get("m_locales"), store, locales)
-    an = analyze(roots, strings)
+    an = analyze(roots, strings, as_client)
     apply_map_title(an, table, region, locales)
     return an
 
@@ -776,7 +822,7 @@ def run_history(a, store, table, views):  # noqa: C901
             if path:
                 if path not in memo:
                     try:
-                        memo[path] = load_summary(path, store, table, region, locales)
+                        memo[path] = load_summary(path, store, table, region, locales, a.as_client)
                         apply_score_labels(memo[path], a.labels)
                     except ValueError as e:
                         print("%s: %s" % (path, e), file=sys.stderr)
@@ -819,8 +865,9 @@ def main(argv):
     ap.add_argument("--all-records", action="store_true", help="--history: also list records whose games repeat an earlier record")
     ap.add_argument("--no-decode-cache", action="store_true", help="do not read / write the decode cache (default ~/.cache/sc2-s2gs-decoded, or $SC2_S2GS_DECODE_CACHE)")
     ap.add_argument("--flag-repeats", action="store_true", help="list statistic handles stored more than once")
-    ap.add_argument("--join-repeats", action="store_true",
-                    help="append the samples of a repeated EVENT handle in file order (default: the last instance wins)")
+    ap.add_argument("--as-client", action="store_true",
+                    help="what the client shows: the last instance of a handle wins, no entries without a definition")
+    ap.add_argument("--join-repeats", action="store_true", help=argparse.SUPPRESS)   # the default since 2027-01; still accepted
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args(argv)
     if a.selftest:
@@ -833,7 +880,9 @@ def main(argv):
     if views - set(VIEWS):
         ap.error("--view: unknown %s (use %s or all)" % (",".join(sorted(views - set(VIEWS))), ",".join(VIEWS)))
     if a.history and (a.timeline or a.plot or a.flag_repeats or a.join_repeats):
-        ap.error("--timeline / --plot / --flag-repeats / --join-repeats work on SRC files, not with --history")
+        ap.error("--timeline / --plot / --flag-repeats work on SRC files, not with --history")
+    if a.as_client and a.join_repeats:
+        ap.error("--as-client does not join repeated handles")
     if a.gamedata and not gamedata_root(a.gamedata) == a.gamedata:
         print("--gamedata %s: no mods/liberty.sc2mod there; using %s" % (a.gamedata, gamedata_root(a.gamedata) or "none"),
               file=sys.stderr)
@@ -870,7 +919,7 @@ def main(argv):
             rc = 1
             continue
         strings = Strings((roots[0]["value"].get("m_workingSet") or {}).get("m_locales"), store, tuple(a.locale.split(",")))
-        an = analyze(roots, strings, join_repeats=a.join_repeats)
+        an = analyze(roots, strings, as_client=a.as_client)
         for line in repeat_warnings(src, an):
             print(line, file=sys.stderr)
         apply_score_labels(an, a.labels)
