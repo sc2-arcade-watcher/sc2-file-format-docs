@@ -93,9 +93,14 @@ files.
       engine writes the record when it starts the order's timer, before the time runs. If a training, research, magazine or morph order is cancelled
       after that, its record is deleted. Construction sites have the same delete step; that it runs exactly on a cancel is inferred. A deleted record
       leaves a gap in the sequence numbers and frees one of the 64 places.
+    - **Not everything is recorded (CONFIRMED in client code).** A unit or upgrade needs its `ScoreResult` field set; units with the flag `NoScore` or
+      `Missile` are left out. Nothing is stored then and no sequence number is used. A co-op game of December 2026 shows it: seven researches without
+      `ScoreResult` and two turrets with `NoScore` have neither entry nor gap.
+    - A queued order is recorded when it begins to run, not when it is given.
     - Measured independently by ipax77 with replays: 36 SCV entries lie 271 to 272 game loops before the birth of the SCV, which is its training time, and
       building starts and Zerg egg morphs match on the exact loop ([comparison](https://github.com/ipax77/Sc2Depot.NET/blob/main/docs/VOID_THRASHING.md)). The same game shows **Lost samples** (below): 33 SCVs
-      trained, one entry left, and it fits the 33rd.
+      trained, one entry left, and it fits the 33rd. Recomputed from the raw files: the 32 numbers missing in 0 to 121 fit the other 32 SCVs one to one, in
+      order. The replay has no cancelled order, so the deletion on a cancel is not yet seen in data.
     - Worker rows (Probe / SCV / Drone) are the ones that pass 32 in the corpus check below.
     - Which `UnitCreate` calls reach the morph path is not traced.
 - **Writer (CONFIRMED in client code).** For one event type it walks 16 per-player record lists and writes, per
@@ -174,7 +179,7 @@ files.
 - **Event keys:** `{999, 0x01000000 | unit catalog index}` and `{999, 0x02000000 | upgrade catalog index}`. Every
   EVENT definition in the corpus has one of these two prefixes (148,537 unit + 101,427 upgrade definitions over 352
   summaries).
-- Workers appear only in the A.I.'s list of a vs-A.I. game; co-op lists include Drones.
+- In the vs-A.I. game workers appear only in the A.I.'s list; lists of human co-op players have SCVs and Drones too.
 - Build-order samples by game type: none in the 100 CN arcade summaries; 140 of 143 co-op (the three without are 5-10
   s games); present in the melee / vs-A.I. games.
 - **Value keys with no definition:**
@@ -184,7 +189,8 @@ files.
   - All the others are build-order event keys (prefix `0x01` / `0x02`) with no definition: 126 keys, 1,014 samples,
     every one with the supply / sequence pair, mostly in arcade summaries (`999/16782493`, `999/16782501` in about
     49). They are units / upgrades the map gives no score definition, so the screen has no label for them;
-    `s2gs_summary.py --view build` leaves them out.
+    `s2gs_summary.py --view build` leaves them out. They are real entries with sequence numbers of their own, so a reader that skips them sees
+    false gaps: 31 of 288 sampled summaries of November and December 2026 have some, 1,795 samples next to 57,313 with a definition.
 - **External readers agree.** The `sc2reader` Python library (`GameSummary.load_player_stats`) and the
   sc2-arcade-watcher Rust depot crate both skip `83886080` without explaining it ("always bad"). Both read
   build-order keys >= 1,000,000 with supply cap = `m_maxValue & 0xFF`, order = `>> 16`, time = `(m_time >> 8) / 16`.
