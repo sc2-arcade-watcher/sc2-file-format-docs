@@ -31,7 +31,7 @@ Ten rules for a reader. The details are in the sections named on the right.
 | 7 | Sort a player's entries by the sequence number. It counts over all players, so gaps between one player's numbers are normal. | 1, "Time units" |
 | 8 | Build-order time is `m_time / 4096` seconds; graph samples are in whole seconds. Both use the clock of `m_simulationTime`. | 1, "Time units"; 6 |
 | 9 | An entry marks the **start** of a unit, structure, upgrade or morph. | 1, "What records an entry" |
-| 10 | **A build order can be incomplete.** It has at most the first 64 entries of a player. In current files, if a player has more than 32 entries of one type, the first 32 are lost, and so are the other players' entries of that type. Cancelled orders and units or upgrades without a score result are missing. A private game with the privacy setting `NoBO` has none. | 1, "Lost samples", "What records an entry" |
+| 10 | **A build order can be incomplete.** It has at most the first 64 entries of a player. In current files, if a player has more than 32 entries of one type, the first 32 are lost, and so are the other players' entries of that type. Cancelled orders, orders ended by the death of their unit or producer, and units or upgrades without a score result are missing. A private game with the privacy setting `NoBO` has none. | 1, "Lost samples", "What records an entry" |
 
 For the other statistics the last sample of a slot is the final value.
 
@@ -117,9 +117,17 @@ files.
     | Research starts | `COrderResearch` (the only upgrade source) |
 
     - **An entry marks the start, and a cancel deletes it (CONFIRMED in client code; corrected 2027-01-01, this page said "when it finishes" before).** The
-      engine writes the record when it starts the order's timer, before the time runs. If a training, research, magazine or morph order is cancelled
-      after that, its record is deleted. Construction sites have the same delete step; that it runs exactly on a cancel is inferred. A deleted record
-      leaves a gap in the sequence numbers and frees one of the 64 places.
+      engine writes the record when it starts the order's timer, before the time runs. A cancel after that deletes the record: training, research,
+      magazine items, morphs, construction sites and warp-ins (read from the cancel command to the delete, 2027-01-02). Halting a construction
+      deletes nothing. A deleted record leaves a gap in the sequence numbers and frees one of the 64 places.
+      - **Death deletes too.** If a unit dies while it is under construction, warping in or morphing, or a producer dies with training or
+        research running, those records are deleted. A missing entry therefore does not prove a cancel.
+      - **A merge keeps its entry.** It is recorded when the merged unit appears, before the merge time runs, and no path deletes it, also not if
+        the unit is killed while merging.
+      - **Nothing changes after the result.** Once a player has a victory, defeat or draw, the client neither adds nor deletes records of that player. What
+        was in progress at a defeat keeps its entry, so an entry does not prove that the unit was finished.
+      - A morph cancel takes effect in the next update of the unit. If the morph completes in that update, the entry stays.
+      - In the standard data (build 97364) warp-ins and Archon merges cannot be cancelled (`Cancelable` 0), only killed.
     - **Not everything is recorded (CONFIRMED in client code).** A unit or upgrade needs its `ScoreResult` field set; units with the flag `NoScore` or
       `Missile` are left out. Nothing is stored then and no sequence number is used. A co-op game of December 2026 shows it: seven researches without
       `ScoreResult` and two turrets with `NoScore` have neither entry nor gap.
