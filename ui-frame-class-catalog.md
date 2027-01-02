@@ -36,7 +36,7 @@ number of ancestors), average about 2.3.
 <!-- generated: table:ui_class_depth -->
 | Depth | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
 |---|---|---|---|---|---|---|---|
-| Classes | 307 | 180 | 252 | 88 | 24 | 11 | 8 |
+| Classes | 307 | 180 | 254 | 86 | 24 | 11 | 8 |
 <!-- /generated: table:ui_class_depth -->
 
 Most-subclassed bases (direct children among the 871):
@@ -71,44 +71,46 @@ leaf classes known to layout schemas are not registered by the game client).
 
 ## 3. Properties
 
-Each class registers its own properties and inherits the rest. Across the 871 classes **1904 own
-properties** are registered in 374 classes; the other 497 classes add none and only inherit.
+Each class registers its own properties and inherits the rest. Across the 871 classes **1909 own
+properties** are registered in 375 classes; the other 496 classes add none and only inherit.
 
 - Corrected on 2026-12-29: this page and the data file listed 3243. About 1250 of those belong to a
   parent class, about 140 were names of value types (such as `SUISoundId` and `CRect`), and 50 properties were missing.
 - 49 of the properties are not in published layout schemas; 30 of them belong to the two player items of the
-  multiplayer loading screen. 11 properties of these schemas are not registered by this build.
-- 19 base classes without a frame type register 59 further properties; the data file has them under
+  multiplayer loading screen. 6 properties of these schemas are not registered by this build.
+- 20 base classes without a frame type register 61 further properties; the data file has them under
   `abstract_class_properties`.
-- A few classes register a property again that an ancestor already has (31 in all, 23 of them in
+- A few classes register a property again that an ancestor already has (32 in all, 23 of them in
   `CMultiplayerLoadingTandemPlayerTileListItem`).
-- A property's `readonly` flag means the class registered no write path. Published schemas over-mark
-  `readonly`; for example `ABChoice` is read-only while `NumABChoices` and `CTileListItem::Selected`
-  are writable. For child-frame ("hookup") properties the flag means "no scalar setter", not "not
-  settable from XML".
+- `readonly` means that the client refuses a value for the property in a layout file and logs an error; 913 of the 1909
+  properties have it. **Corrected on 2027-01-02:** this page and the data file took "no setter function" as read-only, which
+  is wrong, because the client then writes the field itself. 623 properties listed as writable are read-only, and 66 listed
+  as read-only are writable, for example `CButton.Text`. Check: 542 of Blizzard's layout files set known properties 19814 times,
+  never a read-only one. Published schemas agree, so the remark that they over-mark `readonly` was wrong.
+- Corrected on the same day: 5 properties were missing (such as `URL` of `CLaunchURLButton`), and about 110 value types were wrong or missing.
 - The class of the `PortraitTimeOfDay` type, `CPortraitTimeOfDayFrame`, is listed in schemas under a
   different name (`CPortraitTimeOfDay`).
 
 ### 3.1 Value types
 
-1899 of the 1904 properties (99.7%) have a known value type; 99 of these types come from a layout schema. Their distribution:
+All 1909 properties have a known value type; the names of 6 come from a layout schema. Their distribution:
 
 <!-- generated: table:ui_value_types -->
 | Type | Properties |
 |---|---|
-| Boolean | 508 |
-| Uint32 | 403 |
-| String | 247 |
-| Identifier | 87 |
-| Real32 | 74 |
-| Int32 | 72 |
-| Uint64 | 63 |
+| Boolean | 510 |
+| Uint32 | 386 |
+| String | 260 |
+| Identifier | 96 |
+| Real32 | 91 |
+| Int32 | 67 |
 | Uint32Pair | 54 |
-| Color | 40 |
-| Text | 36 |
+| Uint64 | 50 |
+| Color | 39 |
 | GameContent | 28 |
 | Image | 27 |
-| 84 further types | 260 |
+| Text | 27 |
+| 101 further types | 274 |
 <!-- /generated: table:ui_value_types -->
 
 Boolean, Uint32 and String make up about 61% of the typed properties. The tail (`Color`, `Image`, `Sound`,

@@ -55,11 +55,9 @@ incomplete.
 
 - Hookup ownership is per type: each type lists its own slots; inherited ones come from parent
   types.
-- `required` was taken from the engine, not from published schemas. It differs from the schema on 88
-  hookups. Example: for `AIGameButton` the schema marks `CooldownFinishedImage`, `ChargeLabel` and
-  `CooldownLabel` required, but the engine registers them as optional.
-- The child class of a hookup is known for 99.2% of the 2556 hookups from the engine; the remaining
-  0.8% (21), on 19 types, use the schema value.
-- 59 hookups on 36 types have no known `required` flag, because their paths are generated at
-  run time from a prefix and an index (for example `StatusBar0`, `StatusBar1`, ...) or because the
-  flag is computed from run-time state. For these the schema flag is shown as unverified.
+- `class` and `required` were taken from the engine for 2551 of the 2556 hookups. `required` differs from published schemas on 82.
+  Example: for `AIGameButton` the schema marks `CooldownFinishedImage`, `ChargeLabel` and `CooldownLabel` required, but the
+  engine registers them as optional.
+- The engine of this build does not look up the other 5: four of `LoadingCoopCampaignPlayerFrame`, and `GlowImage` of `IdleButton`.
+  They have the schema's class and no `required` flag.
+- Corrected on 2027-01-02: 59 hookups had no `required` flag, 2 had a wrong one, and 42 had another class than in the engine.
