@@ -81,6 +81,7 @@ inline bool parse_T3CellFlags(cursor& c, T3CellFlags& o, [[maybe_unused]] T3Cell
 }  // namespace detail
 
 inline bool parse(cursor& c, T3CellFlags& o, const T3CellFlags::params& p) {
+    o = {};  // nothing stays from an earlier use of the object
     detail::T3CellFlags_context x{p};
     return detail::parse_T3CellFlags(c, o, x);
 }

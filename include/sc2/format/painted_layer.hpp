@@ -53,6 +53,7 @@ inline bool parse_PaintedLayer(cursor& c, PaintedLayer& o, [[maybe_unused]] Pain
 }  // namespace detail
 
 inline bool parse(cursor& c, PaintedLayer& o, const PaintedLayer::params& p) {
+    o = {};  // nothing stays from an earlier use of the object
     detail::PaintedLayer_context x{p};
     return detail::parse_PaintedLayer(c, o, x);
 }

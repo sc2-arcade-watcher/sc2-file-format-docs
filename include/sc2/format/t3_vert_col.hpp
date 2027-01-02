@@ -92,6 +92,7 @@ inline bool parse_T3VertCol(cursor& c, T3VertCol& o, [[maybe_unused]] T3VertCol_
 }  // namespace detail
 
 inline bool parse(cursor& c, T3VertCol& o, const T3VertCol::params& p) {
+    o = {};  // nothing stays from an earlier use of the object
     detail::T3VertCol_context x{p};
     return detail::parse_T3VertCol(c, o, x);
 }

@@ -536,6 +536,7 @@ inline bool parse_MapInfo(cursor& c, MapInfo& o, [[maybe_unused]] MapInfo_contex
 }  // namespace detail
 
 inline bool parse(cursor& c, MapInfo& o, const MapInfo::params& p) {
+    o = {};  // nothing stays from an earlier use of the object
     detail::MapInfo_context x{p};
     return detail::parse_MapInfo(c, o, x);
 }

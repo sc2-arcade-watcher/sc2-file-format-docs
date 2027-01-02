@@ -31,6 +31,7 @@ inline bool parse_T3SyncCliffLevel(cursor& c, T3SyncCliffLevel& o, [[maybe_unuse
 }  // namespace detail
 
 inline bool parse(cursor& c, T3SyncCliffLevel& o, const T3SyncCliffLevel::params& p) {
+    o = {};  // nothing stays from an earlier use of the object
     detail::T3SyncCliffLevel_context x{p};
     return detail::parse_T3SyncCliffLevel(c, o, x);
 }

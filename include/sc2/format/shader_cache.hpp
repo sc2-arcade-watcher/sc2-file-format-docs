@@ -116,6 +116,7 @@ inline std::uint32_t shader_cache_crc(std::span<const std::byte> s) noexcept {
 }  // namespace detail
 
 inline bool parse(cursor& c, ShaderCache& o, const ShaderCache::params& p) {
+    o = {};  // nothing stays from an earlier use of the object
     // The regions are addressed by offsets from the start of the header, so take a view of everything that is left.
     const std::size_t base = c.offset();
     cursor look = c;

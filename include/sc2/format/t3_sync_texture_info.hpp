@@ -72,6 +72,7 @@ inline bool parse_T3SyncTextureInfo(cursor& c, T3SyncTextureInfo& o, [[maybe_unu
 }  // namespace detail
 
 inline bool parse(cursor& c, T3SyncTextureInfo& o, const T3SyncTextureInfo::params& p) {
+    o = {};  // nothing stays from an earlier use of the object
     detail::T3SyncTextureInfo_context x{p};
     return detail::parse_T3SyncTextureInfo(c, o, x);
 }

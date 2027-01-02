@@ -94,6 +94,7 @@ inline bool parse_T3FluffDoodad(cursor& c, T3FluffDoodad& o, [[maybe_unused]] T3
 }  // namespace detail
 
 inline bool parse(cursor& c, T3FluffDoodad& o, const T3FluffDoodad::params& p) {
+    o = {};  // nothing stays from an earlier use of the object
     detail::T3FluffDoodad_context x{p};
     return detail::parse_T3FluffDoodad(c, o, x);
 }

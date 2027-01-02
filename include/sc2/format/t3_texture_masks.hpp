@@ -59,6 +59,7 @@ inline bool parse_T3TextureMasks(cursor& c, T3TextureMasks& o, [[maybe_unused]] 
 }  // namespace detail
 
 inline bool parse(cursor& c, T3TextureMasks& o, const T3TextureMasks::params& p) {
+    o = {};  // nothing stays from an earlier use of the object
     detail::T3TextureMasks_context x{p};
     return detail::parse_T3TextureMasks(c, o, x);
 }

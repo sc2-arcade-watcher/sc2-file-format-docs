@@ -149,6 +149,7 @@ inline bool parse_T3HardTile(cursor& c, T3HardTile& o, [[maybe_unused]] T3HardTi
 }  // namespace detail
 
 inline bool parse(cursor& c, T3HardTile& o, const T3HardTile::params& p) {
+    o = {};  // nothing stays from an earlier use of the object
     detail::T3HardTile_context x{p};
     return detail::parse_T3HardTile(c, o, x);
 }

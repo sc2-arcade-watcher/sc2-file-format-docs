@@ -77,6 +77,7 @@ inline bool parse_T3SyncHeightMap(cursor& c, T3SyncHeightMap& o, [[maybe_unused]
 }  // namespace detail
 
 inline bool parse(cursor& c, T3SyncHeightMap& o, const T3SyncHeightMap::params& p) {
+    o = {};  // nothing stays from an earlier use of the object
     detail::T3SyncHeightMap_context x{p};
     return detail::parse_T3SyncHeightMap(c, o, x);
 }

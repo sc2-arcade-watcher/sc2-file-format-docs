@@ -169,6 +169,12 @@ void test_t3_fluff_doodad() {
     CHECK(read<T3FluffDoodad>(make(101, true, {entry, skipped, 0, std::string(79, 'n')}).data));
     CHECK_ERROR(read<T3FluffDoodad>(make(101, true, {entry, skipped, 0, std::string(80, 'n')}).data), limit_exceeded, 28 + 12, skipped);
     CHECK(check_file<T3FluffDoodad>(make(101, false)));
+    // parse() into an object that was used before: nothing of the first file stays, neither list elements nor a field of another version.
+    T3FluffDoodad used;
+    const File first = make(103), second = make(102);
+    sc2::format::cursor a(first.data), b(second.data);
+    CHECK(parse(a, used, {}) && used.entries.size() == 3 && used.entries[0].flag == 0x81);
+    CHECK(parse(b, used, {}) && used.entries.size() == 3 && used.entries[0].flag == 0);
 }
 
 // t3hardtile.md

@@ -152,6 +152,7 @@ inline bool parse_DocumentHeader(cursor& c, DocumentHeader& o, [[maybe_unused]] 
 }  // namespace detail
 
 inline bool parse(cursor& c, DocumentHeader& o, const DocumentHeader::params& p) {
+    o = {};  // nothing stays from an earlier use of the object
     detail::DocumentHeader_context x{p};
     return detail::parse_DocumentHeader(c, o, x);
 }

@@ -105,6 +105,14 @@ void test_shader_cache() {
         CHECK(r);
         if (r) check_values(c, section1, entries, *r);
     }
+    {
+        // parse() into an object that was used before: nothing of the first file stays.
+        ShaderCache used;
+        const Cache full = make(section1, entries), empty = make("", {});
+        sc2::format::cursor a(full.data), b(empty.data);
+        CHECK(parse(a, used, {}) && used.entries.size() == entries.size());
+        CHECK(parse(b, used, {}) && used.entries.empty() && used.section1.empty());
+    }
     for (const std::string_view section : {"", "s"}) {
         for (const auto& list : {std::vector<Entry>{}, entries}) {
             const Cache c = make(section, list);

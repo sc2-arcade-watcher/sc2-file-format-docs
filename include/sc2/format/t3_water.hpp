@@ -200,6 +200,7 @@ inline bool parse_T3Water(cursor& c, T3Water& o, [[maybe_unused]] T3Water_contex
 }  // namespace detail
 
 inline bool parse(cursor& c, T3Water& o, const T3Water::params& p) {
+    o = {};  // nothing stays from an earlier use of the object
     detail::T3Water_context x{p};
     return detail::parse_T3Water(c, o, x);
 }

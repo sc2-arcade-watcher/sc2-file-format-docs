@@ -67,6 +67,7 @@ inline bool parse_VersionFile(cursor& c, VersionFile& o, [[maybe_unused]] Versio
 }  // namespace detail
 
 inline bool parse(cursor& c, VersionFile& o, const VersionFile::params& p) {
+    o = {};  // nothing stays from an earlier use of the object
     detail::VersionFile_context x{p};
     return detail::parse_VersionFile(c, o, x);
 }
