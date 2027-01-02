@@ -96,6 +96,10 @@ class Schema:
             return None
         return f["count"] if "count" in f else max(self.enums[f["index"]].values()) + 1
 
+    def removable(self, f):
+        """Whether the client reads removed="1" on an element. An older file does not tell it for arrays with a fixed size: then nothing is reported."""
+        return f.get("removable", f.get("array") not in (None, "flags"))
+
     def struct(self, f):
         return f["type"] if self.kinds[f["type"]] == "struct" else None
 
@@ -367,8 +371,9 @@ class Checker:
             elif a == "value" and self.s.takes_value(f):
                 self.value(parent.entry, plain, tags, local, f, text)
             elif a == "removed":
-                if self.check and f.get("array") in (None, "flags"):
-                    self.add("attribute", ERROR, parent.entry, path + "." + a, a, "removed is for elements of a list")
+                if self.check and not self.s.removable(f):
+                    self.add("attribute", ERROR, parent.entry, path + "." + a, a, "removed is for elements of a list" if f.get("array") in (None, "flags")
+                             else "the client does not read removed here: no element can be taken out of this array")
             elif struct:
                 self.member(out, a, text)
             elif self.check:
@@ -602,8 +607,8 @@ SAMPLE = {
     "classes": [
         {"name": "CUnit", "catalog": "Unit", "fields": [
             {"name": "LifeMax", "type": "CFixed", "min": "1", "max": "500"}, {"name": "Kind", "type": "ERes"},
-            {"name": "Flags", "type": "CFlags", "array": "flags", "index": "ERes"}, {"name": "Rates", "type": "int32", "array": "enum", "index": "ERes"},
-            {"name": "Costs", "type": "SCost", "array": "fixed", "count": 2}, {"name": "On", "type": "bool8"}, {"name": "Small", "type": "uint8"},
+            {"name": "Flags", "type": "CFlags", "array": "flags", "index": "ERes"}, {"name": "Rates", "type": "int32", "array": "enum", "index": "ERes", "removable": False},
+            {"name": "Costs", "type": "SCost", "array": "fixed", "count": 2, "removable": True}, {"name": "On", "type": "bool8"}, {"name": "Small", "type": "uint8"},
             {"name": "Label", "type": "CString"}, {"name": "Range", "type": "CRange", "min": "0,0", "max": "9,9"}, {"name": "Copies", "type": "int32", "max": " = c_maxCopies"}]},
         {"name": "CUnitX", "catalog": "Unit", "base": "CUnit", "fields": [
             {"name": "Links", "type": "CUnitLink", "array": "dynamic"}, {"name": "Bonus", "type": "SAccumulatedFixed", "max": "50"}]}],
@@ -657,6 +662,8 @@ PLANTED = [
     ('loose="7"', 'loose="7" Kind="Gas"', "shape", NOTE, 15, "CUnitX/A", "Kind", None),
     ('<Kind value="Steam"/>', '<Kind value="Steem"/>', "enum", ERROR, 15, "CUnitX/A", "Kind", "Steam"),
     ('<On value="1"/>', '<On removed="1"/>', "attribute", ERROR, 20, "CUnitX/A", "On.removed", None),
+    ('<Rates index="Mineral" value="-7"/>', '<Rates index="Mineral" removed="1"/>', "attribute", ERROR, 14, "CUnitX/A", "Rates[Mineral].removed", None),
+    ('<Flags index="Ore" value="1"/>', '<Flags index="Ore" removed="1"/>', "attribute", ERROR, 12, "CUnitX/A", "Flags[Ore].removed", None),
     ('<Kind value="Steam"/>', '<Kind value="gas"/>', "enum", ERROR, 15, "CUnitX/A", "Kind", "Gas"),
     ('<Kind value="Steam"/>', '<Kind value="1"/>', "enum", ERROR, 15, "CUnitX/A", "Kind", None),
     ('Flags index="Ore"', 'Flags index="Oar"', "index", ERROR, 12, "CUnitX/A", "Flags", "Ore"),
@@ -716,6 +723,13 @@ def _selftest():
         f = found[0]
         got = (f["kind"], f["severity"], f["line"], f["entry"], f["path"], f["suggestion"])
         assert got == (kind, severity, line, entry, path, suggestion), (new, f)
+    # a schema file without the key "removable": a fixed or named array passes, a flag set is still an error
+    older = json.loads(json.dumps(SAMPLE))
+    for f in older["classes"][0]["fields"]:
+        f.pop("removable", None)
+    c = Checker(Schema(older))
+    c.read("x.xml", b'<Catalog><CUnit id="Z"><Rates index="Ore" removed="1"/><Costs index="1" removed="1"/><Flags index="Ore" removed="1"/></CUnit></Catalog>')
+    assert [f["path"] for f in c.finish()] == ["Flags[Ore].removed"]
     # every form of a constant, in value and in index
     for form in ('', ' type="ERes"', ' path="CUnit.Kind"', ' path="CUnit.Kind" type="ERes"'):
         const = '<Catalog><const id="K" value="Ore"%s/>' % form

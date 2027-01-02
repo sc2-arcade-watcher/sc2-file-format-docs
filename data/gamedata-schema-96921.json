@@ -6,7 +6,8 @@
   "classes are the entry elements of a catalog, structs the elements inside them; the fields of a base class are not repeated",
   "type is a name in types, and for kind enum and struct also in enums and structs",
   "array: dynamic, fixed (count elements), enum (one element per member of index), flags (one bit per member of index); absent = one value",
-  "min, max and default are text as the client reads and prints it; one default for an array holds for every element",
+  "removable: whether the client reads removed=\"1\" on an element of the array; absent = yes for a dynamic array, no for flags and for fields that are no array",
+  "min, max and default are text as the client reads and prints it; one default for an array holds for every element; [] for a fixed or enum array = it starts without elements",
   "the structs whose name starts with SAccumulated also take a value of their own, a number of the type in the name; min, max and default of such a field are for that value",
   "default null = not known; absent = none of its own (a struct, or a dynamic array, which starts empty)"
  ],
@@ -33,16 +34,16 @@
    {"name": "Launch", "type": "EAbilArmMagazineLaunch", "default": "FireAtTarget"},
    {"name": "Flags", "type": "CFlags", "array": "flags", "index": "EAbilArmMagazineFlag", "default": []},
    {"name": "Leash", "type": "CFixed", "min": "0", "max": "1000", "default": "0"},
-   {"name": "InfoArray", "type": "SAbilArmMagazineInfo", "array": "enum", "index": "EAbilArmMagazineCmd"},
+   {"name": "InfoArray", "type": "SAbilArmMagazineInfo", "array": "enum", "index": "EAbilArmMagazineCmd", "removable": false},
    {"name": "Alert", "type": "CAlertLink", "default": ""},
-   {"name": "EffectArray", "type": "CEffectLink", "array": "enum", "index": "EAbilArmMagazineEffect", "default": ""},
+   {"name": "EffectArray", "type": "CEffectLink", "array": "enum", "index": "EAbilArmMagazineEffect", "removable": false, "default": ""},
    {"name": "ReturnLifeFraction", "type": "CFixed", "min": "0", "max": "1", "default": "0"},
    {"name": "CalldownEffect", "type": "CEffectLink", "default": ""},
    {"name": "ExternalAngle", "type": "CFangle", "array": "dynamic"},
    {"name": "MaxCount", "type": "uint32", "default": "0"}
   ]},
   {"name": "CAbilAttack", "catalog": "Abil", "base": "CAbil", "fields": [
-   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilAttackCmd"},
+   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilAttackCmd", "removable": false},
    {"name": "AcquireFilters", "type": "CTargetFilters", "default": "-;-"},
    {"name": "SmartFilters", "type": "CTargetFilters", "default": "-;-"},
    {"name": "SmartPriority", "type": "uint32", "default": "7"},
@@ -57,7 +58,7 @@
    {"name": "Levels", "type": "uint32", "default": "0"},
    {"name": "VeterancyLevelMin", "type": "uint32", "default": "0"},
    {"name": "VeterancyLevelSkip", "type": "uint32", "default": "0"},
-   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilAttackModifierCmd"},
+   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilAttackModifierCmd", "removable": false},
    {"name": "Flags", "type": "CFlags", "array": "flags", "index": "EAbilAttackModifierFlag", "default": []},
    {"name": "TargetType", "type": "EEffectLocationType", "default": "Unit"},
    {"name": "Cost", "type": "SCost", "array": "dynamic"},
@@ -68,7 +69,7 @@
    {"name": "AttackModifierBehavior", "type": "CBehaviorLink", "default": ""}
   ]},
   {"name": "CAbilAugment", "catalog": "Abil", "base": "CAbil", "fields": [
-   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilAugmentCmd"},
+   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilAugmentCmd", "removable": false},
    {"name": "Flags", "type": "CFlags", "array": "flags", "index": "EAbilAugmentFlag", "default": []},
    {"name": "AbilCmd", "type": "CAbilCommand", "default": ""},
    {"name": "TargetType", "type": "EEffectLocationType", "default": "Unit"},
@@ -80,7 +81,7 @@
    {"name": "SmartValidatorArray", "type": "CValidatorLink", "array": "dynamic"}
   ]},
   {"name": "CAbilBattery", "catalog": "Abil", "base": "CAbil", "fields": [
-   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilBatteryCmd"},
+   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilBatteryCmd", "removable": false},
    {"name": "Flags", "type": "CFlags", "array": "flags", "index": "EAbilBatteryFlag", "default": []},
    {"name": "TargetFilters", "type": "CTargetFilters", "default": "-;-"},
    {"name": "Range", "type": "CFixed", "min": "0", "max": "1000", "default": "0"},
@@ -93,14 +94,14 @@
    {"name": "AutoCastValidatorArray", "type": "CValidatorLink", "array": "dynamic"}
   ]},
   {"name": "CAbilBeacon", "catalog": "Abil", "base": "CAbil", "fields": [
-   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilBeaconCmd"},
+   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilBeaconCmd", "removable": false},
    {"name": "SmartPriority", "type": "uint32", "default": "19"}
   ]},
   {"name": "CAbilBehavior", "catalog": "Abil", "base": "CAbil", "fields": [
    {"name": "Levels", "type": "uint32", "default": "0"},
    {"name": "VeterancyLevelMin", "type": "uint32", "default": "0"},
    {"name": "VeterancyLevelSkip", "type": "uint32", "default": "0"},
-   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilBehaviorCmd"},
+   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilBehaviorCmd", "removable": false},
    {"name": "Flags", "type": "CFlags", "array": "flags", "index": "EAbilBehaviorFlag", "default": []},
    {"name": "Cost", "type": "SCost", "array": "dynamic"},
    {"name": "OffCost", "type": "SCost", "array": "dynamic"},
@@ -131,18 +132,18 @@
    {"name": "FlagArray", "type": "CFlagArray<e_abilBuildFlagCount>", "array": "flags", "index": "EAbilBuildFlag", "default": []},
    {"name": "Alert", "type": "CAlertLink", "default": ""},
    {"name": "ErrorAlert", "type": "CAlertLink", "default": ""},
-   {"name": "InfoArray", "type": "SAbilBuildInfo", "array": "enum", "index": "EAbilBuildCmd"},
+   {"name": "InfoArray", "type": "SAbilBuildInfo", "array": "enum", "index": "EAbilBuildCmd", "removable": false},
    {"name": "Type", "type": "EAbilBuildType", "default": "Normal"},
    {"name": "Range", "type": "CFixed", "min": "0", "max": "1000", "default": "0"},
    {"name": "RefundFraction", "type": "SCostFactor"},
    {"name": "FidgetDelayMin", "type": "CGameTime", "min": "0", "default": "0"},
    {"name": "FidgetDelayMax", "type": "CGameTime", "min": "0", "default": "0"},
    {"name": "ConstructionMover", "type": "CMoverLink", "default": ""},
-   {"name": "EffectArray", "type": "CEffectLink", "array": "enum", "index": "EAbilBuildEffect", "default": ""},
+   {"name": "EffectArray", "type": "CEffectLink", "array": "enum", "index": "EAbilBuildEffect", "removable": false, "default": ""},
    {"name": "SmartPriority", "type": "uint32", "default": "17"}
   ]},
   {"name": "CAbilBuildable", "catalog": "Abil", "base": "CAbilProgress", "fields": [
-   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilBuildableCmd"},
+   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilBuildableCmd", "removable": false},
    {"name": "MaxBuilders", "type": "uint32", "min": "1", "default": "1"},
    {"name": "PowerBuildBonusRate", "type": "CFixed", "min": "0", "default": "0"},
    {"name": "PowerBuildCostFactor", "type": "CFixed", "min": "0", "default": "0"}
@@ -158,7 +159,7 @@
    {"name": "PostEffectBehavior", "type": "SEffectBehavior"},
    {"name": "Flags", "type": "CFlagArray<e_abilEffectFlagCount>", "array": "flags", "index": "EAbilEffectFlag", "default": []},
    {"name": "Cost", "type": "SCost", "array": "dynamic"},
-   {"name": "ExtraVitalCost", "type": "SAccumulatedFixed", "array": "enum", "index": "EUnitVital", "default": null},
+   {"name": "ExtraVitalCost", "type": "SAccumulatedFixed", "array": "enum", "index": "EUnitVital", "removable": true, "default": []},
    {"name": "CancelCost", "type": "SCost", "array": "dynamic"},
    {"name": "RefundArray", "type": "CFlagArray<e_abilEffectStageCount>", "array": "flags", "index": "EAbilEffectStage", "default": []},
    {"name": "RefundFraction", "type": "SCostFactor"},
@@ -194,13 +195,13 @@
    {"name": "ValidatedArray", "type": "CFlagArray<e_abilEffectStageCount>", "array": "flags", "index": "EAbilEffectStage", "default": []},
    {"name": "InheritAttackPriorityArray", "type": "CFlagArray<e_abilEffectStageCount>", "array": "flags", "index": "EAbilEffectStage", "default": []},
    {"name": "ErrorAlert", "type": "CAlertLink", "default": ""},
-   {"name": "AlertArray", "type": "CAlertLink", "array": "enum", "index": "EAbilEffectStage", "default": ""},
+   {"name": "AlertArray", "type": "CAlertLink", "array": "enum", "index": "EAbilEffectStage", "removable": false, "default": ""},
    {"name": "CursorEffect", "type": "CEffectLink", "array": "dynamic"},
    {"name": "CastOutroTimeEffect", "type": "CEffectLink", "array": "dynamic"},
    {"name": "CalldownEffect", "type": "CEffectLink", "default": ""},
    {"name": "AINotifyEffect", "type": "CEffectLink", "default": ""},
    {"name": "ProducedUnitArray", "type": "CUnitLink", "array": "dynamic"},
-   {"name": "ProgressButtonArray", "type": "CButtonLink", "array": "enum", "index": "EAbilEffectStage", "default": ""},
+   {"name": "ProgressButtonArray", "type": "CButtonLink", "array": "enum", "index": "EAbilEffectStage", "removable": false, "default": ""},
    {"name": "DefaultError", "type": "CCmdResult", "default": "OKPlaceholder"},
    {"name": "LevelButtonImage", "type": "CImagePath", "array": "dynamic"},
    {"name": "LevelButtonName", "type": "CStringLink", "array": "dynamic"},
@@ -216,21 +217,21 @@
    {"name": "CursorRangeMode", "type": "ECursorRangeMode", "default": "Normal"},
    {"name": "SetLastTarget", "type": "EAbilLastTarget", "min": "Unknown", "max": "Move", "default": "Automatic"},
    {"name": "TargetCursorInfo", "type": "SAbilTargetCursorInfo"},
-   {"name": "CancelEffect", "type": "CEffectLink", "array": "enum", "index": "EAbilEffectStage", "default": ""},
-   {"name": "CancelDelay", "type": "CGameTime", "array": "enum", "index": "EAbilEffectStage", "min": "0", "default": "0"}
+   {"name": "CancelEffect", "type": "CEffectLink", "array": "enum", "index": "EAbilEffectStage", "removable": false, "default": ""},
+   {"name": "CancelDelay", "type": "CGameTime", "array": "enum", "index": "EAbilEffectStage", "removable": false, "min": "0", "default": "0"}
   ]},
   {"name": "CAbilEffectInstant", "catalog": "Abil", "base": "CAbilEffect", "fields": [
-   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilEffectInstantCmd"}
+   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilEffectInstantCmd", "removable": false}
   ]},
   {"name": "CAbilEffectTarget", "catalog": "Abil", "base": "CAbilEffect", "fields": [
-   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilEffectTargetCmd"},
+   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilEffectTargetCmd", "removable": false},
    {"name": "PlaceUnit", "type": "CUnitLink", "default": ""},
    {"name": "AcquireAttackers", "type": "bool8", "min": "0", "max": "1", "default": "0"},
    {"name": "FollowRange", "type": "CFixed", "min": "0", "max": "1000", "default": "0"},
    {"name": "FinishCommand", "type": "CAbilCommand", "default": ""}
   ]},
   {"name": "CAbilHarvest", "catalog": "Abil", "base": "CAbil", "fields": [
-   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilHarvestCmd"},
+   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilHarvestCmd", "removable": false},
    {"name": "FlagArray", "type": "CFlagArray<e_abilHarvestFlagCount>", "array": "flags", "index": "EAbilHarvestFlag", "default": []},
    {"name": "Range", "type": "CFixed", "min": "0", "max": "1000", "default": "0"},
    {"name": "AcquireRadius", "type": "CFixed", "min": "0", "max": "1000", "default": "0"},
@@ -240,19 +241,19 @@
    {"name": "ResourceAcquire", "type": "CFlagArray<e_resourceTypeCount>", "array": "flags", "index": "EResourceType", "default": []},
    {"name": "ResourceAllowed", "type": "CFlagArray<e_resourceTypeCount>", "array": "flags", "index": "EResourceType", "default": []},
    {"name": "ResourceDestroy", "type": "CFlagArray<e_resourceTypeCount>", "array": "flags", "index": "EResourceType", "default": []},
-   {"name": "ResourceAmountBonus", "type": "uint32", "array": "enum", "index": "EResourceType", "default": "0"},
-   {"name": "ResourceAmountMultiplier", "type": "CFixed", "array": "enum", "index": "EResourceType", "min": "0", "default": "0"},
-   {"name": "ResourceAmountRequest", "type": "uint32", "array": "enum", "index": "EResourceType", "default": "0"},
-   {"name": "ResourceAmountCapacity", "type": "uint32", "array": "enum", "index": "EResourceType", "default": "0"},
-   {"name": "ResourceTimeBonus", "type": "CGameTime", "array": "enum", "index": "EResourceType", "min": "0", "default": "0"},
-   {"name": "ResourceTimeMultiplier", "type": "CFixed", "array": "enum", "index": "EResourceType", "min": "0", "default": "0"},
+   {"name": "ResourceAmountBonus", "type": "uint32", "array": "enum", "index": "EResourceType", "removable": false, "default": "0"},
+   {"name": "ResourceAmountMultiplier", "type": "CFixed", "array": "enum", "index": "EResourceType", "removable": false, "min": "0", "default": "0"},
+   {"name": "ResourceAmountRequest", "type": "uint32", "array": "enum", "index": "EResourceType", "removable": false, "default": "0"},
+   {"name": "ResourceAmountCapacity", "type": "uint32", "array": "enum", "index": "EResourceType", "removable": false, "default": "0"},
+   {"name": "ResourceTimeBonus", "type": "CGameTime", "array": "enum", "index": "EResourceType", "removable": false, "min": "0", "default": "0"},
+   {"name": "ResourceTimeMultiplier", "type": "CFixed", "array": "enum", "index": "EResourceType", "removable": false, "min": "0", "default": "0"},
    {"name": "CancelableArray", "type": "CFlagArray<e_abilHarvestStageCount>", "array": "flags", "index": "EAbilHarvestStage", "default": []},
    {"name": "UninterruptibleArray", "type": "CFlagArray<e_abilHarvestStageCount>", "array": "flags", "index": "EAbilHarvestStage", "default": []},
    {"name": "SmartPriority", "type": "uint32", "default": "16"},
    {"name": "ResourceQueueIndex", "type": "uint32", "max": "3", "default": "0"}
   ]},
   {"name": "CAbilInteract", "catalog": "Abil", "base": "CAbil", "fields": [
-   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilInteractCmd"},
+   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilInteractCmd", "removable": false},
    {"name": "Flags", "type": "CFlags", "array": "flags", "index": "EAbilInteractFlag", "default": []},
    {"name": "Range", "type": "CFixed", "min": "0", "max": "1000", "default": "0"},
    {"name": "TargetFilters", "type": "CTargetFilters", "default": "-;-"},
@@ -264,25 +265,25 @@
    {"name": "AutoCastValidatorArray", "type": "CValidatorLink", "array": "dynamic"}
   ]},
   {"name": "CAbilInventory", "catalog": "Abil", "base": "CAbil", "fields": [
-   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilInventoryCmd"},
+   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilInventoryCmd", "removable": false},
    {"name": "Flags", "type": "CFlags", "array": "flags", "index": "EAbilInventoryFlag", "default": []},
    {"name": "TargetFilters", "type": "CTargetFilters", "default": "-;-"},
    {"name": "ValidatorArray", "type": "CValidatorLink", "array": "dynamic"},
    {"name": "Range", "type": "CFixed", "min": "0", "max": "1000", "default": "0"},
    {"name": "MaxDropRange", "type": "CFixed", "min": "0", "max": "1000", "default": "0"},
-   {"name": "InfoArray", "type": "SAbilInventoryInfo", "array": "fixed", "count": 6},
+   {"name": "InfoArray", "type": "SAbilInventoryInfo", "array": "fixed", "count": 6, "removable": true},
    {"name": "SmartPriority", "type": "uint32", "default": "6"},
    {"name": "Requirements", "type": "const CTechRequirementsGraph*", "default": ""}
   ]},
   {"name": "CAbilLearn", "catalog": "Abil", "base": "CAbilQueueable", "fields": [
-   {"name": "InfoArray", "type": "SAbilLearnInfo", "array": "enum", "index": "EAbilLearnCmd"},
+   {"name": "InfoArray", "type": "SAbilLearnInfo", "array": "enum", "index": "EAbilLearnCmd", "removable": false},
    {"name": "Flags", "type": "CFlags", "array": "flags", "index": "EAbilLearnFlag", "default": []},
    {"name": "Points", "type": "uint32", "default": "0"},
    {"name": "PointsPerLevel", "type": "uint32", "default": "0"},
    {"name": "VeterancyBehavior", "type": "CBehaviorLink", "default": ""}
   ]},
   {"name": "CAbilMerge", "catalog": "Abil", "base": "CAbil", "fields": [
-   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilMergeCmd"},
+   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilMergeCmd", "removable": false},
    {"name": "Flags", "type": "CFlags", "array": "flags", "index": "EAbilMergeFlag", "default": []},
    {"name": "Alert", "type": "CAlertLink", "default": ""},
    {"name": "Effect", "type": "CEffectLink", "default": ""},
@@ -290,12 +291,12 @@
    {"name": "Range", "type": "CFixed", "min": "0", "max": "1000", "default": "0"}
   ]},
   {"name": "CAbilMergeable", "catalog": "Abil", "base": "CAbilProgress", "fields": [
-   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilMergeableCmd"}
+   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilMergeableCmd", "removable": false}
   ]},
   {"name": "CAbilMorph", "catalog": "Abil", "base": "CAbil", "fields": [
    {"name": "VeterancyLevelMin", "type": "uint32", "default": "0"},
    {"name": "VeterancyLevelSkip", "type": "uint32", "default": "0"},
-   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilMorphCmd"},
+   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilMorphCmd", "removable": false},
    {"name": "ActorKey", "type": "CDataSoupKey", "default": ""},
    {"name": "Flags", "type": "CFlags", "array": "flags", "index": "EAbilMorphFlag", "default": []},
    {"name": "RefundFraction", "type": "SCostFactor"},
@@ -332,7 +333,7 @@
   ]},
   {"name": "CAbilMorphPlacement", "catalog": "Abil", "base": "CAbilMorph", "fields": []},
   {"name": "CAbilMove", "catalog": "Abil", "base": "CAbil", "fields": [
-   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilMoveCmd"},
+   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilMoveCmd", "removable": false},
    {"name": "FleeRange", "type": "CFixed", "min": "0", "max": "1000", "default": "0"},
    {"name": "FleeTime", "type": "CGameTime", "min": "0", "default": "0"},
    {"name": "FollowRangeSlop", "type": "CFixed", "min": "0", "max": "1000", "default": "0"},
@@ -349,17 +350,17 @@
    {"name": "IgnoreRange", "type": "CFixed", "min": "0", "max": "1000", "default": "0"}
   ]},
   {"name": "CAbilPawn", "catalog": "Abil", "base": "CAbil", "fields": [
-   {"name": "InfoArray", "type": "SAbilPawnInfo", "array": "enum", "index": "EAbilPawnCmd"},
+   {"name": "InfoArray", "type": "SAbilPawnInfo", "array": "enum", "index": "EAbilPawnCmd", "removable": false},
    {"name": "Flags", "type": "CFlags", "array": "flags", "index": "EAbilPawnFlag", "default": []},
    {"name": "Range", "type": "CFixed", "min": "0", "max": "1000", "default": "0"}
   ]},
   {"name": "CAbilProgress", "catalog": "Abil", "base": "CAbil", "fields": [
    {"name": "Activity", "type": "CStringLink", "default": ""},
    {"name": "Cancelable", "type": "bool8", "min": "0", "max": "1", "default": "0"},
-   {"name": "VitalStartFactor", "type": "CFixed", "array": "enum", "index": "EUnitVital", "default": "0"}
+   {"name": "VitalStartFactor", "type": "CFixed", "array": "enum", "index": "EUnitVital", "removable": false, "default": "0"}
   ]},
   {"name": "CAbilQueue", "catalog": "Abil", "base": "CAbil", "fields": [
-   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilQueueCmd"},
+   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilQueueCmd", "removable": false},
    {"name": "QueueCount", "type": "uint32", "default": "0"},
    {"name": "QueueSize", "type": "uint32", "default": "0"},
    {"name": "Flags", "type": "CFlags", "array": "flags", "index": "EAbilQueueFlag", "default": []},
@@ -371,7 +372,7 @@
    {"name": "Activity", "type": "CStringLink", "default": ""}
   ]},
   {"name": "CAbilRally", "catalog": "Abil", "base": "CAbil", "fields": [
-   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilRallyCmd"},
+   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilRallyCmd", "removable": false},
    {"name": "InfoArray", "type": "SAbilRallyInfo", "array": "dynamic"},
    {"name": "Flags", "type": "CFlags", "array": "flags", "index": "EAbilRallyFlag", "default": []},
    {"name": "SmartPriority", "type": "uint32", "default": "2"}
@@ -382,17 +383,17 @@
    {"name": "Flags", "type": "CFlags", "array": "flags", "index": "EAbilRedirectFlag", "default": []}
   ]},
   {"name": "CAbilRedirectInstant", "catalog": "Abil", "base": "CAbilRedirect", "fields": [
-   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilRedirectInstantCmd"}
+   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilRedirectInstantCmd", "removable": false}
   ]},
   {"name": "CAbilRedirectTarget", "catalog": "Abil", "base": "CAbilRedirect", "fields": [
-   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilRedirectTargetCmd"}
+   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilRedirectTargetCmd", "removable": false}
   ]},
   {"name": "CAbilResearch", "catalog": "Abil", "base": "CAbilQueueable", "fields": [
-   {"name": "InfoArray", "type": "SAbilResearchInfo", "array": "enum", "index": "EAbilResearchCmd"},
+   {"name": "InfoArray", "type": "SAbilResearchInfo", "array": "enum", "index": "EAbilResearchCmd", "removable": false},
    {"name": "Flags", "type": "CFlags", "array": "flags", "index": "EAbilResearchFlag", "default": []}
   ]},
   {"name": "CAbilRevive", "catalog": "Abil", "base": "CAbilQueueable", "fields": [
-   {"name": "CmdButtonArray", "type": "SAbilReviveCmdButton", "array": "enum", "index": "EAbilReviveCmd"},
+   {"name": "CmdButtonArray", "type": "SAbilReviveCmdButton", "array": "enum", "index": "EAbilReviveCmd", "removable": false},
    {"name": "Flags", "type": "CFlags", "array": "flags", "index": "EAbilReviveFlag", "default": []},
    {"name": "BaseInfo", "type": "SAbilReviveInfo"},
    {"name": "LevelInfo", "type": "SAbilReviveInfo"},
@@ -404,7 +405,7 @@
    {"name": "Effect", "type": "CEffectLink", "default": ""},
    {"name": "Offset", "type": "CGamePoint", "array": "dynamic"},
    {"name": "Range", "type": "CFixed", "min": "0", "max": "1000", "default": "0"},
-   {"name": "VitalArray", "type": "EAbilReviveVital", "array": "enum", "index": "EUnitVital", "default": "Ignore"},
+   {"name": "VitalArray", "type": "EAbilReviveVital", "array": "enum", "index": "EUnitVital", "removable": false, "default": "Ignore"},
    {"name": "Alert", "type": "CAlertLink", "default": ""},
    {"name": "NameOverride", "type": "CStringLink", "default": ""},
    {"name": "ReplaceFilters", "type": "CTargetFilters", "default": "-;-"},
@@ -415,13 +416,13 @@
    {"name": "VeterancyBehavior", "type": "CBehaviorLink", "default": ""}
   ]},
   {"name": "CAbilSpecialize", "catalog": "Abil", "base": "CAbilQueueable", "fields": [
-   {"name": "InfoArray", "type": "SAbilSpecializeInfo", "array": "enum", "index": "EAbilSpecializeCmd"},
+   {"name": "InfoArray", "type": "SAbilSpecializeInfo", "array": "enum", "index": "EAbilSpecializeCmd", "removable": false},
    {"name": "MaxCount", "type": "uint32", "default": "0"},
    {"name": "Alert", "type": "CAlertLink", "default": ""},
    {"name": "Flags", "type": "CFlags", "array": "flags", "index": "EAbilSpecializeFlag", "default": []}
   ]},
   {"name": "CAbilStop", "catalog": "Abil", "base": "CAbil", "fields": [
-   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilStopCmd"},
+   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilStopCmd", "removable": false},
    {"name": "Flags", "type": "CFlags", "array": "flags", "index": "EAbilStopFlag", "default": []},
    {"name": "RequestPickupBunkerSmartPriority", "type": "uint32", "default": "10"},
    {"name": "RequestPickupTransportSmartPriority", "type": "uint32", "default": "14"}
@@ -432,7 +433,7 @@
    {"name": "MorphUnit", "type": "CUnitLink", "default": ""},
    {"name": "Offset", "type": "CGamePoint", "array": "dynamic"},
    {"name": "Range", "type": "CFixed", "min": "0", "max": "1000", "default": "0"},
-   {"name": "InfoArray", "type": "SAbilTrainInfo", "array": "enum", "index": "EAbilTrainCmd"},
+   {"name": "InfoArray", "type": "SAbilTrainInfo", "array": "enum", "index": "EAbilTrainCmd", "removable": false},
    {"name": "IgnoreUnitCostRequirements", "type": "const CTechRequirementsGraph*", "default": ""},
    {"name": "Alert", "type": "CAlertLink", "default": ""},
    {"name": "ProxyOffset", "type": "CGamePoint", "array": "dynamic"},
@@ -442,7 +443,7 @@
    {"name": "AgentUnitValidator", "type": "CValidatorLink", "default": ""}
   ]},
   {"name": "CAbilTransport", "catalog": "Abil", "base": "CAbil", "fields": [
-   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilTransportCmd"},
+   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilTransportCmd", "removable": false},
    {"name": "Flags", "type": "CFlags", "array": "flags", "index": "EAbilTransportFlag", "default": []},
    {"name": "Range", "type": "CFixed", "min": "0", "max": "1000", "default": "0"},
    {"name": "MaxUnloadRange", "type": "CFixed", "min": "0", "max": "1000", "default": "0"},
@@ -473,13 +474,13 @@
    {"name": "CargoFilter", "type": "CIdentifier", "default": ""}
   ]},
   {"name": "CAbilWarpTrain", "catalog": "Abil", "base": "CAbil", "fields": [
-   {"name": "InfoArray", "type": "SAbilWarpTrainInfo", "array": "enum", "index": "EAbilWarpTrainCmd"},
+   {"name": "InfoArray", "type": "SAbilWarpTrainInfo", "array": "enum", "index": "EAbilWarpTrainCmd", "removable": false},
    {"name": "Alert", "type": "CAlertLink", "default": ""},
    {"name": "RefundFraction", "type": "SCostFactor"},
    {"name": "Flags", "type": "CFlags", "array": "flags", "index": "EAbilWarpTrainFlag", "default": []}
   ]},
   {"name": "CAbilWarpable", "catalog": "Abil", "base": "CAbilProgress", "fields": [
-   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilWarpableCmd"},
+   {"name": "CmdButtonArray", "type": "SAbilCmdButton", "array": "enum", "index": "EAbilWarpableCmd", "removable": false},
    {"name": "PowerUserBehavior", "type": "CBehaviorLink", "default": ""}
   ]},
   {"name": "CAccumulator", "catalog": "Accumulator", "fields": [
@@ -707,7 +708,7 @@
    {"name": "ImpactReattachQuery", "type": "SAttachQuery"},
    {"name": "ImpactPointSiteOps", "type": "SActorSiteOpsData"},
    {"name": "ImpactPointSite", "type": "CActorCreateKey", "default": ""},
-   {"name": "ImpactMap", "type": "SActorAVCluster", "array": "enum", "index": "ESquibType"},
+   {"name": "ImpactMap", "type": "SActorAVCluster", "array": "enum", "index": "ESquibType", "removable": false},
    {"name": "ImpactModel", "type": "CActorCreateKey", "default": ""},
    {"name": "ImpactModelReaction", "type": "CActorCreateKey", "default": ""},
    {"name": "ImpactSound", "type": "CActorCreateKey", "default": ""},
@@ -720,7 +721,7 @@
    {"name": "DamageSite", "type": "CActorCreateKey", "default": ""},
    {"name": "DamageAttachQuery", "type": "SAttachQuery"},
    {"name": "DamageReattachQuery", "type": "SAttachQuery"},
-   {"name": "DamageMap", "type": "SActorAVCluster", "array": "enum", "index": "ESquibType"},
+   {"name": "DamageMap", "type": "SActorAVCluster", "array": "enum", "index": "ESquibType", "removable": false},
    {"name": "DamageModel", "type": "CActorCreateKey", "default": ""},
    {"name": "DamageModelReaction", "type": "CActorCreateKey", "default": ""},
    {"name": "DamageSound", "type": "CActorCreateKey", "default": ""},
@@ -813,7 +814,7 @@
    {"name": "RandomScaleRange", "type": "CRange", "default": "0,0"},
    {"name": "OccludeHeight", "type": "CFixed", "min": "0", "default": "0"},
    {"name": "BoostedCliffLevel", "type": "TCliffLevel", "min": "0", "max": "3", "default": "0"},
-   {"name": "BoostedHeight", "type": "CFixed", "array": "enum", "index": "EHeightMap", "min": "0", "default": "0"},
+   {"name": "BoostedHeight", "type": "CFixed", "array": "enum", "index": "EHeightMap", "removable": false, "min": "0", "default": "0"},
    {"name": "MinimapIcon", "type": "CImagePath", "default": ""},
    {"name": "MinimapRenderPriority", "type": "CActorKey", "default": ""},
    {"name": "MinimapSize", "type": "C2Vector", "default": "0,0"},
@@ -877,7 +878,7 @@
    {"name": "BodySquibs", "type": "SActorDeathBodySquib", "array": "dynamic"},
    {"name": "CloakModel", "type": "CModelLink", "default": ""},
    {"name": "CloakModelLow", "type": "CModelLink", "default": ""},
-   {"name": "CloakTransitionArray", "type": "SActorCloakTransition", "array": "enum", "index": "EActorCloakEffect"},
+   {"name": "CloakTransitionArray", "type": "SActorCloakTransition", "array": "enum", "index": "EActorCloakEffect", "removable": false},
    {"name": "CommandUIActor", "type": "CActorCreateKey", "default": ""},
    {"name": "CreepEngulfmentModel", "type": "CModelLink", "default": ""},
    {"name": "CreepHeightClasses", "type": "SActorCreepHeightClass", "array": "dynamic"},
@@ -1367,7 +1368,7 @@
    {"name": "Height", "type": "EActorSplatHeight", "default": "Automatic"}
   ]},
   {"name": "CActorSquib", "catalog": "Actor", "base": "CActorBearings", "fields": [
-   {"name": "Map", "type": "SActorAVPair", "array": "enum", "index": "ESquibType"},
+   {"name": "Map", "type": "SActorAVPair", "array": "enum", "index": "ESquibType", "removable": false},
    {"name": "HarnessModel", "type": "CActorCreateKey", "default": ""},
    {"name": "HarnessSound", "type": "CActorCreateKey", "default": ""}
   ]},
@@ -1404,9 +1405,9 @@
    {"name": "TurretBody", "type": "SActorRequest"}
   ]},
   {"name": "CActorUnit", "catalog": "Actor", "base": "CActorModel", "fields": [
-   {"name": "Baselines", "type": "SActorBaseline", "array": "enum", "index": "EActorBaselineType"},
+   {"name": "Baselines", "type": "SActorBaseline", "array": "enum", "index": "EActorBaselineType", "removable": false},
    {"name": "BuildModel", "type": "CModelLink", "default": ""},
-   {"name": "DeathArray", "type": "SActorDeathData", "array": "enum", "index": "EDeathType"},
+   {"name": "DeathArray", "type": "SActorDeathData", "array": "enum", "index": "EDeathType", "removable": false},
    {"name": "DeathCustoms", "type": "SActorDeathDataCustom", "array": "dynamic"},
    {"name": "DeathCustomData", "type": "SActorDeathDataCustomGroup", "array": "dynamic"},
    {"name": "DeathActorModel", "type": "CActorCreateKey", "default": ""},
@@ -1456,7 +1457,7 @@
    {"name": "GlossaryAnim", "type": "CString", "default": ""},
    {"name": "GroupIcon", "type": "SLayerIcon"},
    {"name": "GroupIconVariations", "type": "SLayerIconVariation", "array": "dynamic"},
-   {"name": "GroupSoundArray", "type": "CSoundLink", "array": "enum", "index": "EUnitSound", "default": ""},
+   {"name": "GroupSoundArray", "type": "CSoundLink", "array": "enum", "index": "EUnitSound", "removable": false, "default": ""},
    {"name": "GroupSoundThreshold", "type": "uint32", "default": "0"},
    {"name": "HeroIcon", "type": "CImagePath", "default": ""},
    {"name": "HeroIconVariations", "type": "SIconVariation", "array": "dynamic"},
@@ -1483,11 +1484,11 @@
    {"name": "SelectAbilCmd", "type": "CAbilCommand", "default": ""},
    {"name": "ShieldArmorIcon", "type": "CImagePath", "default": ""},
    {"name": "SnapshotActor", "type": "CActorCreateKey", "default": ""},
-   {"name": "SoundArray", "type": "CSoundLink", "array": "enum", "index": "EUnitSound", "default": ""},
+   {"name": "SoundArray", "type": "CSoundLink", "array": "enum", "index": "EUnitSound", "removable": false, "default": ""},
    {"name": "StatusBarFlags", "type": "CFlagArray<e_unitStatusCount>", "array": "flags", "index": "EUnitStatus", "default": []},
    {"name": "StatusBarGroups", "type": "CFlagArray<e_unitStatusGroupCount>", "array": "flags", "index": "EUnitStatusGroup", "default": []},
    {"name": "StatusBarOn", "type": "CFlagArray<e_unitStatusCount>", "array": "flags", "index": "EUnitStatus", "default": []},
-   {"name": "StatusColors", "type": "SStatusColor", "array": "enum", "index": "EUnitStatus"},
+   {"name": "StatusColors", "type": "SStatusColor", "array": "enum", "index": "EUnitStatus", "removable": false},
    {"name": "StatusChargeData", "type": "SStatusChargeData"},
    {"name": "StatusHarvesterData", "type": "SStatusHarvesterData"},
    {"name": "StatusTextInfo", "type": "STextTagParameters"},
@@ -1499,8 +1500,8 @@
    {"name": "UnitIconMultiple", "type": "CImagePath", "default": ""},
    {"name": "UnitKillRank", "type": "SUnitKillRank", "array": "dynamic"},
    {"name": "UnitModelFrameActor", "type": "CActorCreateKey", "default": ""},
-   {"name": "VitalColors", "type": "SVitalColor", "array": "enum", "index": "EVitalColor"},
-   {"name": "VitalNames", "type": "CStringLink", "array": "enum", "index": "EVitalColor", "default": ""},
+   {"name": "VitalColors", "type": "SVitalColor", "array": "enum", "index": "EVitalColor", "removable": false},
+   {"name": "VitalNames", "type": "CStringLink", "array": "enum", "index": "EVitalColor", "removable": false, "default": ""},
    {"name": "Wireframe", "type": "SLayerIcon"},
    {"name": "WireframeVariations", "type": "SLayerIconVariation", "array": "dynamic"},
    {"name": "WireframeShield", "type": "SLayerIconShield"},
@@ -1639,7 +1640,7 @@
   {"name": "CAttachMethodIncoming", "catalog": "AttachMethod", "base": "CAttachMethod", "fields": []},
   {"name": "CAttachMethodLeastDeflection", "catalog": "AttachMethod", "base": "CAttachMethod", "fields": []},
   {"name": "CAttachMethodNodeOccupancy", "catalog": "AttachMethod", "base": "CAttachMethod", "fields": [
-   {"name": "Targets", "type": "CModelPath", "array": "fixed", "count": 10, "default": null},
+   {"name": "Targets", "type": "CModelPath", "array": "fixed", "count": 10, "removable": true, "default": []},
    {"name": "Logic", "type": "EAMOccupancyLogic", "default": "RequireAny"}
   ]},
   {"name": "CAttachMethodNodeOccupancy2", "catalog": "AttachMethod", "base": "CAttachMethod", "fields": [
@@ -1754,10 +1755,10 @@
    {"name": "WeaponIndexEnableArray", "type": "CFlags", "array": "flags", "index": "EUnitWeapon", "default": []},
    {"name": "WeaponIndexDisableArray", "type": "CFlags", "array": "flags", "index": "EUnitWeapon", "default": []},
    {"name": "MaxStackCount", "type": "uint32", "max": "65535", "default": "0"},
-   {"name": "DamageDealtScaled", "type": "SAccumulatedFixed", "array": "enum", "index": "EDamageKind", "default": "0"},
-   {"name": "DamageDealtFraction", "type": "SAccumulatedFixed", "array": "enum", "index": "EDamageKind", "default": "0"},
-   {"name": "DamageDealtUnscaled", "type": "SAccumulatedFixed", "array": "enum", "index": "EDamageKind", "default": "0"},
-   {"name": "DamageTotalMultiplier", "type": "SAccumulatedFixed", "array": "enum", "index": "EDamageKind", "default": "0"},
+   {"name": "DamageDealtScaled", "type": "SAccumulatedFixed", "array": "enum", "index": "EDamageKind", "removable": false, "default": "0"},
+   {"name": "DamageDealtFraction", "type": "SAccumulatedFixed", "array": "enum", "index": "EDamageKind", "removable": false, "default": "0"},
+   {"name": "DamageDealtUnscaled", "type": "SAccumulatedFixed", "array": "enum", "index": "EDamageKind", "removable": false, "default": "0"},
+   {"name": "DamageTotalMultiplier", "type": "SAccumulatedFixed", "array": "enum", "index": "EDamageKind", "removable": false, "default": "0"},
    {"name": "PreImpactEffect", "type": "CEffectLink", "default": ""},
    {"name": "ImpactDamageInheritEffect", "type": "CEffectLink", "default": ""},
    {"name": "MultishotSearchPattern", "type": "CEffectLink", "default": ""}
@@ -1784,8 +1785,8 @@
    {"name": "Duration", "type": "SAccumulatedGameTime", "default": "0"},
    {"name": "DurationOverride", "type": "SBehaviorDuration", "array": "dynamic"},
    {"name": "DurationShield", "type": "CGameTime", "default": "0"},
-   {"name": "DurationVitalArray", "type": "CGameTime", "array": "enum", "index": "EUnitVital", "default": "0"},
-   {"name": "DurationVitalMaxArray", "type": "CGameTime", "array": "enum", "index": "EUnitVital", "default": "0"},
+   {"name": "DurationVitalArray", "type": "CGameTime", "array": "enum", "index": "EUnitVital", "removable": false, "default": "0"},
+   {"name": "DurationVitalMaxArray", "type": "CGameTime", "array": "enum", "index": "EUnitVital", "removable": false, "default": "0"},
    {"name": "DurationRandomMin", "type": "CGameTime", "default": "0"},
    {"name": "DurationRandomMax", "type": "CGameTime", "default": "0"},
    {"name": "DurationBonusMin", "type": "CGameTime", "default": "0"},
@@ -1809,8 +1810,8 @@
    {"name": "Replace", "type": "EBehaviorBuffReplace", "default": "ShortestDuration"},
    {"name": "ReplaceLocation", "type": "SEffectWhichLocation"},
    {"name": "HerdNode", "type": "CHerdNodeLink", "default": ""},
-   {"name": "VitalRegenVitalsRemain", "type": "SVitalRegenVitalRemain", "array": "enum", "index": "EUnitVital"},
-   {"name": "VitalRegenVitalsRemainPercent", "type": "SVitalRegenVitalRemain", "array": "enum", "index": "EUnitVital"},
+   {"name": "VitalRegenVitalsRemain", "type": "SVitalRegenVitalRemain", "array": "enum", "index": "EUnitVital", "removable": false},
+   {"name": "VitalRegenVitalsRemainPercent", "type": "SVitalRegenVitalRemain", "array": "enum", "index": "EUnitVital", "removable": false},
    {"name": "RevealUnit", "type": "SEffectWhichUnit"},
    {"name": "StackAlias", "type": "CIdentifier", "default": ""},
    {"name": "StackAliasPriority", "type": "uint32", "default": "0"}
@@ -1926,12 +1927,12 @@
   ]},
   {"name": "CBehaviorVeterancy", "catalog": "Behavior", "base": "CBehavior", "fields": [
    {"name": "Flags", "type": "CFlags", "array": "flags", "index": "EBehaviorVeterancyFlag", "default": []},
-   {"name": "ShareFilters", "type": "CTargetFilters", "array": "enum", "index": "EBehaviorVeterancyXP", "default": "-;-"},
-   {"name": "TargetFilters", "type": "CTargetFilters", "array": "enum", "index": "EBehaviorVeterancyXP", "default": "-;-"},
-   {"name": "XPFraction", "type": "CFixed", "array": "enum", "index": "EBehaviorVeterancyXP", "default": "0"},
-   {"name": "SharedXPRadius", "type": "CFixed", "array": "enum", "index": "EBehaviorVeterancyXP", "default": "0"},
-   {"name": "SharedXPFraction", "type": "CFixed", "array": "enum", "index": "EBehaviorVeterancyXP", "default": "0"},
-   {"name": "SharedXPMaxCount", "type": "uint32", "array": "enum", "index": "EBehaviorVeterancyXP", "default": "4294967295"},
+   {"name": "ShareFilters", "type": "CTargetFilters", "array": "enum", "index": "EBehaviorVeterancyXP", "removable": false, "default": "-;-"},
+   {"name": "TargetFilters", "type": "CTargetFilters", "array": "enum", "index": "EBehaviorVeterancyXP", "removable": false, "default": "-;-"},
+   {"name": "XPFraction", "type": "CFixed", "array": "enum", "index": "EBehaviorVeterancyXP", "removable": false, "default": "0"},
+   {"name": "SharedXPRadius", "type": "CFixed", "array": "enum", "index": "EBehaviorVeterancyXP", "removable": false, "default": "0"},
+   {"name": "SharedXPFraction", "type": "CFixed", "array": "enum", "index": "EBehaviorVeterancyXP", "removable": false, "default": "0"},
+   {"name": "SharedXPMaxCount", "type": "uint32", "array": "enum", "index": "EBehaviorVeterancyXP", "removable": false, "default": "4294967295"},
    {"name": "VeterancyLevelArray", "type": "SVeterancyLevel", "array": "dynamic"},
    {"name": "XPReceiveFraction", "type": "SBehaviorFraction", "array": "dynamic"},
    {"name": "Levels", "type": "uint32", "default": "0"},
@@ -1998,11 +1999,11 @@
    {"name": "TooltipAppender", "type": "STooltipBlock", "array": "dynamic"},
    {"name": "TooltipImage", "type": "CImagePath", "default": ""},
    {"name": "TooltipFlags", "type": "CFlags", "array": "flags", "index": "EButtonTooltipFlag", "default": []},
-   {"name": "TooltipResourceName", "type": "CStringLink", "array": "enum", "index": "EResourceType", "default": ""},
-   {"name": "TooltipVitalName", "type": "CStringLink", "array": "enum", "index": "EUnitVital", "default": ""},
+   {"name": "TooltipResourceName", "type": "CStringLink", "array": "enum", "index": "EResourceType", "removable": false, "default": ""},
+   {"name": "TooltipVitalName", "type": "CStringLink", "array": "enum", "index": "EUnitVital", "removable": false, "default": ""},
    {"name": "TooltipSupplyName", "type": "CStringLink", "default": ""},
    {"name": "TooltipCooldownOverrideText", "type": "CStringLink", "default": ""},
-   {"name": "TooltipVitalOverrideText", "type": "CStringLink", "array": "enum", "index": "EUnitVital", "default": ""},
+   {"name": "TooltipVitalOverrideText", "type": "CStringLink", "array": "enum", "index": "EUnitVital", "removable": false, "default": ""},
    {"name": "TooltipTimeOverrideAbilCmd", "type": "STooltipTimeAbilCmd"},
    {"name": "Icon", "type": "CImagePath", "default": ""},
    {"name": "AlertName", "type": "CStringLink", "default": ""},
@@ -2023,11 +2024,11 @@
    {"name": "DefaultButtonLayout", "type": "SButtonCardLayout"}
   ]},
   {"name": "CCamera", "catalog": "Camera", "fields": [
-   {"name": "ParamInitial", "type": "real32", "array": "enum", "index": "ECameraParam", "default": "0"},
+   {"name": "ParamInitial", "type": "real32", "array": "enum", "index": "ECameraParam", "removable": false, "default": "0"},
    {"name": "ZoomTable", "type": "SCameraZoom", "array": "dynamic"},
-   {"name": "ZoomTableObserver", "type": "SCameraZoom", "array": "fixed", "count": 2},
+   {"name": "ZoomTableObserver", "type": "SCameraZoom", "array": "fixed", "count": 2, "removable": true},
    {"name": "ZoomDefault", "type": "uint32", "default": "0"},
-   {"name": "ParamSmooth", "type": "SCameraSmooth", "array": "enum", "index": "ECameraParam"},
+   {"name": "ParamSmooth", "type": "SCameraSmooth", "array": "enum", "index": "ECameraParam", "removable": false},
    {"name": "TargetSmooth", "type": "SCameraSmooth"},
    {"name": "FieldOfViewMin", "type": "real32", "min": "6.8", "max": "120", "default": "0"},
    {"name": "FieldOfViewMax", "type": "real32", "min": "6.8", "max": "120", "default": "0"},
@@ -2043,13 +2044,13 @@
    {"name": "YawMin", "type": "real32", "min": "0", "max": "360", "default": "0"},
    {"name": "YawMax", "type": "real32", "min": "0", "max": "360", "default": "0"},
    {"name": "YawIncrement", "type": "real32", "default": "0"},
-   {"name": "MaxScrollRate", "type": "real32", "array": "enum", "index": "ECameraMode", "min": "0", "max": "200", "default": null},
-   {"name": "MaxScrollDistance", "type": "real32", "array": "enum", "index": "ECameraMode", "min": "0", "max": "256", "default": null},
-   {"name": "VerticalScrollRateMultiplier", "type": "real32", "array": "enum", "index": "ECameraMode", "min": "0", "max": "1.0", "default": null},
-   {"name": "ScrollAccelerationPeriod", "type": "real32", "array": "enum", "index": "ECameraMode", "min": "0", "max": "5", "default": null},
-   {"name": "ScrollDecelerationPeriod", "type": "real32", "array": "enum", "index": "ECameraMode", "min": "0", "max": "5", "default": null},
-   {"name": "ForwardScale", "type": "real32", "array": "enum", "index": "ECameraMode", "min": "0", "max": "0.2", "default": null},
-   {"name": "StrafeScale", "type": "real32", "array": "enum", "index": "ECameraMode", "min": "0", "max": "0.2", "default": null},
+   {"name": "MaxScrollRate", "type": "real32", "array": "enum", "index": "ECameraMode", "removable": true, "min": "0", "max": "200", "default": []},
+   {"name": "MaxScrollDistance", "type": "real32", "array": "enum", "index": "ECameraMode", "removable": true, "min": "0", "max": "256", "default": []},
+   {"name": "VerticalScrollRateMultiplier", "type": "real32", "array": "enum", "index": "ECameraMode", "removable": true, "min": "0", "max": "1.0", "default": []},
+   {"name": "ScrollAccelerationPeriod", "type": "real32", "array": "enum", "index": "ECameraMode", "removable": true, "min": "0", "max": "5", "default": []},
+   {"name": "ScrollDecelerationPeriod", "type": "real32", "array": "enum", "index": "ECameraMode", "removable": true, "min": "0", "max": "5", "default": []},
+   {"name": "ForwardScale", "type": "real32", "array": "enum", "index": "ECameraMode", "removable": true, "min": "0", "max": "0.2", "default": []},
+   {"name": "StrafeScale", "type": "real32", "array": "enum", "index": "ECameraMode", "removable": true, "min": "0", "max": "0.2", "default": []},
    {"name": "RotateScale", "type": "real32", "min": "0", "default": "0"},
    {"name": "FollowOffsetUpdateBandX", "type": "CRange", "default": "0,0"},
    {"name": "FollowOffsetUpdateBandY", "type": "CRange", "default": "0,0"},
@@ -2129,12 +2130,12 @@
   ]},
   {"name": "CCliffMesh", "catalog": "CliffMesh", "fields": [
    {"name": "ModelPath", "type": "CModelPath", "default": ""},
-   {"name": "CliffHeights", "type": "real32", "array": "fixed", "count": 16, "default": "0"},
+   {"name": "CliffHeights", "type": "real32", "array": "fixed", "count": 16, "removable": false, "default": "0"},
    {"name": "WeldNormals", "type": "bool32", "default": "0"}
   ]},
   {"name": "CColorStyle", "catalog": "ColorStyle", "fields": [
    {"name": "Name", "type": "CStringLink", "default": ""},
-   {"name": "ColorEntry", "type": "SUIColorEntry", "array": "enum", "index": "EUIColorRelation"}
+   {"name": "ColorEntry", "type": "SUIColorEntry", "array": "enum", "index": "EUIColorRelation", "removable": false}
   ]},
   {"name": "CCommander", "catalog": "Commander", "fields": [
    {"name": "Name", "type": "CStringLink", "default": ""},
@@ -2223,9 +2224,9 @@
    {"name": "EditorCategories", "type": "TEditorCategories", "default": ""},
    {"name": "AnimBlendDefault", "type": "int32", "default": "0"},
    {"name": "AnimBlendOut", "type": "int32", "default": "0"},
-   {"name": "ProductionLevelInfo", "type": "SConversationProductionLevel", "array": "fixed", "count": 5},
+   {"name": "ProductionLevelInfo", "type": "SConversationProductionLevel", "array": "fixed", "count": 5, "removable": true},
    {"name": "ProductionLevel", "type": "EConversationProductionLevel", "default": "0"},
-   {"name": "ObjectStates", "type": "CConversationStateLink", "array": "enum", "index": "EConversationStateObject", "default": null},
+   {"name": "ObjectStates", "type": "CConversationStateLink", "array": "enum", "index": "EConversationStateObject", "removable": true, "default": []},
    {"name": "DefaultSpeaker1", "type": "CCharacterLink", "default": ""},
    {"name": "DefaultSpeaker2", "type": "CCharacterLink", "default": ""},
    {"name": "SoundParent", "type": "CSoundLink", "default": ""},
@@ -2246,7 +2247,7 @@
    {"name": "Indices", "type": "SConversationStateIndex", "array": "dynamic"},
    {"name": "ValueRange", "type": "CiRange", "default": "0,0"},
    {"name": "CustomColors", "type": "CColor", "array": "dynamic"},
-   {"name": "InfoIds", "type": "SConversationStateInfoIds", "array": "enum", "index": "EConversationStateInfo"}
+   {"name": "InfoIds", "type": "SConversationStateInfoIds", "array": "enum", "index": "EConversationStateInfo", "removable": true}
   ]},
   {"name": "CCursor", "catalog": "Cursor", "fields": [
    {"name": "Texture", "type": "CImagePath", "default": ""},
@@ -2474,7 +2475,7 @@
    {"name": "PeriodicEffectRateMultiplier", "type": "CFixed", "min": "0.01", "default": "1"},
    {"name": "DrainVital", "type": "EUnitVital", "default": "Life"},
    {"name": "DrainVitalCostFactor", "type": "SAccumulatedFixed", "min": "-100", "max": "100", "default": "0"},
-   {"name": "DrainResourceCostFactor", "type": "CFixed", "array": "enum", "index": "EResourceType", "default": "0"},
+   {"name": "DrainResourceCostFactor", "type": "CFixed", "array": "enum", "index": "EResourceType", "removable": false, "default": "0"},
    {"name": "RechargeVital", "type": "EUnitVital", "default": "Life"},
    {"name": "RechargeVitalFraction", "type": "CGameRate", "min": "0", "max": "1", "default": "0"},
    {"name": "RechargeVitalRate", "type": "SAccumulatedGameRate", "min": "0", "max": "500000", "default": "0"},
@@ -2502,9 +2503,9 @@
    {"name": "FinalOffset", "type": "CEffectOffset", "default": "0,0,0"},
    {"name": "PeriodCount", "type": "SAccumulatedUInt32", "max": "65535", "default": "0"},
    {"name": "PeriodicValidator", "type": "CValidatorLink", "default": ""},
-   {"name": "PeriodicEffectArray", "type": "CEffectLink", "array": "fixed", "count": 32, "default": null},
-   {"name": "PeriodicOffsetArray", "type": "CEffectOffset", "array": "fixed", "count": 64, "default": null},
-   {"name": "PeriodicPeriodArray", "type": "CGameTime", "array": "fixed", "count": 128, "default": null},
+   {"name": "PeriodicEffectArray", "type": "CEffectLink", "array": "fixed", "count": 32, "removable": true, "default": []},
+   {"name": "PeriodicOffsetArray", "type": "CEffectOffset", "array": "fixed", "count": 64, "removable": true, "default": []},
+   {"name": "PeriodicPeriodArray", "type": "CGameTime", "array": "fixed", "count": 128, "removable": true, "default": []},
    {"name": "PeriodicEffectRateMultiplier", "type": "CFixed", "min": "0.01", "default": "1"},
    {"name": "RevealRadius", "type": "SAccumulatedFixed", "default": "0"},
    {"name": "RevealFlags", "type": "CFlagArray<e_effectRevealFlagCount>", "array": "flags", "index": "EEffectRevealFlag", "default": []},
@@ -2545,8 +2546,8 @@
    {"name": "LaunchLocation", "type": "SEffectWhichLocation"},
    {"name": "ImpactLocation", "type": "SEffectWhichLocation"},
    {"name": "ImpactUnitValidator", "type": "CValidatorLink", "default": ""},
-   {"name": "AttributeBonus", "type": "CFixed", "array": "enum", "index": "EUnitAttribute", "default": "0"},
-   {"name": "AttributeFactor", "type": "CFixed", "array": "enum", "index": "EUnitAttribute", "default": "0"},
+   {"name": "AttributeBonus", "type": "CFixed", "array": "enum", "index": "EUnitAttribute", "removable": false, "default": "0"},
+   {"name": "AttributeFactor", "type": "CFixed", "array": "enum", "index": "EUnitAttribute", "removable": false, "default": "0"},
    {"name": "AttributeForced", "type": "CFlagArray<e_unitAttributeCount>", "array": "flags", "index": "EUnitAttribute", "default": []},
    {"name": "ShieldBonus", "type": "CFixed", "default": "0"},
    {"name": "ShieldFactor", "type": "CFixed", "default": "0"},
@@ -2560,21 +2561,21 @@
    {"name": "Amount", "type": "SAccumulatedFixed", "default": "0"},
    {"name": "Fraction", "type": "SAccumulatedFixed", "default": "0"},
    {"name": "Random", "type": "CFixed", "default": "0"},
-   {"name": "VitalBonus", "type": "CFixed", "array": "enum", "index": "EUnitVital", "default": "0"},
-   {"name": "VitalFractionCurrent", "type": "CFixed", "array": "enum", "index": "EUnitVital", "default": "0"},
-   {"name": "VitalFractionMax", "type": "CFixed", "array": "enum", "index": "EUnitVital", "default": "0"},
-   {"name": "VitalBonusRandom", "type": "CFixed", "array": "enum", "index": "EUnitVital", "default": "0"},
-   {"name": "VitalFractionCurrentRandom", "type": "CFixed", "array": "enum", "index": "EUnitVital", "default": "0"},
-   {"name": "VitalFractionMaxRandom", "type": "CFixed", "array": "enum", "index": "EUnitVital", "default": "0"},
-   {"name": "LeechFraction", "type": "CFixed", "array": "enum", "index": "EUnitVital", "default": "0"},
+   {"name": "VitalBonus", "type": "CFixed", "array": "enum", "index": "EUnitVital", "removable": false, "default": "0"},
+   {"name": "VitalFractionCurrent", "type": "CFixed", "array": "enum", "index": "EUnitVital", "removable": false, "default": "0"},
+   {"name": "VitalFractionMax", "type": "CFixed", "array": "enum", "index": "EUnitVital", "removable": false, "default": "0"},
+   {"name": "VitalBonusRandom", "type": "CFixed", "array": "enum", "index": "EUnitVital", "removable": false, "default": "0"},
+   {"name": "VitalFractionCurrentRandom", "type": "CFixed", "array": "enum", "index": "EUnitVital", "removable": false, "default": "0"},
+   {"name": "VitalFractionMaxRandom", "type": "CFixed", "array": "enum", "index": "EUnitVital", "removable": false, "default": "0"},
+   {"name": "LeechFraction", "type": "CFixed", "array": "enum", "index": "EUnitVital", "removable": false, "default": "0"},
    {"name": "LeechScoreArray", "type": "SScoreValueUpdate", "array": "dynamic"},
    {"name": "Death", "type": "EDeathType", "default": "Normal"},
    {"name": "KillHallucination", "type": "bool8", "min": "0", "max": "1", "default": "0"},
-   {"name": "AreaArray", "type": "SEffectDamageArea", "array": "fixed", "count": 16},
+   {"name": "AreaArray", "type": "SEffectDamageArea", "array": "fixed", "count": 16, "removable": true},
    {"name": "AreaRelativeOffset", "type": "CGamePoint", "default": "0,0"},
    {"name": "RevealerParams", "type": "SEffectSearchRevealerParams"},
-   {"name": "ExcludeArray", "type": "SEffectWhichUnit", "array": "fixed", "count": 2},
-   {"name": "IncludeArray", "type": "SEffectWhichUnit", "array": "fixed", "count": 2},
+   {"name": "ExcludeArray", "type": "SEffectWhichUnit", "array": "fixed", "count": 2, "removable": true},
+   {"name": "IncludeArray", "type": "SEffectWhichUnit", "array": "fixed", "count": 2, "removable": true},
    {"name": "SearchFilters", "type": "CTargetFilters", "default": "-;-"},
    {"name": "TargetSorts", "type": "STargetSorts"},
    {"name": "MinCountError", "type": "CCmdResult", "default": "OKPlaceholder"},
@@ -2604,11 +2605,11 @@
   {"name": "CEffectEnumArea", "catalog": "Effect", "base": "CEffectResponse", "fields": [
    {"name": "LaunchLocation", "type": "SEffectWhichLocation"},
    {"name": "ImpactLocation", "type": "SEffectWhichLocation"},
-   {"name": "ExcludeArray", "type": "SEffectWhichUnit", "array": "fixed", "count": 2},
-   {"name": "IncludeArray", "type": "SEffectWhichUnit", "array": "fixed", "count": 2},
+   {"name": "ExcludeArray", "type": "SEffectWhichUnit", "array": "fixed", "count": 2, "removable": true},
+   {"name": "IncludeArray", "type": "SEffectWhichUnit", "array": "fixed", "count": 2, "removable": true},
    {"name": "SearchFilters", "type": "CTargetFilters", "default": "-;-"},
    {"name": "TargetSorts", "type": "STargetSorts"},
-   {"name": "AreaArray", "type": "SEffectEnumArea", "array": "fixed", "count": 16},
+   {"name": "AreaArray", "type": "SEffectEnumArea", "array": "fixed", "count": 16, "removable": true},
    {"name": "AreaRelativeOffset", "type": "CGamePoint", "default": "0,0"},
    {"name": "RevealerParams", "type": "SEffectSearchRevealerParams"},
    {"name": "MinCountError", "type": "CCmdResult", "default": "OKPlaceholder"},
@@ -2711,8 +2712,8 @@
   ]},
   {"name": "CEffectModifyPlayer", "catalog": "Effect", "base": "CEffect", "fields": [
    {"name": "WhichPlayer", "type": "SEffectWhichPlayer"},
-   {"name": "Resources", "type": "int32", "array": "enum", "index": "EResourceType", "default": "0"},
-   {"name": "ResourcesCollected", "type": "int32", "array": "enum", "index": "EResourceType", "default": "0"},
+   {"name": "Resources", "type": "int32", "array": "enum", "index": "EResourceType", "removable": false, "default": "0"},
+   {"name": "ResourcesCollected", "type": "int32", "array": "enum", "index": "EResourceType", "removable": false, "default": "0"},
    {"name": "EffectArray", "type": "SUpgradeEffect", "array": "dynamic"},
    {"name": "Upgrades", "type": "SEffectUpgrade", "array": "dynamic"},
    {"name": "Cost", "type": "SEffectModifyPlayerCost"}
@@ -2725,7 +2726,7 @@
    {"name": "KillHallucination", "type": "bool8", "min": "0", "max": "1", "default": "0"},
    {"name": "Cost", "type": "SEffectModifyUnitCost", "array": "dynamic"},
    {"name": "Weapon", "type": "SEffectModifyWeapon", "array": "dynamic"},
-   {"name": "VitalArray", "type": "SEffectModifyVital", "array": "enum", "index": "EUnitVital"},
+   {"name": "VitalArray", "type": "SEffectModifyVital", "array": "enum", "index": "EUnitVital", "removable": false},
    {"name": "Height", "type": "CFixed", "default": "0"},
    {"name": "HeightTime", "type": "CGameTime", "min": "0", "default": "0"},
    {"name": "ModifyFlags", "type": "CFlags", "array": "flags", "index": "EEffectModify", "default": []},
@@ -2813,7 +2814,7 @@
    {"name": "MagazineEffect", "type": "CEffectLink", "default": ""}
   ]},
   {"name": "CEffectSet", "catalog": "Effect", "base": "CEffect", "fields": [
-   {"name": "EffectArray", "type": "CEffectLink", "array": "fixed", "count": 8, "default": null},
+   {"name": "EffectArray", "type": "CEffectLink", "array": "fixed", "count": 8, "removable": true, "default": []},
    {"name": "Random", "type": "bool8", "default": "0"},
    {"name": "RecycleCount", "type": "bool8", "default": "0"},
    {"name": "SetSource", "type": "bool8", "default": "0"},
@@ -2917,7 +2918,7 @@
   ]},
   {"name": "CFootprint", "catalog": "Footprint", "fields": [
    {"name": "Flags", "type": "CFlagArray<e_footprintFlagCount>", "array": "flags", "index": "EFootprintFlag", "default": []},
-   {"name": "Layers", "type": "SFootprintLayer", "array": "enum", "index": "EFootprintLayer"},
+   {"name": "Layers", "type": "SFootprintLayer", "array": "enum", "index": "EFootprintLayer", "removable": true},
    {"name": "Shape", "type": "SFootprintShape"},
    {"name": "EditorCategories", "type": "TEditorCategories", "default": ""}
   ]},
@@ -2942,15 +2943,15 @@
    {"name": "PenaltyRevealTime", "type": "CGameTime", "default": "0"},
    {"name": "StalemateTestTime", "type": "CGameTime", "default": "0"},
    {"name": "StalemateWarningTime", "type": "CGameTime", "default": "0"},
-   {"name": "DifficultyLevels", "type": "SDifficultyLevel", "array": "fixed", "count": 32},
+   {"name": "DifficultyLevels", "type": "SDifficultyLevel", "array": "fixed", "count": 32, "removable": false},
    {"name": "DifficultyDefault", "type": "TDifficultyLevel", "min": "0", "max": "31", "default": "0"},
-   {"name": "AIBuilds", "type": "SAIBuild", "array": "fixed", "count": 255},
+   {"name": "AIBuilds", "type": "SAIBuild", "array": "fixed", "count": 255, "removable": false},
    {"name": "AIBuildDefault", "type": "NNet::Game::TAIBuild", "min": "0", "max": "NNet::Game::c_maxAIBuilds", "default": "0"},
    {"name": "HandicapValues", "type": "SHandicap", "array": "dynamic"},
    {"name": "AirFormationDiameter", "type": "CFixed", "default": "0"},
    {"name": "MixedFormationDiameter", "type": "CFixed", "default": "0"},
    {"name": "FormationSeparationFactor", "type": "CFixed", "min": "1", "max": "100", "default": "0"},
-   {"name": "MapSizes", "type": "SMapSize", "array": "fixed", "count": 10},
+   {"name": "MapSizes", "type": "SMapSize", "array": "fixed", "count": 10, "removable": false},
    {"name": "UnpathableMargin", "type": "CiQuad", "default": "0,0,0,0"},
    {"name": "CameraMargin", "type": "CiQuad", "default": "0,0,0,0"},
    {"name": "CameraMarginAspectAdjust", "type": "SAspectMargin", "array": "dynamic"},
@@ -2963,14 +2964,14 @@
    {"name": "AI", "type": "SAIDescription", "array": "dynamic"},
    {"name": "TriggerLibs", "type": "STriggerLib", "array": "dynamic"},
    {"name": "FilterResults", "type": "STargetFilterResult", "array": "dynamic"},
-   {"name": "BeaconInfoArray", "type": "SBeaconInfo", "array": "enum", "index": "EBeacon"},
+   {"name": "BeaconInfoArray", "type": "SBeaconInfo", "array": "enum", "index": "EBeacon", "removable": false},
    {"name": "SprayAbil", "type": "CAbilLink", "default": ""},
-   {"name": "SprayButtonReplacementTarget", "type": "CButtonLink", "array": "fixed", "count": 14, "default": null},
+   {"name": "SprayButtonReplacementTarget", "type": "CButtonLink", "array": "fixed", "count": 14, "removable": true, "default": []},
    {"name": "TauntAbil", "type": "CAbilLink", "default": ""},
    {"name": "UncontestedCombatPeriod", "type": "CGameTime", "default": "0"},
-   {"name": "AIResourceRequest", "type": "uint32", "array": "enum", "index": "EResourceType", "default": "0"},
-   {"name": "DamageCategories", "type": "SDamageTypeInfo", "array": "enum", "index": "EDamageType"},
-   {"name": "AttackArmorTable", "type": "SAttackTypeInfo", "array": "enum", "index": "EAttackType"},
+   {"name": "AIResourceRequest", "type": "uint32", "array": "enum", "index": "EResourceType", "removable": false, "default": "0"},
+   {"name": "DamageCategories", "type": "SDamageTypeInfo", "array": "enum", "index": "EDamageType", "removable": false},
+   {"name": "AttackArmorTable", "type": "SAttackTypeInfo", "array": "enum", "index": "EAttackType", "removable": false},
    {"name": "VeterancySearchRadius", "type": "CFixed", "min": "0", "max": "500", "default": "0"},
    {"name": "VeterancySearchFilters", "type": "CTargetFilters", "default": "-;-"},
    {"name": "VeterancySearchMaxCount", "type": "uint32", "default": "1"},
@@ -2983,12 +2984,12 @@
    {"name": "VeterancyLevelKillXPLevelFactor", "type": "CFixed", "default": "0"},
    {"name": "VeterancyLevelKillXPPreviousValueFactor", "type": "CFixed", "default": "0"},
    {"name": "VeterancyLevelKillXPBonusPerLevel", "type": "uint32", "default": "0"},
-   {"name": "ResourceConvertArray", "type": "SResourceConvert", "array": "enum", "index": "EResourceType"},
+   {"name": "ResourceConvertArray", "type": "SResourceConvert", "array": "enum", "index": "EResourceType", "removable": false},
    {"name": "DamageHistoryIntervalMax", "type": "CFixed", "default": "0"},
    {"name": "MeleePointsThreshold", "type": "SMeleePointThreshold"},
    {"name": "MeleePointsGameDurationMin", "type": "CGameTime", "default": "0"},
    {"name": "FoodCappedMax", "type": "CFixed", "min": "0", "default": "0"},
-   {"name": "TeleportResetRange", "type": "CFixed", "array": "enum", "index": "ETeleportReset", "min": "0", "max": "500", "default": "0"},
+   {"name": "TeleportResetRange", "type": "CFixed", "array": "enum", "index": "ETeleportReset", "removable": false, "min": "0", "max": "500", "default": "0"},
    {"name": "CalculateFullVision", "type": "bool8", "min": "0", "max": "1", "default": "0"},
    {"name": "JoinInProgress", "type": "bool8", "min": "0", "max": "1", "default": "0"},
    {"name": "PathingConfig", "type": "CFlags8", "array": "flags", "index": "EPathingConfig", "default": []},
@@ -3022,12 +3023,12 @@
    {"name": "SoundQuality", "type": "SSoundQuality", "array": "dynamic"},
    {"name": "MinimapData", "type": "SMinimapData"},
    {"name": "SelectionData", "type": "SSelectionData"},
-   {"name": "SoundData", "type": "SSoundData", "array": "enum", "index": "ESoundCategory"},
-   {"name": "MixRouting", "type": "SMixRoute", "array": "enum", "index": "ESoundCategory"},
+   {"name": "SoundData", "type": "SSoundData", "array": "enum", "index": "ESoundCategory", "removable": false},
+   {"name": "MixRouting", "type": "SMixRoute", "array": "enum", "index": "ESoundCategory", "removable": false},
    {"name": "GlobalSoundData", "type": "SGlobalSoundData"},
    {"name": "StartupDSPArray", "type": "CDSPLink", "array": "dynamic"},
    {"name": "DSPArray", "type": "CDSPLink", "array": "dynamic"},
-   {"name": "PointModels", "type": "SPointModel", "array": "enum", "index": "EPointType"},
+   {"name": "PointModels", "type": "SPointModel", "array": "enum", "index": "EPointType", "removable": false},
    {"name": "RegionNameSize", "type": "uint32", "default": "0"},
    {"name": "LookAtTypes", "type": "SLookAtType", "array": "dynamic"},
    {"name": "CameraShakeAmplitudes", "type": "SCameraShakeAmplitude", "array": "dynamic"},
@@ -3035,16 +3036,16 @@
    {"name": "ListenerAngleRolloff", "type": "SListenerRolloff", "array": "dynamic"},
    {"name": "ListenerDistanceRolloff", "type": "SListenerRolloff", "array": "dynamic"},
    {"name": "PlanetPanelDefaultBackground", "type": "CModelLink", "default": ""},
-   {"name": "PlayerIdObserverColorMap", "type": "EUIColorRelation", "array": "fixed", "count": 16, "default": "DefaultNeutral"},
-   {"name": "BehaviorIconColors", "type": "CColor", "array": "enum", "index": "EBehaviorAlignment", "default": "0,0,0,0"},
-   {"name": "BehaviorBorderColors", "type": "CColor", "array": "enum", "index": "EBehaviorAlignment", "default": "0,0,0,0"},
-   {"name": "VitalColors", "type": "SVitalColor", "array": "enum", "index": "EVitalColor"},
-   {"name": "SelectionColors", "type": "CColor", "array": "enum", "index": "ESelectionColor", "default": "0,0,0,0"},
-   {"name": "SelectionColorBlindColors", "type": "CColor", "array": "enum", "index": "ESelectionColor", "default": "0,0,0,0"},
+   {"name": "PlayerIdObserverColorMap", "type": "EUIColorRelation", "array": "fixed", "count": 16, "removable": false, "default": "DefaultNeutral"},
+   {"name": "BehaviorIconColors", "type": "CColor", "array": "enum", "index": "EBehaviorAlignment", "removable": false, "default": "0,0,0,0"},
+   {"name": "BehaviorBorderColors", "type": "CColor", "array": "enum", "index": "EBehaviorAlignment", "removable": false, "default": "0,0,0,0"},
+   {"name": "VitalColors", "type": "SVitalColor", "array": "enum", "index": "EVitalColor", "removable": false},
+   {"name": "SelectionColors", "type": "CColor", "array": "enum", "index": "ESelectionColor", "removable": false, "default": "0,0,0,0"},
+   {"name": "SelectionColorBlindColors", "type": "CColor", "array": "enum", "index": "ESelectionColor", "removable": false, "default": "0,0,0,0"},
    {"name": "RadarAlpha", "type": "uint8", "default": "0"},
-   {"name": "OverrideColors", "type": "STeamColor", "array": "enum", "index": "EOverrideColor"},
-   {"name": "ColorBlindColors", "type": "STeamColor", "array": "enum", "index": "EOverrideColor"},
-   {"name": "WireframeColorArray", "type": "CColor", "array": "fixed", "count": 8, "default": null},
+   {"name": "OverrideColors", "type": "STeamColor", "array": "enum", "index": "EOverrideColor", "removable": false},
+   {"name": "ColorBlindColors", "type": "STeamColor", "array": "enum", "index": "EOverrideColor", "removable": false},
+   {"name": "WireframeColorArray", "type": "CColor", "array": "fixed", "count": 8, "removable": true, "default": []},
    {"name": "MovementSpeedArray", "type": "SUnitSpeedText", "array": "dynamic"},
    {"name": "WeaponSpeedArray", "type": "SWeaponSpeedText", "array": "dynamic"},
    {"name": "InfoColorBuffed", "type": "CColor", "default": "0,0,0,0"},
@@ -3073,7 +3074,7 @@
    {"name": "PossibleEnemyPlacementPingModel", "type": "CModelLink", "default": ""},
    {"name": "PossibleEnemyPlacementPingColor", "type": "CColor", "default": "0,0,0,0"},
    {"name": "ScreenModeTransitionDuration", "type": "uint32", "default": "0"},
-   {"name": "CostDisplayColor", "type": "CColor", "array": "enum", "index": "ECostDisplay", "default": "0,0,0,0"},
+   {"name": "CostDisplayColor", "type": "CColor", "array": "enum", "index": "ECostDisplay", "removable": false, "default": "0,0,0,0"},
    {"name": "CostDisplayFade", "type": "CGameTime", "default": "0"},
    {"name": "CostDisplayHeight", "type": "uint32", "default": "0"},
    {"name": "CostDisplayHeightOffset", "type": "CFixed", "default": "0"},
@@ -3083,12 +3084,12 @@
    {"name": "WayPointMultiUnitFadeAlpha", "type": "real32", "default": "0"},
    {"name": "WayPointLineWidth", "type": "real32", "default": "0"},
    {"name": "WayPointTileLength", "type": "real32", "default": "0"},
-   {"name": "DefaultPathColor", "type": "CColor", "array": "enum", "index": "EPathLocation", "default": "0,0,0,0"},
-   {"name": "DefaultPathLineWidth", "type": "real32", "array": "enum", "index": "EPathLocation", "default": "0"},
-   {"name": "DefaultPathTileLength", "type": "real32", "array": "enum", "index": "EPathLocation", "default": "0"},
-   {"name": "DefaultPathTexture", "type": "CImagePath", "array": "enum", "index": "EPathLocation", "default": ""},
-   {"name": "DefaultPathStepModel", "type": "CModelPath", "array": "enum", "index": "EPathLocation", "default": ""},
-   {"name": "DefaultPathStepModelScale", "type": "real32", "array": "enum", "index": "EPathLocation", "default": "0"},
+   {"name": "DefaultPathColor", "type": "CColor", "array": "enum", "index": "EPathLocation", "removable": false, "default": "0,0,0,0"},
+   {"name": "DefaultPathLineWidth", "type": "real32", "array": "enum", "index": "EPathLocation", "removable": false, "default": "0"},
+   {"name": "DefaultPathTileLength", "type": "real32", "array": "enum", "index": "EPathLocation", "removable": false, "default": "0"},
+   {"name": "DefaultPathTexture", "type": "CImagePath", "array": "enum", "index": "EPathLocation", "removable": false, "default": ""},
+   {"name": "DefaultPathStepModel", "type": "CModelPath", "array": "enum", "index": "EPathLocation", "removable": false, "default": ""},
+   {"name": "DefaultPathStepModelScale", "type": "real32", "array": "enum", "index": "EPathLocation", "removable": false, "default": "0"},
    {"name": "StrobeCycleLength", "type": "uint32", "default": "0"},
    {"name": "StrobeFalloff", "type": "real32", "default": "0"},
    {"name": "StrobeHeight", "type": "real32", "default": "0"},
@@ -3120,10 +3121,10 @@
    {"name": "MinCooldownDisplayDuration", "type": "CGameTime", "min": "0", "default": "0"},
    {"name": "MinTimeDisplayDuration", "type": "CGameTime", "min": "0", "default": "0"},
    {"name": "TutorialArray", "type": "STutorialConfig", "array": "dynamic"},
-   {"name": "HotkeyInfoArray", "type": "SHotkeyInfo", "array": "enum", "index": "EHotkey"},
-   {"name": "FontStyleFileArray", "type": "CFontStylePath", "array": "fixed", "count": 16, "default": null},
-   {"name": "CustomLayoutFileArray", "type": "CLayoutPath", "array": "fixed", "count": 16, "default": null},
-   {"name": "ResourceArray", "type": "SResourceUI", "array": "enum", "index": "EResourceType"},
+   {"name": "HotkeyInfoArray", "type": "SHotkeyInfo", "array": "enum", "index": "EHotkey", "removable": false},
+   {"name": "FontStyleFileArray", "type": "CFontStylePath", "array": "fixed", "count": 16, "removable": true, "default": []},
+   {"name": "CustomLayoutFileArray", "type": "CLayoutPath", "array": "fixed", "count": 16, "removable": true, "default": []},
+   {"name": "ResourceArray", "type": "SResourceUI", "array": "enum", "index": "EResourceType", "removable": false},
    {"name": "TrialAllowedSinglePlayerMaps", "type": "CAssetPath", "array": "dynamic"},
    {"name": "CommandHotkeyRepeatIgnored", "type": "bool8", "min": "0", "max": "1", "default": "0"},
    {"name": "AllowReturnToGameplayWhenDefeated", "type": "bool8", "min": "0", "max": "1", "default": "0"},
@@ -3149,7 +3150,7 @@
    {"name": "CutsceneAssetPath", "type": "SCutsceneAssetPath", "array": "dynamic"},
    {"name": "CutsceneLatest", "type": "EGlueTheme", "default": "Terran"},
    {"name": "AllowedVideoHashes", "type": "CString", "default": ""},
-   {"name": "FeatureUrlList", "type": "SRegionUrlList", "array": "enum", "index": "ENydusLink"}
+   {"name": "FeatureUrlList", "type": "SRegionUrlList", "array": "enum", "index": "ENydusLink", "removable": true}
   ]},
   {"name": "CHerd", "catalog": "Herd", "fields": [
    {"name": "ClosestTo", "type": "EHerdClosestTo", "default": "Listener"},
@@ -3196,7 +3197,7 @@
    {"name": "HeroicAbilArray", "type": "SHeroHeroicAbility", "array": "dynamic"},
    {"name": "SkinArray", "type": "CSkinLink", "array": "dynamic"},
    {"name": "DefaultMount", "type": "CMountLink", "default": ""},
-   {"name": "VOArray", "type": "CSoundLink", "array": "enum", "index": "EHeroVO", "default": ""},
+   {"name": "VOArray", "type": "CSoundLink", "array": "enum", "index": "EHeroVO", "removable": false, "default": ""},
    {"name": "SpecificKillVOArray", "type": "SHeroSpecificVO", "array": "dynamic"},
    {"name": "RequiredRewardArray", "type": "CRewardLink", "array": "dynamic"},
    {"name": "CanPurchaseUltimateSkinRewardArray", "type": "CRewardLink", "array": "dynamic"},
@@ -3285,7 +3286,7 @@
    {"name": "Model", "type": "CModelLink", "default": ""},
    {"name": "ModelHeight", "type": "uint32", "default": "0"},
    {"name": "ModelWidth", "type": "uint32", "default": "0"},
-   {"name": "Slots", "type": "SItemContainerSlot", "array": "fixed", "count": 64}
+   {"name": "Slots", "type": "SItemContainerSlot", "array": "fixed", "count": 64, "removable": true}
   ]},
   {"name": "CItemEffect", "catalog": "Item", "base": "CItem", "fields": [
    {"name": "Effect", "type": "CEffectLink", "default": ""},
@@ -3334,10 +3335,10 @@
    {"name": "Flare", "type": "SFlareInfo", "array": "dynamic"}
   ]},
   {"name": "CLight", "catalog": "Light", "fields": [
-   {"name": "TimePerDay", "type": "CTimeOfDay", "max": "1180000:00:00", "default": null},
-   {"name": "TimePerLoop", "type": "CTimeOfDay", "max": "1180000:00:00", "default": null},
-   {"name": "TimeStart", "type": "CTimeOfDay", "max": "1180000:00:00", "default": null},
-   {"name": "TimeEventArray", "type": "STimeEvent", "array": "enum", "index": "EGameTimeEvent"},
+   {"name": "TimePerDay", "type": "CTimeOfDay", "max": "1180000:00:00", "default": "00"},
+   {"name": "TimePerLoop", "type": "CTimeOfDay", "max": "1180000:00:00", "default": "00"},
+   {"name": "TimeStart", "type": "CTimeOfDay", "max": "1180000:00:00", "default": "00"},
+   {"name": "TimeEventArray", "type": "STimeEvent", "array": "enum", "index": "EGameTimeEvent", "removable": false},
    {"name": "ToDInfoArray", "type": "SLightInfo", "array": "dynamic"},
    {"name": "EditorCategories", "type": "TEditorCategories", "default": ""},
    {"name": "AmbientEnvironmentMap", "type": "CTexturePath", "default": ""},
@@ -3521,7 +3522,7 @@
    {"name": "Model", "type": "CModelLink", "default": ""},
    {"name": "Attached", "type": "bool8", "min": "0", "max": "1", "default": "1"},
    {"name": "RequiredRewardArray", "type": "CRewardLink", "array": "dynamic"},
-   {"name": "VOArray", "type": "CSoundLink", "array": "enum", "index": "EMountVO", "default": ""},
+   {"name": "VOArray", "type": "CSoundLink", "array": "enum", "index": "EMountVO", "removable": false, "default": ""},
    {"name": "VariationIcon", "type": "CImagePath", "default": ""},
    {"name": "VariationArray", "type": "CMountLink", "array": "dynamic"},
    {"name": "MountCategory", "type": "TMountCategory", "default": ""}
@@ -3530,14 +3531,14 @@
    {"name": "Flags", "type": "CFlags", "array": "flags", "index": "EMoverFlag", "default": []},
    {"name": "HeightMap", "type": "EHeightMap", "default": "Air"},
    {"name": "PathMode", "type": "EPathMode", "default": "Ground"},
-   {"name": "PlacementArray", "type": "SPathingData", "array": "enum", "index": "EPlacement"},
+   {"name": "PlacementArray", "type": "SPathingData", "array": "enum", "index": "EPlacement", "removable": false},
    {"name": "RestoreHeightDuration", "type": "CGameTime", "default": "0"}
   ]},
   {"name": "CMoverAvoid", "catalog": "Mover", "base": "CMover", "fields": []},
   {"name": "CMoverFlock", "catalog": "Mover", "base": "CMover", "fields": []},
   {"name": "CMoverMissile", "catalog": "Mover", "base": "CMover", "fields": [
-   {"name": "MotionPhases", "type": "SMotionPhase", "array": "fixed", "count": 5},
-   {"name": "MotionOverlays", "type": "SMotionOverlay", "array": "fixed", "count": 2},
+   {"name": "MotionPhases", "type": "SMotionPhase", "array": "fixed", "count": 5, "removable": true},
+   {"name": "MotionOverlays", "type": "SMotionOverlay", "array": "fixed", "count": 2, "removable": true},
    {"name": "RotationIgnoredByUnit", "type": "bool32", "default": "0"},
    {"name": "RespectUnitHeightAtDestination", "type": "bool32", "default": "0"}
   ]},
@@ -3547,7 +3548,7 @@
    {"name": "Description", "type": "CStringLink", "default": ""},
    {"name": "Type", "type": "EObjectiveType", "default": "Optional"},
    {"name": "RequiredCount", "type": "int32", "default": "0"},
-   {"name": "RewardArray", "type": "int32", "array": "enum", "index": "EObjectiveReward", "default": "0"},
+   {"name": "RewardArray", "type": "int32", "array": "enum", "index": "EObjectiveReward", "removable": false, "default": "0"},
    {"name": "UserReference", "type": "CUserReference", "default": ""}
   ]},
   {"name": "CPhysicsMaterial", "catalog": "PhysicsMaterial", "fields": [
@@ -3594,14 +3595,14 @@
    {"name": "Exhausted", "type": "CEffectLink", "default": ""},
    {"name": "Evade", "type": "bool8", "min": "0", "max": "1", "default": "0"},
    {"name": "Fatal", "type": "bool8", "min": "0", "max": "1", "default": "0"},
-   {"name": "Ignore", "type": "CFixed", "array": "enum", "index": "EUnitVital", "default": "0"},
+   {"name": "Ignore", "type": "CFixed", "array": "enum", "index": "EUnitVital", "removable": false, "default": "0"},
    {"name": "Kind", "type": "CFlagArray<e_damageKindCount>", "array": "flags", "index": "EDamageKind", "default": ["Spell", "Melee", "Ranged", "Splash", "NoProc"]},
    {"name": "Maximum", "type": "CFixed", "default": "524287.9997"},
    {"name": "Minimum", "type": "CFixed", "default": "-524288"},
    {"name": "ModifyAmount", "type": "CFixed", "default": "0"},
    {"name": "ModifyFraction", "type": "CFixed", "default": "1"},
    {"name": "ModifyLimit", "type": "CFixed", "default": "0"},
-   {"name": "ModifyLimitVitalMaxFractionArray", "type": "CFixed", "array": "enum", "index": "EUnitVital", "default": "0"},
+   {"name": "ModifyLimitVitalMaxFractionArray", "type": "CFixed", "array": "enum", "index": "EUnitVital", "removable": false, "default": "0"},
    {"name": "ModifyMinimumDamage", "type": "bool8", "min": "0", "max": "1", "default": "0"},
    {"name": "RequireEffectArray", "type": "CEffectLink", "array": "dynamic"},
    {"name": "ExcludeEffectArray", "type": "CEffectLink", "array": "dynamic"},
@@ -3692,7 +3693,7 @@
    {"name": "Flags", "type": "CFlags", "array": "flags", "index": "ERaceFlag", "default": []},
    {"name": "ShowResource", "type": "CFlagArray<e_resourceTypeCount>", "array": "flags", "index": "EResourceType", "default": []},
    {"name": "StartingUnitArray", "type": "SStartingUnit", "array": "dynamic"},
-   {"name": "StartingResource", "type": "uint32", "array": "enum", "index": "EResourceType", "default": "0"},
+   {"name": "StartingResource", "type": "uint32", "array": "enum", "index": "EResourceType", "removable": false, "default": "0"},
    {"name": "FoodCeiling", "type": "uint32", "max": "524287", "default": "0"},
    {"name": "UpkeepTax", "type": "SUpkeepTax", "array": "dynamic"},
    {"name": "GlossaryTeamColorIndex", "type": "uint32", "default": "0"},
@@ -3719,7 +3720,7 @@
   {"name": "CRequirement", "catalog": "Requirement", "fields": [
    {"name": "EditorCategories", "type": "TEditorCategories", "default": ""},
    {"name": "CanBeSuppressed", "type": "CFlagArray<e_requirementCount>", "array": "flags", "index": "ERequirement", "default": []},
-   {"name": "NodeArray", "type": "SRequirementNode", "array": "enum", "index": "ERequirement"}
+   {"name": "NodeArray", "type": "SRequirementNode", "array": "enum", "index": "ERequirement", "removable": false}
   ]},
   {"name": "CRequirementAllowAbil", "catalog": "RequirementNode", "base": "CRequirementNode", "fields": [
    {"name": "Link", "type": "CAbilLink", "default": ""},
@@ -3759,38 +3760,38 @@
    {"name": "OperandArray", "type": "CRequirementNodeLink", "array": "dynamic"}
   ]},
   {"name": "CRequirementEq", "catalog": "RequirementNode", "base": "CRequirementNode", "fields": [
-   {"name": "OperandArray", "type": "CRequirementNodeLink", "array": "fixed", "count": 2, "default": ""}
+   {"name": "OperandArray", "type": "CRequirementNodeLink", "array": "fixed", "count": 2, "removable": false, "default": ""}
   ]},
   {"name": "CRequirementGT", "catalog": "RequirementNode", "base": "CRequirementNode", "fields": [
-   {"name": "OperandArray", "type": "CRequirementNodeLink", "array": "fixed", "count": 2, "default": ""}
+   {"name": "OperandArray", "type": "CRequirementNodeLink", "array": "fixed", "count": 2, "removable": false, "default": ""}
   ]},
   {"name": "CRequirementGTE", "catalog": "RequirementNode", "base": "CRequirementNode", "fields": [
-   {"name": "OperandArray", "type": "CRequirementNodeLink", "array": "fixed", "count": 2, "default": ""}
+   {"name": "OperandArray", "type": "CRequirementNodeLink", "array": "fixed", "count": 2, "removable": false, "default": ""}
   ]},
   {"name": "CRequirementLT", "catalog": "RequirementNode", "base": "CRequirementNode", "fields": [
-   {"name": "OperandArray", "type": "CRequirementNodeLink", "array": "fixed", "count": 2, "default": ""}
+   {"name": "OperandArray", "type": "CRequirementNodeLink", "array": "fixed", "count": 2, "removable": false, "default": ""}
   ]},
   {"name": "CRequirementLTE", "catalog": "RequirementNode", "base": "CRequirementNode", "fields": [
-   {"name": "OperandArray", "type": "CRequirementNodeLink", "array": "fixed", "count": 2, "default": ""}
+   {"name": "OperandArray", "type": "CRequirementNodeLink", "array": "fixed", "count": 2, "removable": false, "default": ""}
   ]},
   {"name": "CRequirementMod", "catalog": "RequirementNode", "base": "CRequirementNode", "fields": [
-   {"name": "OperandArray", "type": "CRequirementNodeLink", "array": "fixed", "count": 2, "default": ""}
+   {"name": "OperandArray", "type": "CRequirementNodeLink", "array": "fixed", "count": 2, "removable": false, "default": ""}
   ]},
   {"name": "CRequirementMul", "catalog": "RequirementNode", "base": "CRequirementNode", "fields": [
    {"name": "OperandArray", "type": "CRequirementNodeLink", "array": "dynamic"}
   ]},
   {"name": "CRequirementNE", "catalog": "RequirementNode", "base": "CRequirementNode", "fields": [
-   {"name": "OperandArray", "type": "CRequirementNodeLink", "array": "fixed", "count": 2, "default": ""}
+   {"name": "OperandArray", "type": "CRequirementNodeLink", "array": "fixed", "count": 2, "removable": false, "default": ""}
   ]},
   {"name": "CRequirementNode", "catalog": "RequirementNode", "fields": [
    {"name": "Flags", "type": "CFlags", "array": "flags", "index": "ERequirementNodeFlag", "default": []},
    {"name": "Tooltip", "type": "CStringLink", "default": ""}
   ]},
   {"name": "CRequirementNot", "catalog": "RequirementNode", "base": "CRequirementNode", "fields": [
-   {"name": "OperandArray", "type": "CRequirementNodeLink", "array": "fixed", "count": 1, "default": ""}
+   {"name": "OperandArray", "type": "CRequirementNodeLink", "array": "fixed", "count": 1, "removable": false, "default": ""}
   ]},
   {"name": "CRequirementOdd", "catalog": "RequirementNode", "base": "CRequirementNode", "fields": [
-   {"name": "OperandArray", "type": "CRequirementNodeLink", "array": "fixed", "count": 1, "default": ""}
+   {"name": "OperandArray", "type": "CRequirementNodeLink", "array": "fixed", "count": 1, "removable": false, "default": ""}
   ]},
   {"name": "CRequirementOr", "catalog": "RequirementNode", "base": "CRequirementNode", "fields": [
    {"name": "OperandArray", "type": "CRequirementNodeLink", "array": "dynamic"}
@@ -3799,7 +3800,7 @@
    {"name": "OperandArray", "type": "CRequirementNodeLink", "array": "dynamic"}
   ]},
   {"name": "CRequirementXor", "catalog": "RequirementNode", "base": "CRequirementNode", "fields": [
-   {"name": "OperandArray", "type": "CRequirementNodeLink", "array": "fixed", "count": 2, "default": ""}
+   {"name": "OperandArray", "type": "CRequirementNodeLink", "array": "fixed", "count": 2, "removable": false, "default": ""}
   ]},
   {"name": "CReverb", "catalog": "Reverb", "fields": [
    {"name": "Room", "type": "int32", "min": "-10000", "max": "0", "default": "0"},
@@ -3816,7 +3817,7 @@
    {"name": "RoomRolloffFactor", "type": "real32", "min": "0.0", "max": "10.0", "default": "0"},
    {"name": "Diffusion", "type": "real32", "min": "0.0", "max": "100.0", "default": "0"},
    {"name": "Density", "type": "real32", "min": "0.0", "max": "100.0", "default": "0"},
-   {"name": "SpeakerMix", "type": "real32", "array": "enum", "index": "ESpeaker", "default": "1"}
+   {"name": "SpeakerMix", "type": "real32", "array": "enum", "index": "ESpeaker", "removable": false, "default": "1"}
   ]},
   {"name": "CReward", "catalog": "Reward", "fields": [
    {"name": "Category", "type": "SRewardCategory"},
@@ -4053,8 +4054,8 @@
    {"name": "ReverbRolloffPoints", "type": "SReverbRolloff", "array": "dynamic"},
    {"name": "Select", "type": "ESoundSelect", "default": "Random"},
    {"name": "Solo", "type": "bool32", "default": "0"},
-   {"name": "SpeakerMix", "type": "real32", "array": "enum", "index": "ESpeaker", "min": "0.0", "max": "5.0", "default": "0"},
-   {"name": "SpeakerMixNonLocal", "type": "real32", "array": "enum", "index": "ESpeaker", "min": "-1.0", "max": "5.0", "default": "-1"},
+   {"name": "SpeakerMix", "type": "real32", "array": "enum", "index": "ESpeaker", "removable": false, "min": "0.0", "max": "5.0", "default": "0"},
+   {"name": "SpeakerMixNonLocal", "type": "real32", "array": "enum", "index": "ESpeaker", "removable": false, "min": "-1.0", "max": "5.0", "default": "-1"},
    {"name": "Spread", "type": "real32", "min": "0.0", "max": "360", "default": "0"},
    {"name": "SustainFadeBlend", "type": "ESoundBlend", "min": "Unknown", "default": "Linear"},
    {"name": "SustainFade", "type": "SVolumeFade", "array": "dynamic"},
@@ -4094,8 +4095,8 @@
    {"name": "Hold", "type": "uint32", "default": "0"},
    {"name": "Release", "type": "uint32", "default": "0"},
    {"name": "Flags", "type": "CFlags", "array": "flags", "index": "ESoundMixSnapshotFlag", "default": []},
-   {"name": "MixGlobal", "type": "CVolume", "array": "enum", "index": "ESoundCategory", "min": "-96.0", "max": "0.0", "default": "0"},
-   {"name": "MixNonLocal", "type": "CVolume", "array": "enum", "index": "ESoundCategory", "min": "-96.0", "max": "0.0", "default": "0"}
+   {"name": "MixGlobal", "type": "CVolume", "array": "enum", "index": "ESoundCategory", "removable": false, "min": "-96.0", "max": "0.0", "default": "0"},
+   {"name": "MixNonLocal", "type": "CVolume", "array": "enum", "index": "ESoundCategory", "removable": false, "min": "-96.0", "max": "0.0", "default": "0"}
   ]},
   {"name": "CSoundtrack", "catalog": "Soundtrack", "fields": [
    {"name": "CueArray", "type": "SSoundtrackCue", "array": "dynamic"},
@@ -4133,7 +4134,7 @@
   ]},
   {"name": "CTacCooldown", "catalog": "TacCooldown", "fields": [
    {"name": "UnitLink", "type": "CUnitLink", "default": ""},
-   {"name": "TacAbilData", "type": "STacAbilData", "array": "fixed", "count": 6}
+   {"name": "TacAbilData", "type": "STacAbilData", "array": "fixed", "count": 6, "removable": false}
   ]},
   {"name": "CTactical", "catalog": "Tactical", "fields": []},
   {"name": "CTacticalOrder", "catalog": "Tactical", "base": "CTactical", "fields": [
@@ -4181,15 +4182,15 @@
   {"name": "CTargetFindEnumArea", "catalog": "TargetFind", "base": "CTargetFind", "fields": [
    {"name": "LaunchLocation", "type": "SEffectWhichLocation"},
    {"name": "ImpactLocation", "type": "SEffectWhichLocation"},
-   {"name": "ExcludeArray", "type": "SEffectWhichUnit", "array": "fixed", "count": 2},
-   {"name": "IncludeArray", "type": "SEffectWhichUnit", "array": "fixed", "count": 2},
+   {"name": "ExcludeArray", "type": "SEffectWhichUnit", "array": "fixed", "count": 2, "removable": true},
+   {"name": "IncludeArray", "type": "SEffectWhichUnit", "array": "fixed", "count": 2, "removable": true},
    {"name": "SearchFilters", "type": "CTargetFilters", "default": "-;-"},
    {"name": "MinCountError", "type": "CCmdResult", "default": "OKPlaceholder"},
    {"name": "MinCount", "type": "uint32", "default": "0"},
    {"name": "MaxCount", "type": "SAccumulatedUInt32", "default": "0"},
    {"name": "RecycleCount", "type": "uint32", "default": "0"},
    {"name": "SearchFlags", "type": "CFlags", "array": "flags", "index": "EEffectSearchFlag", "default": []},
-   {"name": "AreaArray", "type": "STargetFindEnumArea", "array": "fixed", "count": 16},
+   {"name": "AreaArray", "type": "STargetFindEnumArea", "array": "fixed", "count": 16, "removable": true},
    {"name": "Abil", "type": "CAbilLink", "default": ""},
    {"name": "ExtendRadius", "type": "CFixed", "default": "0"},
    {"name": "TargetSorts", "type": "STargetSorts"}
@@ -4297,7 +4298,7 @@
    {"name": "TextureProp", "type": "CTextureProps", "default": ""},
    {"name": "Camera", "type": "CCameraLink", "default": ""},
    {"name": "Ambience", "type": "CSoundtrackLink", "default": ""},
-   {"name": "DSPArray", "type": "SDSPArray", "array": "enum", "index": "ESoundCategory"},
+   {"name": "DSPArray", "type": "SDSPArray", "array": "enum", "index": "ESoundCategory", "removable": false},
    {"name": "DSPArrayMasterOutput", "type": "CDSPLink", "array": "dynamic"},
    {"name": "ReverbGlobal", "type": "CReverbLink", "default": ""},
    {"name": "ReverbAmbient", "type": "CReverbLink", "default": ""},
@@ -4309,9 +4310,9 @@
    {"name": "HideLowestLevel", "type": "bool32", "default": "0"},
    {"name": "MinimapBackgroundColor", "type": "CColor", "default": "0,0,0,0"},
    {"name": "MinimapBrightenFactor", "type": "real32", "default": "0"},
-   {"name": "BlendTextures", "type": "CTerrainTexLink", "array": "fixed", "count": 8, "default": null},
-   {"name": "HardTiles", "type": "CTileLink", "array": "fixed", "count": 8, "default": null},
-   {"name": "CliffSets", "type": "CCliffLink", "array": "fixed", "count": 4, "default": null},
+   {"name": "BlendTextures", "type": "CTerrainTexLink", "array": "fixed", "count": 8, "removable": true, "default": []},
+   {"name": "HardTiles", "type": "CTileLink", "array": "fixed", "count": 8, "removable": true, "default": []},
+   {"name": "CliffSets", "type": "CCliffLink", "array": "fixed", "count": 4, "removable": true, "default": []},
    {"name": "FixedSkyboxActor", "type": "CActorCreateKey", "default": ""},
    {"name": "FixedSkyboxModel", "type": "CModelLink", "default": ""},
    {"name": "NonFixedSkyboxActor", "type": "CActorCreateKey", "default": ""},
@@ -4339,8 +4340,8 @@
    {"name": "CreepEdgeNormalMap", "type": "CImagePath", "default": ""},
    {"name": "CreepHeightMap", "type": "CImagePath", "default": ""},
    {"name": "CreepNoiseMap", "type": "CImagePath", "default": ""},
-   {"name": "CreepSettingsArray", "type": "SCreepSettings", "array": "enum", "index": "EGraphicsLevel"},
-   {"name": "FoliageSettingsArray", "type": "SFoliageSimulationConfig", "array": "enum", "index": "EGraphicsLevel"},
+   {"name": "CreepSettingsArray", "type": "SCreepSettings", "array": "enum", "index": "EGraphicsLevel", "removable": false},
+   {"name": "FoliageSettingsArray", "type": "SFoliageSimulationConfig", "array": "enum", "index": "EGraphicsLevel", "removable": false},
    {"name": "HeightFlags", "type": "CFlags", "array": "flags", "index": "ETerrainHeightFlag", "default": []},
    {"name": "HeightMapEnabled", "type": "bool8", "default": "0"},
    {"name": "MinimumVisionCliffLevel", "type": "uint8", "min": "0", "max": "15", "default": "0"},
@@ -4460,8 +4461,8 @@
    {"name": "LifeArmorName", "type": "CStringLink", "default": ""},
    {"name": "LifeArmorTip", "type": "CStringLink", "default": ""},
    {"name": "LifeArmorLevel", "type": "uint32", "default": "0"},
-   {"name": "LifeDamageGain", "type": "CFixed", "array": "enum", "index": "EDamageKind", "default": "0"},
-   {"name": "LifeDamageLeech", "type": "CFixed", "array": "enum", "index": "EDamageKind", "default": "0"},
+   {"name": "LifeDamageGain", "type": "CFixed", "array": "enum", "index": "EDamageKind", "removable": false, "default": "0"},
+   {"name": "LifeDamageLeech", "type": "CFixed", "array": "enum", "index": "EDamageKind", "removable": false, "default": "0"},
    {"name": "EnergyStart", "type": "CFixed", "min": "0", "max": "500000", "default": "0"},
    {"name": "EnergyMax", "type": "CFixed", "min": "0", "max": "500000", "default": "0"},
    {"name": "EnergyArmor", "type": "CFixed", "min": "0", "default": "0"},
@@ -4470,8 +4471,8 @@
    {"name": "EnergyRegenRate", "type": "CGameRate", "default": "0"},
    {"name": "EnergyRegenRateCreep", "type": "CGameRate", "default": "0"},
    {"name": "EnergyRegenRateNight", "type": "CGameRate", "default": "0"},
-   {"name": "EnergyDamageGain", "type": "CFixed", "array": "enum", "index": "EDamageKind", "default": "0"},
-   {"name": "EnergyDamageLeech", "type": "CFixed", "array": "enum", "index": "EDamageKind", "default": "0"},
+   {"name": "EnergyDamageGain", "type": "CFixed", "array": "enum", "index": "EDamageKind", "removable": false, "default": "0"},
+   {"name": "EnergyDamageLeech", "type": "CFixed", "array": "enum", "index": "EDamageKind", "removable": false, "default": "0"},
    {"name": "EnergyDamageRatio", "type": "CFixed", "min": "0", "default": "0"},
    {"name": "ShieldsStart", "type": "CFixed", "min": "0", "max": "500000", "default": "0"},
    {"name": "ShieldsMax", "type": "CFixed", "min": "0", "max": "500000", "default": "0"},
@@ -4485,13 +4486,13 @@
    {"name": "ShieldArmorName", "type": "CStringLink", "default": ""},
    {"name": "ShieldArmorTip", "type": "CStringLink", "default": ""},
    {"name": "ShieldArmorLevel", "type": "uint32", "default": "0"},
-   {"name": "ShieldDamageGain", "type": "CFixed", "array": "enum", "index": "EDamageKind", "default": "0"},
-   {"name": "ShieldDamageLeech", "type": "CFixed", "array": "enum", "index": "EDamageKind", "default": "0"},
+   {"name": "ShieldDamageGain", "type": "CFixed", "array": "enum", "index": "EDamageKind", "removable": false, "default": "0"},
+   {"name": "ShieldDamageLeech", "type": "CFixed", "array": "enum", "index": "EDamageKind", "removable": false, "default": "0"},
    {"name": "ShieldDamageRatio", "type": "CFixed", "min": "0", "default": "1"},
-   {"name": "ResourceDamageLeech", "type": "SUnitResourceRatio", "array": "enum", "index": "EDamageKind"},
+   {"name": "ResourceDamageLeech", "type": "SUnitResourceRatio", "array": "enum", "index": "EDamageKind", "removable": false},
    {"name": "ResourceDamageLeechFilters", "type": "CTargetFilters", "default": "Self,Air,Ground,Light,Armored,Biological,Robotic,Mechanical,Psionic,Massive,Structure,Hover,Heroic,User1,Worker,RawResource,HarvestableResource,Missile,Destructible,Item,Uncommandable,CanHaveEnergy,CanHaveShields,PreventDefeat,PreventReveal,Buried,Cloaked,Visible,Stasis,UnderConstruction,Dead,Revivable,Hidden,Hallucination,Invulnerable,HasEnergy,HasShields,Benign,Passive,Detector,Radar,Stunned,Summoned,Unstoppable,Outer,Resistant,Silenced,Dazed,MapBoss,Decaying,Raisable,HeroUnit,NonBuildingUnit,GroundUnit,AirUnit,Powerup,PowerupOrItem,NeutralHostile;Self,Player,Ally,Neutral,Enemy,Air,Ground,Light,Armored,Biological,Robotic,Mechanical,Psionic,Massive,Structure,Hover,Heroic,User1,Worker,RawResource,HarvestableResource,Missile,Destructible,Item,Uncommandable,CanHaveEnergy,CanHaveShields,PreventDefeat,PreventReveal,Buried,Cloaked,Visible,Stasis,UnderConstruction,Dead,Revivable,Hidden,Hallucination,Invulnerable,HasEnergy,HasShields,Benign,Passive,Detector,Radar,Stunned,Summoned,Unstoppable,Outer,Resistant,Silenced,Dazed,MapBoss,Decaying,Raisable,HeroUnit,NonBuildingUnit,GroundUnit,AirUnit,Powerup,PowerupOrItem,NeutralHostile"},
-   {"name": "VitalBonusDensity", "type": "CFixed", "array": "enum", "index": "EUnitVital", "default": "0"},
-   {"name": "VitalMultiplierDensity", "type": "CFixed", "array": "enum", "index": "EUnitVital", "min": "0.01", "default": "1"},
+   {"name": "VitalBonusDensity", "type": "CFixed", "array": "enum", "index": "EUnitVital", "removable": false, "default": "0"},
+   {"name": "VitalMultiplierDensity", "type": "CFixed", "array": "enum", "index": "EUnitVital", "removable": false, "min": "0.01", "default": "1"},
    {"name": "Mover", "type": "CMoverLink", "default": ""},
    {"name": "Speed", "type": "CGameSpeed", "min": "0", "max": "160", "default": "0"},
    {"name": "SpeedDisplayFlags", "type": "CFlagArray<e_equipmentDisplayFlagCount>", "array": "flags", "index": "EEquipmentDisplayFlag", "default": []},
@@ -4506,15 +4507,15 @@
    {"name": "StationaryTurningRate", "type": "CFangleRate", "min": "0", "max": "2880", "default": "0"},
    {"name": "TurningRate", "type": "CFangleRate", "min": "0", "max": "2880", "default": "0"},
    {"name": "Sight", "type": "CFixed", "min": "0", "max": "32", "default": "0"},
-   {"name": "SightBonus", "type": "CFixed", "array": "enum", "index": "EGameTimeEvent", "min": "-32", "max": "32", "default": "0"},
+   {"name": "SightBonus", "type": "CFixed", "array": "enum", "index": "EGameTimeEvent", "removable": false, "min": "-32", "max": "32", "default": "0"},
    {"name": "Height", "type": "CFixed", "default": "0"},
    {"name": "VisionHeight", "type": "CFixed", "min": "0", "default": "0"},
    {"name": "OccludeHeight", "type": "CFixed", "min": "0", "default": "0"},
    {"name": "BoostedCliffLevel", "type": "TCliffLevel", "min": "0", "max": "3", "default": "0"},
-   {"name": "BoostedHeight", "type": "CFixed", "array": "enum", "index": "EHeightMap", "min": "0", "default": "0"},
+   {"name": "BoostedHeight", "type": "CFixed", "array": "enum", "index": "EHeightMap", "removable": false, "min": "0", "default": "0"},
    {"name": "Food", "type": "CFixed", "min": "-10000", "max": "10000", "default": "0"},
    {"name": "CostCategory", "type": "ECostCategory", "default": "None"},
-   {"name": "CostResource", "type": "int32", "array": "enum", "index": "EResourceType", "default": "0"},
+   {"name": "CostResource", "type": "int32", "array": "enum", "index": "EResourceType", "removable": false, "default": "0"},
    {"name": "StockCharge", "type": "SStockCharge"},
    {"name": "PawnItemReduction", "type": "CFixed", "default": "0"},
    {"name": "BuildTime", "type": "CGameTime", "min": "0", "default": "0"},
@@ -4525,12 +4526,12 @@
    {"name": "DamageDealtXP", "type": "uint32", "min": "0", "default": "0"},
    {"name": "DamageTakenXP", "type": "uint32", "min": "0", "default": "0"},
    {"name": "KillXP", "type": "uint32", "min": "0", "default": "0"},
-   {"name": "KillResource", "type": "int32", "array": "enum", "index": "EResourceType", "default": "0"},
-   {"name": "AbilArray", "type": "SUnitAbilData", "array": "fixed", "count": 32},
-   {"name": "BehaviorArray", "type": "SUnitBehaviorData", "array": "fixed", "count": 64},
+   {"name": "KillResource", "type": "int32", "array": "enum", "index": "EResourceType", "removable": false, "default": "0"},
+   {"name": "AbilArray", "type": "SUnitAbilData", "array": "fixed", "count": 32, "removable": true},
+   {"name": "BehaviorArray", "type": "SUnitBehaviorData", "array": "fixed", "count": 64, "removable": true},
    {"name": "TurretArray", "type": "CTurretLink", "array": "dynamic"},
    {"name": "WeaponArray", "type": "SUnitWeaponData", "array": "dynamic"},
-   {"name": "EffectArray", "type": "CEffectLink", "array": "enum", "index": "EUnitEffect", "default": ""},
+   {"name": "EffectArray", "type": "CEffectLink", "array": "enum", "index": "EUnitEffect", "removable": false, "default": ""},
    {"name": "CardLayouts", "type": "SCardLayout", "array": "dynamic"},
    {"name": "Radius", "type": "TUnitRadius", "min": "0", "max": "7.75", "default": "0"},
    {"name": "DeadRadius", "type": "TUnitRadius", "min": "0", "max": "7.75", "default": "0"},
@@ -4550,11 +4551,11 @@
    {"name": "BuiltOn", "type": "CUnitLink", "array": "dynamic"},
    {"name": "BuildOnAs", "type": "CUnitLink", "array": "dynamic"},
    {"name": "ScoreMake", "type": "int32", "default": "0"},
-   {"name": "ScoreMakeCostFactor", "type": "CFixed", "array": "enum", "index": "EResourceType", "default": "0"},
+   {"name": "ScoreMakeCostFactor", "type": "CFixed", "array": "enum", "index": "EResourceType", "removable": false, "default": "0"},
    {"name": "ScoreKill", "type": "int32", "default": "0"},
-   {"name": "ScoreKillCostFactor", "type": "CFixed", "array": "enum", "index": "EResourceType", "default": "0"},
+   {"name": "ScoreKillCostFactor", "type": "CFixed", "array": "enum", "index": "EResourceType", "removable": false, "default": "0"},
    {"name": "ScoreLost", "type": "int32", "default": "0"},
-   {"name": "ScoreLostCostFactor", "type": "CFixed", "array": "enum", "index": "EResourceType", "default": "0"},
+   {"name": "ScoreLostCostFactor", "type": "CFixed", "array": "enum", "index": "EResourceType", "removable": false, "default": "0"},
    {"name": "ScoreResult", "type": "CScoreResultLink", "default": ""},
    {"name": "SubgroupPriority", "type": "uint8", "min": "0", "max": "255", "default": "0"},
    {"name": "SubgroupPriorityDelta", "type": "int16", "min": "-255", "max": "255", "default": "0"},
@@ -4595,7 +4596,7 @@
    {"name": "TechTreeUnlockedUnitArray", "type": "CUnitLink", "array": "dynamic"},
    {"name": "Fidget", "type": "SFidget"},
    {"name": "LootArray", "type": "CLootLink", "array": "dynamic"},
-   {"name": "TauntDuration", "type": "CGameTime", "array": "enum", "index": "EUnitTaunt", "min": "0", "default": "0"},
+   {"name": "TauntDuration", "type": "CGameTime", "array": "enum", "index": "EUnitTaunt", "removable": false, "min": "0", "default": "0"},
    {"name": "TauntDoesntStopUnit", "type": "CFlags", "array": "flags", "index": "EUnitTaunt", "default": []},
    {"name": "IdleCommand", "type": "CAbilCommand", "default": ""},
    {"name": "ReviveInfoBase", "type": "SUnitReviveInfo"},
@@ -4606,15 +4607,15 @@
    {"name": "AcquireLeashRadius", "type": "CFixed", "min": "-1", "max": "500", "default": "-1"},
    {"name": "AcquireLeashResetRadius", "type": "CFixed", "min": "-1", "max": "500", "default": "-1"},
    {"name": "OrderDisplayMinimum", "type": "uint32", "min": "1", "default": "1"},
-   {"name": "EffectHistoryLimit", "type": "uint16", "array": "enum", "index": "EEffectHistory", "default": "0"},
+   {"name": "EffectHistoryLimit", "type": "uint16", "array": "enum", "index": "EEffectHistory", "removable": false, "default": "0"},
    {"name": "TargetingHitTestPriority", "type": "uint8", "default": "0"},
    {"name": "DataCollection", "type": "CDataCollectionLink", "default": ""}
   ]},
   {"name": "CUnitHero", "catalog": "Unit", "base": "CUnit", "fields": [
    {"name": "AttributePointsInfoArray", "type": "SAttributePointsInfo", "array": "dynamic"},
-   {"name": "LearnInfoArray", "type": "SAbilLearnInfo", "array": "enum", "index": "EAbilLearnCmd"},
+   {"name": "LearnInfoArray", "type": "SAbilLearnInfo", "array": "enum", "index": "EAbilLearnCmd", "removable": false},
    {"name": "MainAttribute", "type": "CBehaviorLink", "default": ""},
-   {"name": "MainAttributeDamageBonus", "type": "CFixed", "array": "enum", "index": "EDamageKind", "default": "0"},
+   {"name": "MainAttributeDamageBonus", "type": "CFixed", "array": "enum", "index": "EDamageKind", "removable": false, "default": "0"},
    {"name": "TierRequirements", "type": "const CTechRequirementsGraph*", "array": "dynamic"}
   ]},
   {"name": "CUpgrade", "catalog": "Upgrade", "fields": [
@@ -4645,7 +4646,7 @@
    {"name": "EnumExcludedUserFlags", "type": "CFlagArray<e_unitUserFlagCount>", "array": "flags", "index": "EUnitUserFlag", "default": []},
    {"name": "LevelButton", "type": "CButtonLink", "array": "dynamic"},
    {"name": "LevelRequirements", "type": "const CTechRequirementsGraph*", "array": "dynamic"},
-   {"name": "BonusResourcePerLevel", "type": "int32", "array": "enum", "index": "EResourceType", "default": "0"},
+   {"name": "BonusResourcePerLevel", "type": "int32", "array": "enum", "index": "EResourceType", "removable": false, "default": "0"},
    {"name": "BonusTimePerLevel", "type": "CGameTime", "default": "0"}
   ]},
   {"name": "CUser", "catalog": "User", "fields": [
@@ -4712,7 +4713,7 @@
   ]},
   {"name": "CValidatorGameCompareTimeOfDay", "catalog": "Validator", "base": "CValidator", "fields": [
    {"name": "Compare", "type": "EValueCompare", "default": "Eq"},
-   {"name": "Value", "type": "CTimeOfDay", "default": null}
+   {"name": "Value", "type": "CTimeOfDay", "default": "00"}
   ]},
   {"name": "CValidatorIsUnitTracked", "catalog": "Validator", "base": "CValidator", "fields": [
    {"name": "Find", "type": "bool8", "default": "0"},
@@ -4763,14 +4764,14 @@
    {"name": "CrossRamp", "type": "bool8", "min": "0", "max": "1", "default": "0"}
   ]},
   {"name": "CValidatorLocationEnumArea", "catalog": "Validator", "base": "CValidatorLocation", "fields": [
-   {"name": "AreaArray", "type": "SValidatorEnumArea", "array": "fixed", "count": 16},
+   {"name": "AreaArray", "type": "SValidatorEnumArea", "array": "fixed", "count": 16, "removable": true},
    {"name": "Compare", "type": "EValueCompare", "default": "Eq"},
    {"name": "Count", "type": "uint32", "default": "0"},
    {"name": "SearchFlags", "type": "CFlags", "array": "flags", "index": "EEffectSearchFlag", "default": []},
    {"name": "LaunchLocation", "type": "SEffectWhichLocation"},
    {"name": "SearchFilters", "type": "CTargetFilters", "default": "-;-"},
-   {"name": "ExcludeArray", "type": "SEffectWhichUnit", "array": "fixed", "count": 2},
-   {"name": "IncludeArray", "type": "SEffectWhichUnit", "array": "fixed", "count": 2},
+   {"name": "ExcludeArray", "type": "SEffectWhichUnit", "array": "fixed", "count": 2, "removable": true},
+   {"name": "IncludeArray", "type": "SEffectWhichUnit", "array": "fixed", "count": 2, "removable": true},
    {"name": "CachedSearch", "type": "CIdentifier", "default": ""},
    {"name": "CombinedVital", "type": "EUnitVital", "min": "Unknown", "default": "Life"},
    {"name": "CombinedVitalCompare", "type": "EValueCompare", "default": "Eq"},
@@ -5354,16 +5355,16 @@
    {"name": "Score", "type": "bool8", "default": "0"},
    {"name": "Unit", "type": "CUnitLink", "default": ""},
    {"name": "CollideRange", "type": "CFixed", "min": "0", "max": "500", "default": "5"},
-   {"name": "SectionArray", "type": "SAbilMorphSection", "array": "enum", "index": "EAbilMorphSection"},
+   {"name": "SectionArray", "type": "SAbilMorphSection", "array": "enum", "index": "EAbilMorphSection", "removable": false},
    {"name": "RallyResetPhase", "type": "EAbilMorphPhase", "default": "Delay"},
    {"name": "RallyResetSection", "type": "EAbilMorphSection", "default": "Abils"},
    {"name": "RandomDelayMin", "type": "CGameTime", "min": "0", "default": "0"},
    {"name": "RandomDelayMax", "type": "CGameTime", "min": "0", "default": "0"}
   ]},
   {"name": "SAbilMorphSection", "fields": [
-   {"name": "DurationArray", "type": "CGameTime", "array": "enum", "index": "EAbilMorphPhase", "min": "0", "default": "0"},
-   {"name": "UseBuildTimeArray", "type": "bool8", "array": "enum", "index": "EAbilMorphPhase", "default": "0"},
-   {"name": "EffectArray", "type": "CEffectLink", "array": "enum", "index": "EAbilMorphEffect", "default": ""}
+   {"name": "DurationArray", "type": "CGameTime", "array": "enum", "index": "EAbilMorphPhase", "removable": false, "min": "0", "default": "0"},
+   {"name": "UseBuildTimeArray", "type": "bool8", "array": "enum", "index": "EAbilMorphPhase", "removable": false, "default": "0"},
+   {"name": "EffectArray", "type": "CEffectLink", "array": "enum", "index": "EAbilMorphEffect", "removable": false, "default": ""}
   ]},
   {"name": "SAbilOrderDisplay", "fields": [
    {"name": "DisplayType", "type": "EAbilOrderDisplayType", "default": "Legacy"},
@@ -5376,7 +5377,7 @@
    {"name": "Button", "type": "SAbilCmdButton"},
    {"name": "ClassRequired", "type": "CItemClassLink", "default": ""},
    {"name": "ClassesExcluded", "type": "CItemClassLink", "array": "dynamic"},
-   {"name": "RefundFraction", "type": "CFixed", "array": "enum", "index": "EResourceType", "default": "0"},
+   {"name": "RefundFraction", "type": "CFixed", "array": "enum", "index": "EResourceType", "removable": false, "default": "0"},
    {"name": "TargetFilters", "type": "CTargetFilters", "default": "-;-"},
    {"name": "ValidatorArray", "type": "CValidatorLink", "array": "dynamic"}
   ]},
@@ -5411,9 +5412,9 @@
    {"name": "Alert", "type": "CAlertLink", "default": ""}
   ]},
   {"name": "SAbilReviveInfoMax", "fields": [
-   {"name": "ResourceFactor", "type": "CFixed", "array": "enum", "index": "EResourceType", "default": "0"},
+   {"name": "ResourceFactor", "type": "CFixed", "array": "enum", "index": "EResourceType", "removable": false, "default": "0"},
    {"name": "TimeFactor", "type": "CFixed", "default": "0"},
-   {"name": "Resource", "type": "int32", "array": "enum", "index": "EResourceType", "default": "0"},
+   {"name": "Resource", "type": "int32", "array": "enum", "index": "EResourceType", "removable": false, "default": "0"},
    {"name": "Time", "type": "CGameTime", "min": "0", "default": "0"}
   ]},
   {"name": "SAbilSpecializeInfo", "base": "SAbilQueueableInfo", "fields": [
@@ -5488,7 +5489,7 @@
    {"name": "Loop", "type": "CAnimProps", "default": ""}
   ]},
   {"name": "SActorCloakTransition", "fields": [
-   {"name": "StateArray", "type": "SActorCloakState", "array": "enum", "index": "EActorCloakEffect"}
+   {"name": "StateArray", "type": "SActorCloakState", "array": "enum", "index": "EActorCloakEffect", "removable": false}
   ]},
   {"name": "SActorCreepHeightClass", "fields": [
    {"name": "Name", "type": "CActorLabelKey", "default": ""},
@@ -5555,14 +5556,14 @@
    {"name": "ObservingPoV", "type": "EActorModelAspectObservingPoV", "default": "Any"},
    {"name": "RegardsAs", "type": "EActorModelAspectRegardsAs", "default": "Any"},
    {"name": "During", "type": "EActorModelAspectDuring", "default": "Any"},
-   {"name": "LabelExpression", "type": "CLabelExpression", "default": null},
+   {"name": "LabelExpression", "type": "CLabelExpression", "default": ""},
    {"name": "ObservedPlayerType", "type": "EActorModelAspectObservedPlayerType", "default": "Any"},
    {"name": "ObservedPlayerHasPlayerId", "type": "CIdSetPlayers", "default": ""},
    {"name": "ObservedPlayerHasTeamId", "type": "CIdSetTeams", "default": ""},
    {"name": "ModelOwnerType", "type": "EActorModelAspectModelOwnerType", "default": "Any"},
    {"name": "ModelOwnerHasPlayerId", "type": "CIdSetPlayers", "default": ""},
    {"name": "ModelOwnerHasTeamId", "type": "CIdSetTeams", "default": ""},
-   {"name": "ModelOwnerLabelExpression", "type": "CLabelExpression", "default": null},
+   {"name": "ModelOwnerLabelExpression", "type": "CLabelExpression", "default": ""},
    {"name": "Test", "type": "EActorModelAspectTest", "default": "None"},
    {"name": "Model", "type": "CModelLink", "default": ""},
    {"name": "Name", "type": "CSubNameKey", "default": ""}
@@ -5845,7 +5846,7 @@
   ]},
   {"name": "SActorMsgCreate", "fields": [
    {"name": "Name", "type": "CActorKey", "default": ""},
-   {"name": "Content", "type": "CRefKey", "array": "fixed", "count": 3, "default": ""}
+   {"name": "Content", "type": "CRefKey", "array": "fixed", "count": 3, "removable": false, "default": ""}
   ]},
   {"name": "SActorMsgCreateCopy", "fields": [
    {"name": "CreateKey", "type": "CActorKey", "default": ""},
@@ -6573,7 +6574,7 @@
    {"name": "Source", "type": "CTextureSlot", "default": "none"}
   ]},
   {"name": "SActorMsgTextureSelectBySlot", "fields": [
-   {"name": "Expression", "type": "CTextureExpression", "default": null}
+   {"name": "Expression", "type": "CTextureExpression", "default": ""}
   ]},
   {"name": "SActorMsgTextureSelectByUpdateLink", "fields": [
    {"name": "Op", "type": "ETextureSelectByUpdateLinkOp", "default": "Append"},
@@ -6676,7 +6677,7 @@
    {"name": "Scope", "type": "EActorResponseScope", "default": "QuerySubject"}
   ]},
   {"name": "SActorQuerySubject", "fields": [
-   {"name": "Filters", "type": "CActorClassFilters", "default": null},
+   {"name": "Filters", "type": "CActorClassFilters", "default": ""},
    {"name": "Terms", "type": "CActorTerms", "default": ""}
   ]},
   {"name": "SActorQuerySubjectResponse", "fields": [
@@ -6708,12 +6709,12 @@
   ]},
   {"name": "SActorSoundLayer", "fields": [
    {"name": "Sound", "type": "CSoundLink", "default": ""},
-   {"name": "Chance", "type": "uint8", "array": "fixed", "count": 1, "default": null},
-   {"name": "Pitch", "type": "CPitchRange", "array": "fixed", "count": 1, "min": "-48.0,-48.0", "max": "48.0,48.0", "default": null},
+   {"name": "Chance", "type": "uint8", "array": "fixed", "count": 1, "removable": true, "default": []},
+   {"name": "Pitch", "type": "CPitchRange", "array": "fixed", "count": 1, "removable": true, "min": "-48.0,-48.0", "max": "48.0,48.0", "default": []},
    {"name": "PitchSource", "type": "EActorSoundValueSource", "default": "Combine"},
-   {"name": "PlayDelay", "type": "CiRange", "array": "fixed", "count": 1, "min": "0,0", "default": null},
+   {"name": "PlayDelay", "type": "CiRange", "array": "fixed", "count": 1, "removable": true, "min": "0,0", "default": []},
    {"name": "PlayDelaySource", "type": "EActorSoundValueSource", "default": "Combine"},
-   {"name": "Volume", "type": "CVolumeRange", "array": "fixed", "count": 1, "min": "-96.0,-96.0", "max": "6.0,6.0", "default": null},
+   {"name": "Volume", "type": "CVolumeRange", "array": "fixed", "count": 1, "removable": true, "min": "-96.0,-96.0", "max": "6.0,6.0", "default": []},
    {"name": "VolumeSource", "type": "EActorSoundValueSource", "default": "Combine"}
   ]},
   {"name": "SActorStateInfo", "fields": [
@@ -6916,7 +6917,7 @@
    {"name": "MoverLink", "type": "CMoverLink", "default": ""}
   ]},
   {"name": "SActorTermMsg", "fields": [
-   {"name": "Spec", "type": "CActorMsgSpec", "default": null}
+   {"name": "Spec", "type": "CActorMsgSpec", "default": "Unknown"}
   ]},
   {"name": "SActorTermOption", "fields": [
    {"name": "Setting", "type": "EGraphicsOption", "default": "Texture"},
@@ -7065,7 +7066,7 @@
   ]},
   {"name": "SActorTermTextureSlotSatisfiesExpression", "fields": [
    {"name": "Slot", "type": "CTextureSlot", "default": "none"},
-   {"name": "Expression", "type": "CTextureExpression", "default": null}
+   {"name": "Expression", "type": "CTextureExpression", "default": ""}
   ]},
   {"name": "SActorTermTextureUpdateLink", "fields": [
    {"name": "TextureLink", "type": "CTextureLink", "default": ""}
@@ -7155,7 +7156,7 @@
   ]},
   {"name": "SAttachProps", "fields": [
    {"name": "Id", "type": "EAttachmentID", "min": "Unknown", "default": "Unknown"},
-   {"name": "Keys", "type": "TAttachPropIndex", "array": "enum", "index": "EAttachKeyword", "default": "-128"},
+   {"name": "Keys", "type": "TAttachPropIndex", "array": "enum", "index": "EAttachKeyword", "removable": false, "default": "-128"},
    {"name": "SquibType", "type": "ESquibType", "default": "None"},
    {"name": "WeightExplicit", "type": "real32", "default": "-1"},
    {"name": "WeightFactor", "type": "real32", "default": "1"},
@@ -7167,7 +7168,7 @@
    {"name": "Fallback", "type": "EAttachKeyword", "default": "IGNORE"}
   ]},
   {"name": "SAttackTypeInfo", "fields": [
-   {"name": "ArmorFactor", "type": "CFixed", "array": "enum", "index": "EArmorType", "default": "1"},
+   {"name": "ArmorFactor", "type": "CFixed", "array": "enum", "index": "EArmorType", "removable": false, "default": "1"},
    {"name": "SupportedFilters", "type": "CTargetFilters", "default": "-;-"},
    {"name": "FailThroughToDamageType", "type": "bool8", "min": "0", "max": "1", "default": "0"}
   ]},
@@ -7246,7 +7247,7 @@
    {"name": "VelocityMax", "type": "real32", "default": "0"}
   ]},
   {"name": "SCameraZoom", "fields": [
-   {"name": "Param", "type": "SCameraParam", "array": "enum", "index": "ECameraParam"}
+   {"name": "Param", "type": "SCameraParam", "array": "enum", "index": "ECameraParam", "removable": false}
   ]},
   {"name": "SCampaignData", "fields": [
    {"name": "Id", "type": "CString", "default": ""},
@@ -7300,7 +7301,7 @@
   {"name": "SCardLayout", "fields": [
    {"name": "CardId", "type": "CCardId", "default": ""},
    {"name": "LayoutButtons", "type": "SCardLayoutButton", "array": "dynamic"},
-   {"name": "RowText", "type": "CStringLink", "array": "fixed", "count": 3, "default": null}
+   {"name": "RowText", "type": "CStringLink", "array": "fixed", "count": 3, "removable": true, "default": []}
   ]},
   {"name": "SCardLayoutButton", "base": "SCardButton", "fields": [
    {"name": "Row", "type": "uint8", "default": "0"},
@@ -7469,8 +7470,8 @@
    {"name": "AnimBlendOut", "type": "int32", "default": "0"},
    {"name": "LookAtType", "type": "CString", "default": ""},
    {"name": "LookAtAttach", "type": "CAttachMethods", "default": ""},
-   {"name": "Objects", "type": "TConversationStateIndexId", "array": "enum", "index": "EConversationStateObject", "default": null},
-   {"name": "Variations", "type": "TConversationStateVariation", "array": "enum", "index": "EConversationStateObject", "default": null},
+   {"name": "Objects", "type": "TConversationStateIndexId", "array": "enum", "index": "EConversationStateObject", "removable": true, "default": []},
+   {"name": "Variations", "type": "TConversationStateVariation", "array": "enum", "index": "EConversationStateObject", "removable": true, "default": []},
    {"name": "CustomSpeaker", "type": "CStringLink", "default": ""},
    {"name": "SpeakerCharacter", "type": "CCharacterLink", "default": ""},
    {"name": "SpeakerVariation", "type": "CString", "default": ""},
@@ -7560,15 +7561,15 @@
   ]},
   {"name": "SCost", "base": "STechCost", "fields": [
    {"name": "Display", "type": "CFlags", "array": "flags", "index": "ECostDisplay", "default": []},
-   {"name": "Vital", "type": "CFixed", "array": "enum", "index": "EUnitVital", "default": "0"},
-   {"name": "VitalFraction", "type": "CFixed", "array": "enum", "index": "EUnitVital", "default": "0"},
+   {"name": "Vital", "type": "CFixed", "array": "enum", "index": "EUnitVital", "removable": false, "default": "0"},
+   {"name": "VitalFraction", "type": "CFixed", "array": "enum", "index": "EUnitVital", "removable": false, "default": "0"},
    {"name": "Charge", "type": "SCharge"},
    {"name": "Cooldown", "type": "SCooldown"}
   ]},
   {"name": "SCostFactor", "fields": [
-   {"name": "Vital", "type": "CFixed", "array": "enum", "index": "EUnitVital", "default": "0"},
-   {"name": "VitalFraction", "type": "CFixed", "array": "enum", "index": "EUnitVital", "default": "0"},
-   {"name": "Resource", "type": "CFixed", "array": "enum", "index": "EResourceType", "default": "0"},
+   {"name": "Vital", "type": "CFixed", "array": "enum", "index": "EUnitVital", "removable": false, "default": "0"},
+   {"name": "VitalFraction", "type": "CFixed", "array": "enum", "index": "EUnitVital", "removable": false, "default": "0"},
+   {"name": "Resource", "type": "CFixed", "array": "enum", "index": "EResourceType", "removable": false, "default": "0"},
    {"name": "Charge", "type": "CFixed", "default": "0"},
    {"name": "Cooldown", "type": "CFixed", "default": "0"}
   ]},
@@ -7598,7 +7599,7 @@
    {"name": "LinkArray", "type": "CDSPLink", "array": "dynamic"}
   ]},
   {"name": "SDamageKind", "fields": [
-   {"name": "KindArray", "type": "CFixed", "array": "enum", "index": "EDamageKind", "default": "0"}
+   {"name": "KindArray", "type": "CFixed", "array": "enum", "index": "EDamageKind", "removable": false, "default": "0"}
   ]},
   {"name": "SDamageOverInterval", "fields": [
    {"name": "Value", "type": "CFixed", "min": "0", "default": "-1"},
@@ -7616,7 +7617,7 @@
    {"name": "Evade", "type": "bool8", "min": "0", "max": "1", "default": "0"},
    {"name": "Fatal", "type": "bool8", "min": "0", "max": "1", "default": "0"},
    {"name": "Handled", "type": "CEffectLink", "default": ""},
-   {"name": "Ignore", "type": "CFixed", "array": "enum", "index": "EUnitVital", "default": "0"},
+   {"name": "Ignore", "type": "CFixed", "array": "enum", "index": "EUnitVital", "removable": false, "default": "0"},
    {"name": "Kind", "type": "CFlagArray<e_damageKindCount>", "array": "flags", "index": "EDamageKind", "default": ["Spell", "Melee", "Ranged", "Splash", "NoProc"]},
    {"name": "Location", "type": "EDamageLocation", "default": "Attacker"},
    {"name": "Maximum", "type": "CFixed", "default": "524287.9997"},
@@ -7624,7 +7625,7 @@
    {"name": "ModifyAmount", "type": "SAccumulatedFixed", "default": "0"},
    {"name": "ModifyFraction", "type": "CFixed", "default": "1"},
    {"name": "ModifyLimit", "type": "CFixed", "default": "0"},
-   {"name": "ModifyLimitVitalMaxFractionArray", "type": "CFixed", "array": "enum", "index": "EUnitVital", "default": "0"},
+   {"name": "ModifyLimitVitalMaxFractionArray", "type": "CFixed", "array": "enum", "index": "EUnitVital", "removable": false, "default": "0"},
    {"name": "ModifyMinimumDamage", "type": "bool8", "min": "0", "max": "1", "default": "0"},
    {"name": "TargetFilters", "type": "CTargetFilters", "default": "-;-"},
    {"name": "RequireEffectArray", "type": "CEffectLink", "array": "dynamic"},
@@ -7818,7 +7819,7 @@
    {"name": "Sound", "type": "CSoundLink", "default": ""}
   ]},
   {"name": "SFidget", "fields": [
-   {"name": "ChanceArray", "type": "uint8", "array": "enum", "index": "EFidget", "min": "0", "max": "100", "default": "0"},
+   {"name": "ChanceArray", "type": "uint8", "array": "enum", "index": "EFidget", "removable": false, "min": "0", "max": "100", "default": "0"},
    {"name": "DelayMax", "type": "CGameTime", "default": "0"},
    {"name": "DelayMin", "type": "CGameTime", "default": "0"},
    {"name": "DistanceMax", "type": "CFixed", "min": "0", "default": "0"},
@@ -7831,8 +7832,8 @@
    {"name": "Template", "type": "CIdentifier", "default": ""}
   ]},
   {"name": "SFoliageSimulationConfig", "fields": [
-   {"name": "SamplingDistance", "type": "real32", "array": "enum", "index": "EFoliageLayers", "default": "0"},
-   {"name": "AcceptWorldForces", "type": "bool32", "array": "enum", "index": "EFoliageLayers", "default": "0"}
+   {"name": "SamplingDistance", "type": "real32", "array": "enum", "index": "EFoliageLayers", "removable": false, "default": "0"},
+   {"name": "AcceptWorldForces", "type": "bool32", "array": "enum", "index": "EFoliageLayers", "removable": false, "default": "0"}
   ]},
   {"name": "SFootprintBitSet", "fields": [
    {"name": "Character", "type": "CString4", "default": ""},
@@ -8012,10 +8013,10 @@
    {"name": "Column", "type": "uint8", "max": "7", "default": "0"}
   ]},
   {"name": "SLayerIcon", "fields": [
-   {"name": "Image", "type": "CImagePath", "array": "fixed", "count": 6, "default": null}
+   {"name": "Image", "type": "CImagePath", "array": "fixed", "count": 6, "removable": true, "default": []}
   ]},
   {"name": "SLayerIconShield", "fields": [
-   {"name": "Image", "type": "CImagePath", "array": "fixed", "count": 3, "default": null}
+   {"name": "Image", "type": "CImagePath", "array": "fixed", "count": 3, "removable": true, "default": []}
   ]},
   {"name": "SLayerIconShieldVariation", "base": "SLayerIconShield", "fields": [
    {"name": "Number", "type": "uint32", "default": "4294967295"}
@@ -8025,27 +8026,27 @@
   ]},
   {"name": "SLightInfo", "fields": [
    {"name": "Id", "type": "CIdentifier", "default": ""},
-   {"name": "TimeOfDay", "type": "CTimeOfDay", "default": null},
+   {"name": "TimeOfDay", "type": "CTimeOfDay", "default": "00"},
    {"name": "AmbientColor", "type": "C3Vector", "default": "0,0,0"},
    {"name": "AmbientEnvironmentMultiplier", "type": "real32", "default": "1"},
    {"name": "OperatorHDR", "type": "int8", "default": "1"},
    {"name": "TerrainUseBackLight", "type": "bool8", "default": "0"},
    {"name": "DirectionalLightShadows", "type": "bool8", "default": "1"},
    {"name": "CorrectGamma", "type": "bool8", "default": "0"},
-   {"name": "Param", "type": "real32", "array": "enum", "index": "ELightParam", "min": "-1.0f", "max": "100.0f", "default": "0"},
-   {"name": "DirectionalLight", "type": "SDirectionalLight", "array": "enum", "index": "EDirectionalLight"},
+   {"name": "Param", "type": "real32", "array": "enum", "index": "ELightParam", "removable": false, "min": "-1.0f", "max": "100.0f", "default": "0"},
+   {"name": "DirectionalLight", "type": "SDirectionalLight", "array": "enum", "index": "EDirectionalLight", "removable": false},
    {"name": "TriggerTransition", "type": "uint32", "default": "0"},
    {"name": "Colorize", "type": "bool32", "default": "0"},
    {"name": "UseSeparateDetailSSAO", "type": "bool32", "default": "0"},
    {"name": "Variations", "type": "SVariationConfig", "array": "dynamic"},
-   {"name": "LightRegions", "type": "SLightRegionInfo", "array": "fixed", "count": 4}
+   {"name": "LightRegions", "type": "SLightRegionInfo", "array": "fixed", "count": 4, "removable": false}
   ]},
   {"name": "SLightRegionInfo", "fields": [
    {"name": "UseDefault", "type": "bool32", "default": "1"},
    {"name": "AmbientColor", "type": "C3Vector", "default": "-1,-1,-1"},
    {"name": "AmbientEnvironmentMultiplier", "type": "real32", "default": "-1"},
-   {"name": "DiffuseColor", "type": "C3Vector", "array": "enum", "index": "EDirectionalLight", "default": "-1,-1,-1"},
-   {"name": "DiffuseMultiplier", "type": "real32", "array": "enum", "index": "EDirectionalLight", "default": "-1"},
+   {"name": "DiffuseColor", "type": "C3Vector", "array": "enum", "index": "EDirectionalLight", "removable": false, "default": "-1,-1,-1"},
+   {"name": "DiffuseMultiplier", "type": "real32", "array": "enum", "index": "EDirectionalLight", "removable": false, "default": "-1"},
    {"name": "SpecularColor", "type": "C3Vector", "default": "-1,-1,-1"},
    {"name": "SpecularMultiplier", "type": "real32", "default": "-1"},
    {"name": "FogColor", "type": "C3Vector", "default": "-1,-1,-1"}
@@ -8151,7 +8152,7 @@
    {"name": "AttackTargetPriority", "type": "TAttackTargetPriority", "min": "-1", "max": "255", "default": "0"},
    {"name": "RadiusMultiplier", "type": "CFixed", "default": "1"},
    {"name": "Height", "type": "CFixed", "min": "0", "default": "0"},
-   {"name": "HeightTime", "type": "CGameTime", "array": "enum", "index": "EBehaviorHeight", "default": "0"},
+   {"name": "HeightTime", "type": "CGameTime", "array": "enum", "index": "EBehaviorHeight", "removable": false, "default": "0"},
    {"name": "SightBonus", "type": "CFixed", "min": "-32", "max": "32", "default": "0"},
    {"name": "SightMaximum", "type": "CFixed", "min": "0", "max": "32", "default": "32"},
    {"name": "SightMinimum", "type": "CFixed", "min": "0", "max": "32", "default": "0"},
@@ -8181,22 +8182,22 @@
    {"name": "MeleeWeaponRange", "type": "CFixed", "min": "-500", "max": "500", "default": "0"},
    {"name": "RangedWeaponRange", "type": "CFixed", "min": "-500", "max": "500", "default": "0"},
    {"name": "WeaponMinRange", "type": "CFixed", "min": "-500", "max": "500", "default": "0"},
-   {"name": "DamageDealtScaled", "type": "CFixed", "array": "enum", "index": "EDamageKind", "default": "0"},
-   {"name": "DamageDealtFraction", "type": "SAccumulatedFixed", "array": "enum", "index": "EDamageKind", "default": "0"},
-   {"name": "DamageDealtUnscaled", "type": "SAccumulatedFixed", "array": "enum", "index": "EDamageKind", "default": "0"},
-   {"name": "DamageDealtMaximum", "type": "CFixed", "array": "enum", "index": "EDamageKind", "min": "0", "default": "524287.9997"},
-   {"name": "DamageDealtMinimum", "type": "CFixed", "array": "enum", "index": "EDamageKind", "min": "0", "default": "0"},
-   {"name": "DamageDealtAttributeScaled", "type": "CFixed", "array": "enum", "index": "EUnitAttribute", "default": "0"},
-   {"name": "DamageDealtAttributeMultiplier", "type": "CFixed", "array": "enum", "index": "EUnitAttribute", "default": "0"},
-   {"name": "DamageDealtAttributeUnscaled", "type": "CFixed", "array": "enum", "index": "EUnitAttribute", "default": "0"},
-   {"name": "DamageTakenScaled", "type": "CFixed", "array": "enum", "index": "EDamageKind", "default": "0"},
-   {"name": "DamageTakenFraction", "type": "CFixed", "array": "enum", "index": "EDamageKind", "default": "0"},
-   {"name": "DamageTakenUnscaled", "type": "CFixed", "array": "enum", "index": "EDamageKind", "default": "0"},
-   {"name": "DamageTakenMaximum", "type": "CFixed", "array": "enum", "index": "EDamageKind", "min": "0", "default": "524287.9997"},
-   {"name": "DamageTakenMinimum", "type": "CFixed", "array": "enum", "index": "EDamageKind", "min": "0", "default": "0"},
-   {"name": "DamageTotalMultiplier", "type": "CFixed", "array": "enum", "index": "EDamageKind", "default": "0"},
-   {"name": "UnifiedDamageDealtFraction", "type": "CFixed", "array": "enum", "index": "EDamageKind", "default": "0"},
-   {"name": "UnifiedDamageTakenFraction", "type": "CFixed", "array": "enum", "index": "EDamageKind", "default": "0"},
+   {"name": "DamageDealtScaled", "type": "CFixed", "array": "enum", "index": "EDamageKind", "removable": false, "default": "0"},
+   {"name": "DamageDealtFraction", "type": "SAccumulatedFixed", "array": "enum", "index": "EDamageKind", "removable": false, "default": "0"},
+   {"name": "DamageDealtUnscaled", "type": "SAccumulatedFixed", "array": "enum", "index": "EDamageKind", "removable": false, "default": "0"},
+   {"name": "DamageDealtMaximum", "type": "CFixed", "array": "enum", "index": "EDamageKind", "removable": false, "min": "0", "default": "524287.9997"},
+   {"name": "DamageDealtMinimum", "type": "CFixed", "array": "enum", "index": "EDamageKind", "removable": false, "min": "0", "default": "0"},
+   {"name": "DamageDealtAttributeScaled", "type": "CFixed", "array": "enum", "index": "EUnitAttribute", "removable": false, "default": "0"},
+   {"name": "DamageDealtAttributeMultiplier", "type": "CFixed", "array": "enum", "index": "EUnitAttribute", "removable": false, "default": "0"},
+   {"name": "DamageDealtAttributeUnscaled", "type": "CFixed", "array": "enum", "index": "EUnitAttribute", "removable": false, "default": "0"},
+   {"name": "DamageTakenScaled", "type": "CFixed", "array": "enum", "index": "EDamageKind", "removable": false, "default": "0"},
+   {"name": "DamageTakenFraction", "type": "CFixed", "array": "enum", "index": "EDamageKind", "removable": false, "default": "0"},
+   {"name": "DamageTakenUnscaled", "type": "CFixed", "array": "enum", "index": "EDamageKind", "removable": false, "default": "0"},
+   {"name": "DamageTakenMaximum", "type": "CFixed", "array": "enum", "index": "EDamageKind", "removable": false, "min": "0", "default": "524287.9997"},
+   {"name": "DamageTakenMinimum", "type": "CFixed", "array": "enum", "index": "EDamageKind", "removable": false, "min": "0", "default": "0"},
+   {"name": "DamageTotalMultiplier", "type": "CFixed", "array": "enum", "index": "EDamageKind", "removable": false, "default": "0"},
+   {"name": "UnifiedDamageDealtFraction", "type": "CFixed", "array": "enum", "index": "EDamageKind", "removable": false, "default": "0"},
+   {"name": "UnifiedDamageTakenFraction", "type": "CFixed", "array": "enum", "index": "EDamageKind", "removable": false, "default": "0"},
    {"name": "LifeArmorBonus", "type": "SAccumulatedFixed", "default": "0"},
    {"name": "LifeArmorMultiplier", "type": "CFixed", "default": "1"},
    {"name": "ShieldArmorBonus", "type": "CFixed", "default": "0"},
@@ -8207,22 +8208,22 @@
    {"name": "ShieldDamageRatioMultiplier", "type": "CFixed", "default": "1"},
    {"name": "EnergyDamageRatioBonus", "type": "SAccumulatedFixed", "default": "0"},
    {"name": "EnergyDamageRatioMultiplier", "type": "CFixed", "default": "1"},
-   {"name": "ResourceHarvestAmountBonus", "type": "uint32", "array": "enum", "index": "EResourceType", "default": "0"},
-   {"name": "ResourceHarvestAmountMultiplier", "type": "CFixed", "array": "enum", "index": "EResourceType", "default": "0"},
-   {"name": "ResourceHarvestTimeBonus", "type": "CGameTime", "array": "enum", "index": "EResourceType", "default": "0"},
-   {"name": "ResourceHarvestTimeMultiplier", "type": "CFixed", "array": "enum", "index": "EResourceType", "default": "0"},
+   {"name": "ResourceHarvestAmountBonus", "type": "uint32", "array": "enum", "index": "EResourceType", "removable": false, "default": "0"},
+   {"name": "ResourceHarvestAmountMultiplier", "type": "CFixed", "array": "enum", "index": "EResourceType", "removable": false, "default": "0"},
+   {"name": "ResourceHarvestTimeBonus", "type": "CGameTime", "array": "enum", "index": "EResourceType", "removable": false, "default": "0"},
+   {"name": "ResourceHarvestTimeMultiplier", "type": "CFixed", "array": "enum", "index": "EResourceType", "removable": false, "default": "0"},
    {"name": "VitalMaxIncreaseAffectsCurrentArray", "type": "CFlagArray<e_unitVitalCount>", "array": "flags", "index": "EUnitVital", "default": []},
    {"name": "VitalMaxDecreaseAffectsCurrentArray", "type": "CFlagArray<e_unitVitalCount>", "array": "flags", "index": "EUnitVital", "default": []},
-   {"name": "VitalMaxArray", "type": "CFixed", "array": "enum", "index": "EUnitVital", "default": "0"},
-   {"name": "VitalMaxFractionArray", "type": "CFixed", "array": "enum", "index": "EUnitVital", "default": "0"},
-   {"name": "VitalMaxAdditiveMultiplierArray", "type": "CFixed", "array": "enum", "index": "EUnitVital", "default": "0"},
-   {"name": "VitalRegenArray", "type": "SAccumulatedGameRate", "array": "enum", "index": "EUnitVital", "default": "0"},
-   {"name": "VitalRegenMultiplier", "type": "CFixed", "array": "enum", "index": "EUnitVital", "default": "0"},
-   {"name": "VitalDamageGainArray", "type": "SDamageKind", "array": "enum", "index": "EUnitVital"},
+   {"name": "VitalMaxArray", "type": "CFixed", "array": "enum", "index": "EUnitVital", "removable": false, "default": "0"},
+   {"name": "VitalMaxFractionArray", "type": "CFixed", "array": "enum", "index": "EUnitVital", "removable": false, "default": "0"},
+   {"name": "VitalMaxAdditiveMultiplierArray", "type": "CFixed", "array": "enum", "index": "EUnitVital", "removable": false, "default": "0"},
+   {"name": "VitalRegenArray", "type": "SAccumulatedGameRate", "array": "enum", "index": "EUnitVital", "removable": false, "default": "0"},
+   {"name": "VitalRegenMultiplier", "type": "CFixed", "array": "enum", "index": "EUnitVital", "removable": false, "default": "0"},
+   {"name": "VitalDamageGainArray", "type": "SDamageKind", "array": "enum", "index": "EUnitVital", "removable": false},
    {"name": "VitalDamageGainScoreArray", "type": "SScoreValueUpdate", "array": "dynamic"},
-   {"name": "VitalDamageLeechArray", "type": "SDamageKind", "array": "enum", "index": "EUnitVital"},
+   {"name": "VitalDamageLeechArray", "type": "SDamageKind", "array": "enum", "index": "EUnitVital", "removable": false},
    {"name": "VitalDamageLeechScoreArray", "type": "SScoreValueUpdate", "array": "dynamic"},
-   {"name": "ResourceDamageLeech", "type": "SUnitResourceRatio", "array": "enum", "index": "EDamageKind"},
+   {"name": "ResourceDamageLeech", "type": "SUnitResourceRatio", "array": "enum", "index": "EDamageKind", "removable": false},
    {"name": "AbilCategoriesEnable", "type": "CFlags", "array": "flags", "index": "EAbilityCategory", "default": []},
    {"name": "AbilCategoriesDisable", "type": "CFlags", "array": "flags", "index": "EAbilityCategory", "default": []},
    {"name": "AbilClassEnableArray", "type": "CFlagArray<e_classIdCAbilCount>", "array": "flags", "index": "EClassIdCAbil", "default": []},
@@ -8233,7 +8234,7 @@
    {"name": "AbilLinkDisableArray", "type": "CAbilLink", "array": "dynamic"},
    {"name": "BehaviorCategoriesEnable", "type": "CBehaviorCategoryFlags", "array": "flags", "index": "EBehaviorCategory", "default": []},
    {"name": "BehaviorCategoriesDisable", "type": "CBehaviorCategoryFlags", "array": "flags", "index": "EBehaviorCategory", "default": []},
-   {"name": "BehaviorCategoryDurationFactor", "type": "CFixed", "array": "enum", "index": "EBehaviorCategory", "default": "0"},
+   {"name": "BehaviorCategoryDurationFactor", "type": "CFixed", "array": "enum", "index": "EBehaviorCategory", "removable": false, "default": "0"},
    {"name": "BehaviorClassEnableArray", "type": "CFlagArray<e_classIdCBehaviorCount>", "array": "flags", "index": "EClassIdCBehavior", "default": []},
    {"name": "BehaviorClassDisableArray", "type": "CFlagArray<e_classIdCBehaviorCount>", "array": "flags", "index": "EClassIdCBehavior", "default": []},
    {"name": "BehaviorLinkEnableArray", "type": "CBehaviorLink", "array": "dynamic"},
@@ -8245,7 +8246,7 @@
    {"name": "WeaponDisableArray", "type": "CWeaponLink", "array": "dynamic"},
    {"name": "TurretEnableArray", "type": "CTurretLink", "array": "dynamic"},
    {"name": "TurretDisableArray", "type": "CTurretLink", "array": "dynamic"},
-   {"name": "SoundArray", "type": "CSoundLink", "array": "enum", "index": "EUnitSound", "default": ""},
+   {"name": "SoundArray", "type": "CSoundLink", "array": "enum", "index": "EUnitSound", "removable": false, "default": ""},
    {"name": "Detect", "type": "CFixed", "default": "0"},
    {"name": "DetectArc", "type": "CFangleArc", "min": "0", "max": "360", "default": "360"},
    {"name": "DetectBonus", "type": "CFixed", "default": "0"},
@@ -8255,9 +8256,9 @@
    {"name": "RadarFilters", "type": "CTargetFilters", "default": "-;-"},
    {"name": "Food", "type": "CFixed", "min": "-10000", "max": "10000", "default": "0"},
    {"name": "AttributeChangeArray", "type": "SAttributeChange", "array": "dynamic"},
-   {"name": "RateMultiplierArray", "type": "CFixed", "array": "enum", "index": "EBehaviorRate", "min": "0.001", "default": "1"},
+   {"name": "RateMultiplierArray", "type": "CFixed", "array": "enum", "index": "EBehaviorRate", "removable": false, "min": "0.001", "default": "1"},
    {"name": "DeathResponse", "type": "SDeathResponse"},
-   {"name": "PlaneDelta", "type": "int8", "array": "enum", "index": "EPlane", "min": "-1", "max": "1", "default": "0"},
+   {"name": "PlaneDelta", "type": "int8", "array": "enum", "index": "EPlane", "removable": false, "min": "-1", "max": "1", "default": "0"},
    {"name": "ScoreKillBonus", "type": "int32", "default": "0"},
    {"name": "ScoreLostBonus", "type": "int32", "default": "0"},
    {"name": "SubgroupPriority", "type": "int16", "default": "0"},
@@ -8316,8 +8317,8 @@
    {"name": "ThrowForward", "type": "C3fVector", "default": "0,0,0"},
    {"name": "AdaptableParabolaIsUpright", "type": "bool32", "default": "0"},
    {"name": "AdaptableParabolaClearance", "type": "CVariatorGameFixed", "default": "-1,-1"},
-   {"name": "AdaptableParabolaDistances", "type": "CFixed", "array": "enum", "index": "EMotionAdaptableParabolaHotspot", "default": "-1"},
-   {"name": "AdaptableParabolaAccels", "type": "CMissileAcceleration", "array": "enum", "index": "EMotionAdaptableParabolaSeg", "default": "-1"},
+   {"name": "AdaptableParabolaDistances", "type": "CFixed", "array": "enum", "index": "EMotionAdaptableParabolaHotspot", "removable": false, "default": "-1"},
+   {"name": "AdaptableParabolaAccels", "type": "CMissileAcceleration", "array": "enum", "index": "EMotionAdaptableParabolaSeg", "removable": false, "default": "-1"},
    {"name": "YawPitchRoll", "type": "CYawPitchRoll", "default": "0"},
    {"name": "YawPitchRollRange", "type": "CYawPitchRoll", "default": "0"},
    {"name": "YawPitchRollAccel", "type": "CYawPitchRoll", "default": "0"},
@@ -8326,7 +8327,7 @@
    {"name": "PowerslideDecel", "type": "CMissileAcceleration", "default": "-1024"},
    {"name": "FlightTime", "type": "CVariatorGameFixed", "default": "-1,-1"},
    {"name": "OutroAltitude", "type": "CPhaseOutro", "default": "0"},
-   {"name": "Overlays", "type": "SMotionOverlayPhase", "array": "fixed", "count": 2}
+   {"name": "Overlays", "type": "SMotionOverlayPhase", "array": "fixed", "count": 2, "removable": true}
   ]},
   {"name": "SMovieConfig", "fields": [
    {"name": "Name", "type": "CStringLink", "default": ""},
@@ -8370,7 +8371,7 @@
    {"name": "AbilAdd", "type": "SAbilAdd", "array": "dynamic"}
   ]},
   {"name": "SRegionUrlList", "fields": [
-   {"name": "Url", "type": "CString", "array": "enum", "index": "ENydusRegion", "default": null}
+   {"name": "Url", "type": "CString", "array": "enum", "index": "ENydusRegion", "removable": true, "default": []}
   ]},
   {"name": "SRequirementCount", "fields": [
    {"name": "Link", "type": "TTechAlias", "default": ""},
@@ -8381,7 +8382,7 @@
    {"name": "Link", "type": "CRequirementNodeLink", "default": ""}
   ]},
   {"name": "SResourceConvert", "fields": [
-   {"name": "RatioArray", "type": "CFixed", "array": "enum", "index": "EResourceType", "default": "0"}
+   {"name": "RatioArray", "type": "CFixed", "array": "enum", "index": "EResourceType", "removable": false, "default": "0"}
   ]},
   {"name": "SResourceUI", "fields": [
    {"name": "Icon", "type": "CAssetLink", "default": ""},
@@ -8453,7 +8454,7 @@
   {"name": "SSharedLightInfo", "fields": [
    {"name": "LightInfo", "type": "SLightInfo"},
    {"name": "VariationCount", "type": "uint32", "default": "0"},
-   {"name": "Variations", "type": "SVariationConfig", "array": "fixed", "count": 256}
+   {"name": "Variations", "type": "SVariationConfig", "array": "fixed", "count": 256, "removable": false}
   ]},
   {"name": "SSkinModelGroup", "fields": [
    {"name": "Name", "type": "CIdentifier", "default": ""},
@@ -8537,8 +8538,8 @@
    {"name": "NonLocalVolumeAdjustment", "type": "CVolumeRange", "min": "-96.0,-96.0", "max": "6.0,6.0", "default": "0,0"},
    {"name": "CategoryDuckingFadeTimeIn", "type": "uint32", "default": "0"},
    {"name": "CategoryDuckingFadeTimeOut", "type": "uint32", "default": "0"},
-   {"name": "CategoryDucking", "type": "CVolume", "array": "enum", "index": "ESoundCategory", "min": "-96.0", "max": "0.0", "default": "0"},
-   {"name": "CategoryDuckingNonLocal", "type": "CVolume", "array": "enum", "index": "ESoundCategory", "min": "-96.0", "max": "0.0", "default": "0"},
+   {"name": "CategoryDucking", "type": "CVolume", "array": "enum", "index": "ESoundCategory", "removable": false, "min": "-96.0", "max": "0.0", "default": "0"},
+   {"name": "CategoryDuckingNonLocal", "type": "CVolume", "array": "enum", "index": "ESoundCategory", "removable": false, "min": "-96.0", "max": "0.0", "default": "0"},
    {"name": "MinimumDuckingLevel", "type": "CVolume", "min": "-96.0", "max": "0.0", "default": "-96"},
    {"name": "MaxMethod", "type": "ESoundMaxMethod", "default": "Prevent"},
    {"name": "MaxCountPerPlayer", "type": "uint16", "default": "65535"},
@@ -8558,11 +8559,11 @@
    {"name": "Resampler", "type": "ESoundResampler", "default": "None"},
    {"name": "SampleRate", "type": "uint32", "default": "0"},
    {"name": "SpeakerMode", "type": "ESpeakerMode", "min": "Unknown", "default": "Unknown"},
-   {"name": "VariationMaximum", "type": "uint32", "array": "enum", "index": "ESoundCategory", "default": "4294967295"}
+   {"name": "VariationMaximum", "type": "uint32", "array": "enum", "index": "ESoundCategory", "removable": false, "default": "4294967295"}
   ]},
   {"name": "SSoundtrackCue", "fields": [
    {"name": "MasterLayer", "type": "SSoundtrackMasterLayer"},
-   {"name": "SlaveLayers", "type": "SSoundtrackSlaveLayer", "array": "fixed", "count": 4},
+   {"name": "SlaveLayers", "type": "SSoundtrackSlaveLayer", "array": "fixed", "count": 4, "removable": true},
    {"name": "Weight", "type": "TSoundWeight", "min": "0", "max": "100", "default": "100"}
   ]},
   {"name": "SSoundtrackMasterLayer", "fields": [
@@ -8615,7 +8616,7 @@
   {"name": "SStatusColor", "fields": [
    {"name": "BackgroundColor", "type": "CColor", "default": "0,0,0,0"},
    {"name": "EmptyColor", "type": "CColor", "default": "0,0,0,0"},
-   {"name": "ColorArray", "type": "CColor", "array": "fixed", "count": 8, "default": null}
+   {"name": "ColorArray", "type": "CColor", "array": "fixed", "count": 8, "removable": true, "default": []}
   ]},
   {"name": "SStatusHarvesterData", "fields": [
    {"name": "Text", "type": "CStringLink", "default": ""},
@@ -8635,7 +8636,7 @@
   ]},
   {"name": "STacAbilData", "fields": [
    {"name": "AbilLink", "type": "CAbilLink", "default": ""},
-   {"name": "Cooldown", "type": "CFixed", "array": "fixed", "count": 32, "default": "0"}
+   {"name": "Cooldown", "type": "CFixed", "array": "fixed", "count": 32, "removable": false, "default": "0"}
   ]},
   {"name": "STalentAbilityModification", "fields": [
    {"name": "ModifyAbil", "type": "CAbilLink", "default": ""},
@@ -8696,13 +8697,13 @@
   {"name": "STeamColor", "fields": [
    {"name": "HDRMultiplier", "type": "real32", "default": "1"},
    {"name": "Name", "type": "CStringLink", "default": ""},
-   {"name": "Value", "type": "C4Vector", "array": "enum", "index": "ETeamColor", "default": "0,0,0,0"},
+   {"name": "Value", "type": "C4Vector", "array": "enum", "index": "ETeamColor", "removable": false, "default": "0,0,0,0"},
    {"name": "UserChoice", "type": "bool32", "default": "0"},
    {"name": "MinPlayerCount", "type": "int32", "default": "0"},
    {"name": "AttributeId", "type": "CFourCC", "default": ""}
   ]},
   {"name": "STechCost", "fields": [
-   {"name": "Resource", "type": "int32", "array": "enum", "index": "EResourceType", "default": "0"}
+   {"name": "Resource", "type": "int32", "array": "enum", "index": "EResourceType", "removable": false, "default": "0"}
   ]},
   {"name": "STerrainDoodad", "fields": [
    {"name": "Model", "type": "CModelLink", "default": ""},
@@ -8747,11 +8748,11 @@
   ]},
   {"name": "STextureExpressionSpec", "fields": [
    {"name": "Slot", "type": "CTextureSlot", "default": "none"},
-   {"name": "Expression", "type": "CTextureExpression", "default": null}
+   {"name": "Expression", "type": "CTextureExpression", "default": ""}
   ]},
   {"name": "STextureInfo", "fields": [
    {"name": "Slot", "type": "CTextureSlot", "default": "none"},
-   {"name": "Expression", "type": "CTextureExpression", "default": null},
+   {"name": "Expression", "type": "CTextureExpression", "default": ""},
    {"name": "Probability", "type": "uint32", "default": "1"}
   ]},
   {"name": "STextureMatchSpec", "fields": [
@@ -8774,7 +8775,7 @@
    {"name": "DurationPerFrame", "type": "uint32", "default": "0"}
   ]},
   {"name": "STimeEvent", "fields": [
-   {"name": "Time", "type": "CTimeOfDay", "default": null},
+   {"name": "Time", "type": "CTimeOfDay", "default": "00"},
    {"name": "Name", "type": "CStringLink", "default": ""}
   ]},
   {"name": "STooltipBlock", "fields": [
@@ -8796,7 +8797,7 @@
    {"name": "Movie", "type": "CMoviePath", "default": ""}
   ]},
   {"name": "SUIColorEntry", "fields": [
-   {"name": "Value", "type": "C4Vector", "array": "enum", "index": "EUIColorMode", "default": "0,0,0,0"}
+   {"name": "Value", "type": "C4Vector", "array": "enum", "index": "EUIColorMode", "removable": false, "default": "0,0,0,0"}
   ]},
   {"name": "SUnitAbilData", "fields": [
    {"name": "Link", "type": "CAbilLink", "default": ""}
@@ -8828,7 +8829,7 @@
    {"name": "Text", "type": "CStringLink", "default": ""}
   ]},
   {"name": "SUnitResourceRatio", "fields": [
-   {"name": "Amount", "type": "CFixed", "array": "enum", "index": "EResourceType", "default": "0"}
+   {"name": "Amount", "type": "CFixed", "array": "enum", "index": "EResourceType", "removable": false, "default": "0"}
   ]},
   {"name": "SUnitReviveInfo", "base": "SCost", "fields": [
    {"name": "Time", "type": "CGameTime", "default": "0"}
@@ -8858,7 +8859,7 @@
   ]},
   {"name": "SUpkeepTax", "fields": [
    {"name": "FoodLevel", "type": "uint32", "max": "524287", "default": "0"},
-   {"name": "Tax", "type": "CFixed", "array": "enum", "index": "EResourceType", "default": "0"}
+   {"name": "Tax", "type": "CFixed", "array": "enum", "index": "EResourceType", "removable": false, "default": "0"}
   ]},
   {"name": "SUserField", "fields": [
    {"name": "Id", "type": "TUserFieldId", "default": ""},
@@ -8993,7 +8994,7 @@
    {"name": "RankNameSchema", "type": "CStringLink", "default": ""}
   ]},
   {"name": "SVitalColor", "fields": [
-   {"name": "ColorArray", "type": "CColor", "array": "fixed", "count": 8, "default": null}
+   {"name": "ColorArray", "type": "CColor", "array": "fixed", "count": 8, "removable": true, "default": []}
   ]},
   {"name": "SVitalRegenVitalRemain", "fields": [
    {"name": "AmountMissing", "type": "CFixed", "min": "0.01", "default": "1"},

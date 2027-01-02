@@ -37,7 +37,7 @@ Fields of a base class are not repeated: the fields of `CAbilArmMagazine` are it
 | `min`, `max` | limits as text. A few are names of constants instead of numbers |
 | `default` | the value of a new entry before any XML is read, as text; a list for flags. One text for an array holds for every element |
 
-`default` is `null` if it is not known (47 fields). It is absent for a struct, whose own fields have the defaults, and for a dynamic array, which
+`default` is `null` if it is not known (no field of this build). `[]` for a fixed or enum array means that it starts without elements. It is absent for a struct, whose own fields have the defaults, and for a dynamic array, which
 starts empty.
 
 ## Example
@@ -72,8 +72,8 @@ This matches the entry of the Marine:
 
 An entry is an element with the name of its class. `id`, `parent` and `default` are attributes of the entry and not fields. A field is a child
 element with its value in `value`, or an attribute of its owner, as in `<LayoutButtons Face="Move" Type="AbilCmd" Row="0" Column="0"/>`. An element
-of an array can also have `removed="1"`, which takes that element out of the array. The client allows it for all dynamic arrays and for some fixed ones,
-such as `CUnit.AbilArray`. Three rules are easy to miss. Without them a check reports thousands of false errors.
+of an array can also have `removed="1"`, which takes that element out of the array. The client reads it on all dynamic arrays and on
+the 58 of 303 fixed and enum arrays that have `removable: true`; elsewhere it has no effect. Three rules are easy to miss. Without them a check reports thousands of false errors.
 
 1. **Parameters.** An entry can have attributes of its own invention, used in its values as `##name##`. Most are declared with
    `<?token id="name"?>`, some are only used. `##id##` is the id of the entry.
