@@ -334,6 +334,8 @@ class Checker:
         path = parent.path + "." + name if parent.path else name
         f = self.s.fields(parent.owner).get(name)
         if f is not None:
+            if f.get("array") is None:
+                parent.seen[name] = parent.seen.get(name, 0) + 1    # an element with the same field is the second value
             self.value(parent.entry, path, parent.tags + "." + name, parent.owner + "." + name, f, text)
         elif self.check and name == "value":
             self.add("attribute", ERROR, parent.entry, path, name, "%s is a struct and takes no value of its own" % parent.owner)
@@ -617,8 +619,8 @@ GOOD = """<?xml version="1.0" encoding="utf-8"?>
 <const id="$Name" type="CString" value="x"/>
 <SCost Amount="3"/>
 <CUnit default="1"><?token id="tier" type="int32"?><LifeMax value="##tier##"/></CUnit>
-<CUnitX id="Base" tier="2"><Label value="##loose## ##id##"/></CUnitX>
-<CUnitX id="A" parent="Base" loose="7" Kind="Gas">
+<CUnitX id="Base" tier="2" Kind="Gas"><Label value="##loose## ##id##"/></CUnitX>
+<CUnitX id="A" parent="Base" loose="7">
 <LifeMax value="500"/>
 <Flags index="Ore" value="1"/>
 <Flags index="1" value="0"/>
@@ -642,8 +644,8 @@ GOOD = """<?xml version="1.0" encoding="utf-8"?>
 PLANTED = [
     ('<LifeMax value="500"', '<LifeMx value="500"', "name", ERROR, 11, "CUnitX/A", "LifeMx", "LifeMax"),
     ('<LifeMax value="500"', '<lifemax value="500"', "name", ERROR, 11, "CUnitX/A", "lifemax", "LifeMax"),
-    ('<CUnitX id="Base" tier="2">', '<CUnitX id="Base" tear="2">', "unused", NOTE, 9, "CUnitX/Base", "tear", "tier"),
-    ('<CUnitX id="Base" tier="2">', '<CUnitX id="Base" parent="Far" tear="2">', "unused", NOTE, 9, "CUnitX/Base", "tear", "tier"),
+    ('<CUnitX id="Base" tier="2" Kind="Gas">', '<CUnitX id="Base" tear="2">', "unused", NOTE, 9, "CUnitX/Base", "tear", "tier"),
+    ('<CUnitX id="Base" tier="2" Kind="Gas">', '<CUnitX id="Base" parent="Far" tear="2">', "unused", NOTE, 9, "CUnitX/Base", "tear", "tier"),
     ('</Catalog>', '<CUnitXX id="Q"><What/></CUnitXX></Catalog>', "class", ERROR, 27, "CUnitXX/Q", "", "CUnitX"),
     ('<Amount value="9"/>', '<Amout value="9"/>', "name", ERROR, 16, "CUnitX/A", "Costs.Amout", "Amount"),
     ('Resource="Rock"', 'Recource="Rock"', "name", ERROR, 16, "CUnitX/A", "Costs.Recource", "Resource"),
@@ -651,7 +653,8 @@ PLANTED = [
     ('<On value="1"/>', '<On valu="1" value="1"/>', "attribute", ERROR, 20, "CUnitX/A", "On.valu", "value"),
     ('<On value="1"/>', '<On value="1"><Extra/></On>', "name", ERROR, 20, "CUnitX/A", "On.Extra", None),
     ('<Costs index="1" removed="1"/>', '<Costs index="1" value="1"/>', "attribute", ERROR, 17, "CUnitX/A", "Costs[1].value", None),
-    ('Kind="Gas"', 'Kind="Gaz"', "enum", ERROR, 10, "CUnitX/A", "Kind", "Gas"),
+    ('Kind="Gas"', 'Kind="Gaz"', "enum", ERROR, 9, "CUnitX/Base", "Kind", "Gas"),
+    ('loose="7"', 'loose="7" Kind="Gas"', "shape", NOTE, 15, "CUnitX/A", "Kind", None),
     ('<Kind value="Steam"/>', '<Kind value="Steem"/>', "enum", ERROR, 15, "CUnitX/A", "Kind", "Steam"),
     ('<On value="1"/>', '<On removed="1"/>', "attribute", ERROR, 20, "CUnitX/A", "On.removed", None),
     ('<Kind value="Steam"/>', '<Kind value="gas"/>', "enum", ERROR, 15, "CUnitX/A", "Kind", "Gas"),
