@@ -432,13 +432,12 @@ def view_score(a):
 
 
 def view_build(a):
-    """Build order per player: every sample of the BUILD ORDER template's EVENT stats, as the client shows it
+    """Build order per player: every sample of the EVENT stats, as the client shows it
     (the score screen's build-order tiles): time = m_time >> 12 (whole game seconds), supply =
     m_value / (m_maxValue & 0xFFFF) (cap), and m_maxValue >> 16 = the event's position in the build order (sort key;
     raw m_time when absent). Entries without a definition have the name None; the client takes names from its unit and
     upgrade catalogs, not from the definitions."""
-    bo = [k for k, d in a["defs"].items() if d["form"] == "BUILD_ORDER_TEMPLATE"]
-    events = set(c for k in bo for c in a["children"].get(k, [])) or {k for k, d in a["defs"].items() if d["form"] == "EVENT"}
+    events = {k for k, d in a["defs"].items() if d["form"] == "EVENT"}    # by form, also if the template does not list it
     events |= {k for k in a["values"] if k not in a["defs"] and is_event_key(k)}
     per = collections.defaultdict(list)
     for k in events:
@@ -766,6 +765,13 @@ def selftest():
     r, c = rep(*hidden), rep(*hidden, as_client=True)
     assert [(e["order"], e["defined"]) for e in view_build(r)[0]] == [(1, True), (2, False), (3, False), (4, False)], view_build(r)
     assert [e["order"] for e in view_build(c)[0]] == [1, 3, 4]
+    # the form decides, not the template: an EVENT that the template does not list counts, a listed VALUE does not
+    define = lambda i, form, *up: {"m_handle": {"m_nameSpace": 999, "m_id": i}, "m_form": {"$enum": form},  # noqa: E731
+                                   "m_containers": [{"m_handle": {"m_nameSpace": 999, "m_id": u}} for u in up]}
+    o = analyze([roots[0], {"$type": "Battlenet::Result::DefinitionListContainer", "value": {"m_definitionList": [
+        define(900, "BUILD_ORDER_TEMPLATE"), define(901, "EVENT", 900), define(902, "EVENT"), define(903, "VALUE", 900)]}},
+        part(901, (1,)), part(902, (2,)), part(903, (3,))], st)
+    assert [e["handle"][1] for e in view_build(o)[0]] == [901, 902], view_build(o)
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         text_report("hidden", r, {"build"}, 10)

@@ -24,7 +24,7 @@ Ten rules for a reader. The details are in the sections named on the right.
 |---|---|---|
 | 1 | Inflate the `ZpmC` container and decode the roots in order: summary data, definitions, players, then instance lists up to the end. | top of this page |
 | 2 | **Stop at the first empty instance list.** It ends the result. Lists after it are a second copy of the same game (4 of 17,379 files). 44 stored results have no empty list; then the file ends the result. | 1, "Repeated handles" |
-| 3 | **Join what repeats before it.** In files of 2012 and 2013 a handle can come twice: append the samples of each slot in file order. | 1, "Repeated handles" |
+| 3 | **Join what repeats before it.** In files of 2012 and 2013 a handle can come twice: append the samples of each slot in file order. In all known cases it is an `EVENT` handle and the sequence number (rule 6) keeps rising; if not, it is no continuation. | 1, "Repeated handles" |
 | 4 | The key of a statistic is the whole handle `{m_nameSpace, m_id}`. The index in `m_values` is the player slot of the summary data. | 1 |
 | 5 | Build-order entries are the samples of `EVENT` definitions **and** of the handles `{999, 0x01......}` (unit) and `{999, 0x02......}` (upgrade) that have no definition. 2,088 of 17,379 files have such entries. | 1, "Value keys with no definition" |
 | 6 | In a build-order sample `m_value` is the supply used. The low 16 bits of `m_maxValue` are the supply cap, the high 16 bits a sequence number. | 1, "Time units" |
