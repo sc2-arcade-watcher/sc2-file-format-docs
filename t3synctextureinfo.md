@@ -25,12 +25,12 @@ uint32  set_count   // number of texture-sets — present only when version >= 1
 
 ### Texture-Set Name Table
 
-For each of `set_count` texture-sets (max 8), **8** texture name strings are read via
+For each of `set_count` texture-sets (the client has room for 8 and does not check the count, so a file must not hold more), **8** texture name strings are read via
 string reads, giving up to **64** names total (`SSOString40`, one per texture layer). This
 matches `t3Terrain.xml`'s "8 textureSets × 8 textures = 64 textures" layout.
 
 ```
-for set in [0, set_count):        // set_count <= 8
+for set in [0, set_count):        // must not be more than 8
     for tex in [0, 8):
         cstring  texture_name     // null-terminated, at most 39 bytes; read into texture_names[set*8 + tex]
 ```
