@@ -1,6 +1,6 @@
 # PaintedCreepLayer File Format
 
-Binary per-cell creep paint mask stored inside SC2Map archives. Editor-authored overlay that controls where Zerg creep can spread — marking cells as creep-eligible or creep-blocked regardless of the procedural terrain properties.
+Binary per-cell creep paint mask stored inside SC2Map archives. Editor-authored overlay that places permanent creep and marks cells on which creep may not grow.
 
 ## File Identity
 
@@ -71,7 +71,14 @@ struct PaintedLayerLookupEntry {        // 8 bytes (0x8)
 ```
 <!-- /generated: struct:PaintedLayerLookupEntry -->
 
-Paint value 1 sets mask layer 7 (file suffix Cpl) and value 2 sets mask layer 8 (suffix Cda); other values set nothing. What the two layers mean is not confirmed.
+Paint value 1 sets mask layer 7 (file suffix Cpl) and value 2 sets mask layer 8 (suffix Cda); other values set nothing.
+
+| Paint value | Mask layer | Meaning (confirmed in client code, 96921) |
+|---|---|---|
+| 1 | 7 | permanent creep: the cell has full creep from the start |
+| 2 | 8 | creep may not grow here |
+
+One painted quarter marks the whole cell, and value 2 wins over value 1. Cells whose computed path types are not ground (cliffs) are blocked before the paint is read, so painted creep has no effect there.
 
 ## Terrain Cell Layer Context
 

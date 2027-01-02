@@ -77,6 +77,23 @@ For each quarter of each terrain cell (the whole grid), the reader:
 3. If a matching `paint_value` is found, sets the cell's bit in mask layer `mask_layer`
 4. If `mask_layer == -1`, stops scanning (sentinel)
 
+### What the paint values do
+
+Confirmed in client code (96921, 2027-01-02); the names are those of the Editor's pathing brushes.
+
+| Paint byte | Mask layer | Editor brush | Effect in the client |
+|---|---|---|---|
+| 0x00 | 0 | No Pathing | path type 0 |
+| 0x01 | 1 | Ground | path type 1 |
+| 0x81 | 2 | No Building | structures cannot be placed; the path type stays |
+| 0x82 | 3 | No Burrowing | sets a flag in the footprint grid; the path type stays. What reads the flag is not traced |
+| 0x03 | 4 | Cliff Blocking | path type 3 |
+| 0x04 | 5 | Shallow Water | path type 4 |
+| 0x05 | 6 | Deep Water | path type 5 |
+
+The masks are read once, while the client builds the pathing mesh at map load. A path type from paint replaces, for that quarter cell, the one computed from the cliffs. For building and burrowing, one painted quarter
+marks the whole cell.
+
 ### Cell Iteration Pattern
 
 - Outer loops over all cell rows and columns of the terrain

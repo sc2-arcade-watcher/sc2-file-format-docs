@@ -31,7 +31,7 @@ Ten rules for a reader. The details are in the sections named on the right.
 | 7 | Sort a player's entries by the sequence number. It counts over all players, so gaps between one player's numbers are normal. | 1, "Time units" |
 | 8 | Build-order time is `m_time / 4096` seconds; graph samples are in whole seconds. Both use the clock of `m_simulationTime`. | 1, "Time units"; 6 |
 | 9 | An entry marks the **start** of a unit, structure, upgrade or morph. | 1, "What records an entry" |
-| 10 | **A build order can be incomplete.** It has at most the first 64 entries of a player. In current files, if a player has more than 32 entries of one type, the first 32 are lost, and so are the other players' entries of that type. Cancelled orders, orders ended by the death of their unit or producer, and units or upgrades without a score result are missing. A private game with the privacy setting `NoBO` has none. | 1, "Lost samples", "What records an entry" |
+| 10 | **A build order can be incomplete.** It has at most the first 64 entries of a player. In current files, if a player has more than 32 entries of one type, the first 32 are lost, and so are the other players' entries of that type. Cancelled orders, orders ended by the death of their unit or producer, and units or upgrades without a score result are missing. So are units made by triggers. A private game with the privacy setting `NoBO` has none. | 1, "Lost samples", "What records an entry" |
 
 For the other statistics the last sample of a slot is the final value.
 
@@ -139,7 +139,9 @@ files.
     - **No build order at all (CONFIRMED in client code):** the client sends none if attribute 999/4000 (Game Privacy) is `NoBO` and 999/3009
       (Game Mode) is `Priv`. Not seen in data: all of 864 sampled games have `Norm`.
     - Worker rows (Probe / SCV / Drone) are the ones that pass 32 in the corpus check below.
-    - Which `UnitCreate` calls reach the morph path is not traced.
+    - **Only orders of a player or an A.I. are recorded (CONFIRMED in client code, 2027-01-02).** The order must have the command flag `User` or `AI`. Orders issued by triggers have the
+      flag `Script` instead, and `OrderSetFlag` cannot set the other two. Orders that the engine makes itself, such as automatic morphs, and structures that `UnitCreate` creates under construction have none
+      of these flags and no entry.
 - **Writer (CONFIRMED in client code).** For one event type it walks 16 per-player record lists and writes, per
   record `r`: `m_value = r[6] >> 12` (supply used), `m_time` = the game time scaled by the speed factor (section 6),
   pair low u16 = `min(r[7] >> 12, player max supply)` (supply made, so 200 at most), pair high u16 = `r[9]` (the
