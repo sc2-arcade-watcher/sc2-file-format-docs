@@ -673,11 +673,11 @@ struct MapInfoCoreFields {  // 2112 bytes (0x840)
     SSOString8 loading_music_path;  // length-prefixed in the file, after the tag entries; stored from version 38
     SSOString8 str_27;  // length-prefixed in the file; stored from version 39
     uint32_t game_options_flags;  // stored from version 18; the number of set bits enters the integrity value
-    int32_t field_80C;  // -1..1, default 1; stored from version 21. Files before version 30 derive publish_mode from it: 0 gives 1, else 2
+    int32_t field_80C;  // map type computed by the Editor: 0 = Melee, 1 = Custom; -1..1, default 1; stored from version 21. Files before version 30 derive publish_mode from it: 0 gives 1, else 2
     uint32_t publish_mode;  // 0 passes the melee check, 1 fixed melee, 2 arcade (default); stored from version 30
     int32_t light_scale;  // light scale times 4096, default 2.0; stored from version 32
-    uint32_t field_818;  // default 0; stored from version 25; no use found (unverified)
-    uint32_t field_81C;  // default 0; stored from version 25; the Editor sets a new value when the light scale changes
+    uint32_t field_818;  // Unix time in seconds: lighting last generated (Editor); default 0; stored from version 25
+    uint32_t field_81C;  // Unix time in seconds: a lighting setting last changed (Editor); default 0; stored from version 25
     uint8_t default_observed_player;  // player shown first to observers, 16 = none (default); stored from version 31 (unverified)
     uint8_t _pad_821[7];
     uint32_t tag_count;  // at most 999; stored from version 26

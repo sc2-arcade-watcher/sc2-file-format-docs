@@ -94,11 +94,11 @@ Fields follow each other without padding. A field exists in the file only in the
 | `custom_layout_locale_key` | `str16` |  | 35+ |  |
 | `str_27` | `str16` |  | 39+ | meaning unknown |
 | `game_options_flags` | `u32` |  | 18+ | otherwise `0` |
-| `field_80c` | `i32` |  (at most 1) | 21+ | at least -1; otherwise `1`; meaning unknown; see publish_mode |
+| `field_80c` | `i32` |  (at most 1) | 21+ | at least -1; otherwise `1`; map type computed by the Editor: 0 = Melee, 1 = Custom; see publish_mode |
 | `publish_mode` | `u32` |  (at most 2) | 30+ | before version 30 the client uses 1 if field_80c is 0, else 2 |
 | `light_scale` | `i32` |  | 32+ | otherwise `8192`; scale * 4096 |
-| `field_818` | `u32` |  | 25+ | otherwise `0`; meaning unknown |
-| `field_81c` | `u32` |  | 25+ | otherwise `0`; meaning unknown |
+| `field_818` | `u32` |  | 25+ | otherwise `0`; Unix time in seconds: lighting last generated (Editor) |
+| `field_81c` | `u32` |  | 25+ | otherwise `0`; Unix time in seconds: a lighting setting last changed (Editor) |
 | `default_observed_player` | `u8` |  | 31+ | otherwise `16`; 16 = none (unverified) |
 | `tag_count` | `u32` |  (at most 999) | 26+ | otherwise `0` |
 | `tags` | `MapInfoTag` | tag_count | 26+ |  |
@@ -244,11 +244,11 @@ struct MapInfoCoreFields {              // 2112 bytes (0x840)
     /* +0x7E8 */ SSOString8       loading_music_path;        // length-prefixed in the file, after the tag entries; stored from version 38
     /* +0x7F8 */ SSOString8       str_27;                    // length-prefixed in the file; stored from version 39
     /* +0x808 */ uint32_t         game_options_flags;        // stored from version 18; the number of set bits enters the integrity value
-    /* +0x80C */ int32_t          field_80C;                 // -1..1, default 1; stored from version 21. Files before version 30 derive publish_mode from it: 0 gives 1, else 2
+    /* +0x80C */ int32_t          field_80C;                 // map type computed by the Editor: 0 = Melee, 1 = Custom; -1..1, default 1; stored from version 21. Files before version 30 derive publish_mode from it: 0 gives 1, else 2
     /* +0x810 */ uint32_t         publish_mode;              // 0 passes the melee check, 1 fixed melee, 2 arcade (default); stored from version 30
     /* +0x814 */ int32_t          light_scale;               // light scale times 4096, default 2.0; stored from version 32
-    /* +0x818 */ uint32_t         field_818;                 // default 0; stored from version 25; no use found (unverified)
-    /* +0x81C */ uint32_t         field_81C;                 // default 0; stored from version 25; the Editor sets a new value when the light scale changes
+    /* +0x818 */ uint32_t         field_818;                 // Unix time in seconds: lighting last generated (Editor); default 0; stored from version 25
+    /* +0x81C */ uint32_t         field_81C;                 // Unix time in seconds: a lighting setting last changed (Editor); default 0; stored from version 25
     /* +0x820 */ uint8_t          default_observed_player;   // player shown first to observers, 16 = none (default); stored from version 31 (unverified)
     /* +0x821 */ uint8_t          _pad_821[7];
     /* +0x828 */ uint32_t         tag_count;                 // at most 999; stored from version 26
@@ -286,16 +286,16 @@ The controls are those of the map properties dialog of the SC2 Editor.
 | `loading_music_path` | music of the loading screen | `LoadingMusicPath` |
 | `str_27` | not known; the Editor has no control for it, probably reserved | none |
 | `game_options_flags` | see [game option flags](#game-option-flags) | 12 checkboxes of the options tab, and the wait-for-key checkbox of the loading tab |
-| `field_80C` | not known; before version 30 it decides `publish_mode` | |
+| `field_80C` | map type that the Editor computes: 0 = Melee, 1 = Custom; -1 probably not determined yet. Before version 30 it decides `publish_mode` | |
 | `publish_mode` | publishing category, see [other enumerations](#other-enumerations) | publish radio buttons |
 | `light_scale` | static shadow intensity: stored = scale × 4096, default 2.0 | `LightScaleEdit` |
-| `field_818`, `field_81C` | not known; the Editor stores a new `field_81C` when the light scale changes | |
+| `field_818`, `field_81C` | Unix times in seconds: lighting last generated, and a lighting setting last changed. The Editor shows the lighting as out of date if `field_818` < `field_81C` | |
 | `default_observed_player` | 0-based player that observers see first (0 = player 1 to 15 = player 16), 16 = none (unverified) | `DefaultObservedMenu` |
 | `tag_entries` | see [tag entries](#tagentry-layout); `tag_capacity` and `tag_grow` exist only in memory | tag tab |
 
 ## Publish Mode and Light Scale
 
-`publish_mode` (core+0x810) is the publishing category and `light_scale` (core+0x814) a fixed-point light factor. Files older than version 0x1E store no publish mode; the reader derives it from `field_80C`: 0 gives 1, any other value gives 2. `field_818` and `field_81C` have no known reader; the Editor stores a new `field_81C` value when the light scale changes.
+`publish_mode` (core+0x810) is the publishing category and `light_scale` (core+0x814) a fixed-point light factor. Files older than version 0x1E store no publish mode; the reader derives it from `field_80C`: 0 gives 1, any other value gives 2. `field_80C`, `field_818` and `field_81C` are used by the Editor only, for its map status; the client just loads them.
 
 (An earlier version of this document described five of these fields as parameters of a simulation scheduler. That was wrong.)
 
